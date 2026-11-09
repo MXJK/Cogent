@@ -1,177 +1,202 @@
 # Cogent
 
-[简体中文](README.md) | **English**
+**A local-first coding-agent workbench for running tasks, reviewing actions, and tracing results.**
 
-Cogent is a local-first, self-hosted coding-agent platform. Its Web UI, terminal
-client, and Python SDK share durable Runs, workspace tools, permissions, and model
-management. Knowledge-base RAG remains independent from Agent context.
+[简体中文](README.md) · **English**
 
-Version `0.2.0` currently targets single-user, single-instance deployments over
-trusted code repositories.
+[Preview](#preview) · [Capabilities](#capabilities) · [Quickstart](#quickstart) · [Architecture](#architecture) · [Development](#development-and-verification)
 
-## Highlights
+Cogent brings repository exploration, tool execution, and change review into one workspace.
+The Web UI and terminal client connect to the same service; the Python SDK reuses QueryService.
+Durable Runs record execution state, tool results, and approvals. A separate knowledge-base
+RAG service handles document ingestion, retrieval, and citations.
 
-- **Durable Agent Runs** with streamed events, approvals, questions, pause/resume,
-  cancellation, compaction, and restart recovery. Intermediate text from a tool-calling
-  model turn is reset in the presentation layer; only the final model turn remains as the answer.
-- **Controlled code execution** with workspace-scoped read, write, search, patch,
-  and command tools plus `default`, `acceptEdits`, `plan`, and `bypassPermissions` modes.
-- **Subagents and Agent Teams** adapted from mewcode definitions, mailboxes, shared
-  tasks, and worktree lifecycles. Foreground work uses durable child Runs; background
-  and team workers run in process with isolated Git worktrees and report back to the lead.
-- **Central model management** for OpenAI, DeepSeek, Anthropic, Google, Zhipu GLM,
-  MiniMax, and Doubao connections and models.
-- **MCP and Skills** through a shared tool catalogue, central permission decisions,
-  user/project Skill discovery, and slash commands.
-- **Layered context** across project instructions, Markdown user/project memory,
-  sessions, attachments, and Token budgets.
-- **Independent knowledge base** with document ingestion, hybrid retrieval, citations,
-  and evaluation outside the Coding Agent runtime.
+`v0.2.0` · `Python 3.10+ / FastAPI` · `React / TypeScript / Vite` · `PostgreSQL / Qdrant`
+
+## Preview
+
+**Conversation and execution details** — Select models and permissions, follow task status,
+and inspect changes, Trace events, and context alongside the conversation.
+
+![Cogent dark workbench with conversation and Run Trace](docs/images/workbench-dark.png)
+
+<details>
+<summary><strong>More screenshots: light theme, model management, knowledge base</strong></summary>
+
+### Light workbench
+
+Dark, light, and system appearance share the same layout. Navigation and execution details
+move into drawers on smaller screens.
+
+![Cogent light workbench](docs/images/workbench-light.png)
+
+### Model management
+
+Manage provider connections and registered models centrally. Credentials go into the
+Secret Store and are never echoed back by the UI.
+
+![Cogent provider configuration](docs/images/models.png)
+
+### Knowledge base
+
+Organize documents by knowledge base, inspect indexing status and chunks, and open retrieval Q&A.
+
+![Cogent document list and indexing status](docs/images/knowledge-base.png)
+
+</details>
+
+> Captured from the actual frontend in an isolated local demo with a fake provider and local
+> embeddings. Responses and usage are illustrative, not real-model quality or performance evidence.
+> See [capture notes](docs/images/README.md).
+
+## Capabilities
+
+| Capability | What it provides |
+| --- | --- |
+| **Recoverable task execution** | Streamed events, approvals, questions, pause/resume, cancellation, context compaction, and restart recovery backed by Run/Event records. |
+| **Controlled code operations** | Workspace-scoped reading, search, patches, writes, and commands; permission modes, approvals, ChangeSets, and file history for review and rewind. |
+| **Central model management** | Connections and models for OpenAI, DeepSeek, Anthropic, Google, Zhipu GLM, MiniMax, and Doubao, with automatic routing or manual selection. |
+| **Agent collaboration** | Subagents, Agent Teams, shared tasks, and mailboxes; background and team work can use isolated Git worktrees and report to the lead Run. |
+| **Tools and extensions** | MCP tools, project/user Skills, and slash commands share a permission chain; lifecycle Hooks support prompt injection, commands, HTTP notifications, and tool denial. |
+| **Context and memory** | Layered project instructions, Markdown user/project memory, session recovery, and Token budgets with distinct persistence boundaries. |
+| **Independent RAG** | Document ingestion, hybrid retrieval, citations, and evaluation through a separate knowledge-base service. |
+| **Execution visibility** | Current Run details, full Trace audit, usage ledgers, and evaluation views. |
 
 ## Quickstart
 
-Docker Desktop is required. Set `WORKSPACE_HOST_PATH` to a trusted host directory,
-then start the stack:
+Use Docker Desktop or a compatible Docker Compose environment. Run these commands from
+the repository root.
+
+### 1. Prepare configuration and a workspace
 
 ```bash
 cp -n .env.example .env
 mkdir -p workspaces
+```
+
+Place trusted repositories under `workspaces/`, or set `WORKSPACE_HOST_PATH` in `.env` to
+an existing absolute host directory. Compose mounts it at `/workspaces`.
+
+### 2. Start the services
+
+```bash
 docker compose -f docker-compose.yml up -d --build
 docker compose -f docker-compose.yml ps
 ```
 
-Compose bind-mounts host `~/.cogent` at `/home/app/.cogent`; user memory, Skills,
-`agents/*.md`, and Agent Team mailboxes/task boards remain available to host-side CLI
-processes and survive App recreation.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Initial startup runs database migrations.
+For an existing installation, read [backup and migration](docs/reference.en.md#storage-and-migration)
+before upgrading.
 
-Open <http://127.0.0.1:8000>, then:
+### 3. Start a task
 
-1. Add a provider connection and register a model in Model Management.
-2. Register a project below `/workspaces`.
-3. Create a session, select the workspace, and send a task.
-4. Review and approve workspace writes or commands when prompted.
+1. Open **Models**, save a provider connection, and register an enabled model with tool support.
+2. Use the workspace control in the top bar to register a project under `/workspaces`.
+3. Create a session, select its workspace, and keep the default approval mode.
+4. Ask “Read the README and explain the entrypoints and main modules”; review each approval before proceeding.
 
-For backup, migration, and recovery steps, see the
-[full technical reference](docs/reference.en.md#storage-and-migration).
+Compose mounts host `~/.cogent` to preserve user memory, Skills, Agent definitions, and team data.
+Model credentials are encrypted in a private persistent volume. See the [technical reference](docs/reference.en.md)
+for the complete configuration.
 
 ## Terminal client
 
-The CLI connects to the same HTTP/SSE service as the Web UI; it does not assemble a
-second Agent Runtime:
+The CLI uses the same HTTP/SSE backend through a TUI, REPL, or single-response mode.
+Start the service above, then install local dependencies:
 
 ```bash
 uv sync
 uv run cogent
-uv run cogent --workspace-id project
-uv run cogent --workspace-id project --permission-mode plan
-uv run cogent --workspace-id project --print "Explain this project's entrypoints"
+uv run cogent --workspace-id <workspace-id> --permission-mode plan
+uv run cogent --workspace-id <workspace-id> --print "Explain this project's entrypoints"
 ```
 
-The default API URL is `http://127.0.0.1:8000/api/v1`. Override it with
-`COGENT_API_URL` or `--api-url`.
+Replace `<workspace-id>` with a registered workspace ID. The default API URL is
+`http://127.0.0.1:8000/api/v1`; override it with `COGENT_API_URL` or `--api-url`.
 
-Inside the TUI or `uv run cogent repl`, manage the next Run directly:
+Use `/models` to select models and `/permissions` to set the next Run's permission mode
+inside the TUI or `uv run cogent repl`. Shift+Tab also cycles TUI permission modes.
+Enter Provider API keys through the Web UI. See the [technical reference](docs/reference.en.md)
+for all commands and the embedded Python SDK.
 
-```text
-/permissions [default|acceptEdits|plan|bypassPermissions]
-/models
-/models register <provider> <model>
-/models use <model-id|provider/model>
-/models auto [smart|quality|cost|latency]
+## Architecture
+
+```mermaid
+flowchart LR
+    Web[React workbench] --> API[FastAPI · HTTP / SSE]
+    CLI[Terminal TUI / REPL] --> API
+    API --> Query[QueryService]
+    SDK[Python SDK] --> Query
+    Query --> Agent[CogentRuntime]
+    Agent --> Tools[Workspace tools / MCP / Skills]
+    Agent --> Models[Model routing / Providers]
+    Query --> State[(PostgreSQL · Run / Event / Session)]
+    API --> RAG[Independent RAG service]
+    RAG --> Vector[(Qdrant · Document vectors)]
 ```
 
-Permission changes take effect immediately. The TUI status bar shows the active mode
-as `default`, `accept-edits`, `plan`, or `YOLO`; Shift+Tab cycles through them in that
-order. Model registration and selection update the same server registry and active-session preference used by the web UI. The CLI
-does not accept Provider API keys; configure a missing connection in the local model
-settings page.
+FastAPI serves both compiled frontend assets and the API; production needs no separate Node
+service. The supported Compose stack uses PostgreSQL for structured state, Qdrant for document
+vectors, and a bounded in-process task queue. An optional single-process SQLite profile remains
+available for local development.
 
-## Deployment boundary
+| Directory | Responsibility |
+| --- | --- |
+| [`frontend/`](frontend/) | React pages, components, themes, and domain controllers |
+| [`ai_agent_platform/`](ai_agent_platform/) | API, QueryService, Cogent runtime, model/tool/RAG integrations |
+| [`tests/`](tests/) / [`evals/`](evals/) | Automated tests and Agent evaluations |
+| [`migrations/`](migrations/) | Database versions and migrations |
+| [`docs/`](docs/) | Reference, architecture, operations, and verification records |
 
-The supported Compose stack runs the FastAPI/Web UI App, PostgreSQL, Qdrant, and a
-one-shot migration service. The App is published on host loopback only.
-`single_user` mode does not provide public-network authentication, so do not expose
-it directly to a LAN or the Internet. Code tools are intended for repositories you
-trust; review approval requests before allowing writes.
+### Current boundaries
 
-Install the bounded MCP profile when the project needs its recommended debugging
-integrations:
+- **Single-user, single-instance self-hosting.** Compose publishes only on host loopback. `single_user` provides no public-network authentication; code tools target trusted repositories.
+- **Incremental frontend migration.** React owns page shells, navigation, major lists, and the Run inspector. Chat, approvals, memory, evaluations, and audit still include JavaScript domain controllers.
+- **In-process collaboration.** Team execution does not start tmux/iTerm2 panes. Worktrees isolate child tasks; a Run's execution root never changes halfway through execution.
+- **The 100-event Trace limit is a display boundary.** Initial history loading is still complete; subsequent refreshes for the same Run use the `after` cursor.
+- **Verification is scoped.** Offline and fake-provider checks do not establish real-model quality, production capacity, or multi-instance failover.
 
-```bash
-docker compose --profile mcp up -d --build --wait \
-  mcp-playwright mcp-postgres mcp-qdrant
-python3 scripts/install_recommended_mcp.py
-```
-
-This registers GitHub, Context7, Playwright, PostgreSQL MCP Pro, and Qdrant MCP.
-Context7, isolated Playwright, and restricted PostgreSQL start enabled. Add a
-fine-grained PAT as GitHub's secret `Authorization` header under Capability
-Management → MCP Connections before enabling it. Qdrant MCP uses FastEmbed, which
-is incompatible with the product RAG's BGE-M3 collection, so it is installed
-read-only but disabled by default. The three sidecars remain on the private Compose
-network, and every MCP call still passes through platform permission and approval.
-
-An optional single-process SQLite profile remains available. The old Go gateway,
-Celery/Redis multi-Worker, database-memory, Chroma, and OS-keyring compatibility
-implementations have been removed.
-
-Execution-workspace copies, baselines, and file-history snapshots skip `.venv-*`
-virtual-environment directories. FileHistory verifies content-addressed blobs with SHA-256
-and reads this rewind data without the default 8 MB limit used for ordinary managed files.
-
-Subagents load project `.cogent/agents/*.md`, user `~/.cogent/agents/*.md`, and built-in
-definitions, with project definitions taking precedence. `Agent`, task/team messaging,
-and named-worktree tools remain inside the frozen tool pool and the existing permission
-chain. `EnterWorktree` never changes the current Run's immutable execution root; named
-worktrees isolate child Runs only. Child Runs keep internal conversation identities, while
-model budgets and actual usage are charged to the parent Session and distinguished by the
-child Run resource ID; a failed foreground child is returned as a failed `Agent` tool call.
-New worktrees do not copy `.env` files or link `.venv`
-or `node_modules`. Clean worktrees are removed automatically, while committed or
-uncommitted changes are retained and reported. Team workers use only the in-process
-executor; Cogent does not start or emulate tmux/iTerm2 panes.
-
-## Documentation
-
-- [Full technical reference](docs/reference.en.md) for configuration, protocols,
-  permissions, storage, migrations, and evaluations.
-- [中文 README](README.md) / [中文完整参考](docs/reference.zh-CN.md)
-- [Architecture and evidence boundaries](INTERVIEW_NOTES.md)
-- [End-to-end query flow](docs/architecture/query-full-chain.html)
-- [Independent RAG architecture](docs/architecture/rag-architecture.html)
-- [Agent evaluation guide](evals/README.md)
+See [workbench and execution details](docs/workbench.md) for additional semantics.
 
 ## Development and verification
 
-Python 3.10+ is required. Common checks:
+Python 3.10+ is required for the backend; Node 22.18+ is required for frontend builds.
+
+```bash
+uv sync
+npm --prefix frontend ci
+npm --prefix frontend run dev
+# Start the backend separately at 127.0.0.1:8000.
+# Frontend development URL: http://127.0.0.1:5173/static/
+```
+
+Vite proxies `/api` to the backend. Build output goes to `ai_agent_platform/static/` and is
+maintained alongside source. See [runtime configuration](docs/reference.en.md) and
+[frontend development](frontend/README.md) for setup and DOM ownership boundaries.
 
 ```bash
 .venv/bin/python -m pytest -q
 .venv/bin/python -m compileall ai_agent_platform tests evals
-.venv/bin/python INTERVIEW_NOTES/validate.py
-node --test tests/test_chat_message_ui.mjs tests/test_model_config_dismiss.mjs
+npm --prefix frontend run build
+npm --prefix frontend test
+node --test tests/test_chat_message_ui.mjs tests/test_model_config_dismiss.mjs tests/test_trace_audit_ui.mjs
 docker compose --env-file .env.example config --quiet
 git diff --check
 ```
 
-See the [full technical reference](docs/reference.en.md) for local configuration,
-API, Provider protocol, and evaluation details.
+When maintaining a local interview handbook, also run `.venv/bin/python INTERVIEW_NOTES/validate.py`.
+The handbook is gitignored and is not required in a public checkout.
+See [verification results](docs/verification/readme-2026-11-07.md) for the current checks and known failure.
 
-## React workbench
+## Documentation
 
-The workbench uses React, TypeScript and Vite in `frontend/`. FastAPI serves the
-compiled assets; production does not need another Node service. Nine page shells,
-navigation, registry, document and session lists use React. Domain controllers and
-some chat/approval, memory, evaluation and audit DOM rendering remain JavaScript
-during this incremental migration. See [frontend development](frontend/README.md).
-
-```bash
-npm --prefix frontend ci
-npm --prefix frontend run dev
-npm --prefix frontend run build
-npm --prefix frontend test
-```
-
-Node 22.18+ is required to build. The development URL is
-`http://127.0.0.1:5173/static/`, with `/api` proxied to `127.0.0.1:8000`.
-Commit generated `ai_agent_platform/static` assets alongside source changes.
+| Document | Contents |
+| --- | --- |
+| [Technical reference](docs/reference.en.md) / [中文技术参考](docs/reference.zh-CN.md) | Configuration, API, permissions, storage, migrations, and operations |
+| [Workbench and execution details](docs/workbench.md) | UI behavior, Trace, subagents, and worktree semantics |
+| [Frontend development](frontend/README.md) | Builds, component organization, DOM ownership, and tests |
+| [Lifecycle Hooks](docs/hooks.md) | Conditions, actions, execution ledger, and recovery |
+| [Recommended MCP profile](docs/reference.en.md#optional-recommended-mcp-profile) | Optional integrations, setup, and permission boundaries |
+| [Agent evaluations](evals/README.md) | Evaluation runs and metric interpretation |
+| [Query flow](docs/architecture/query-full-chain.html) / [RAG architecture](docs/architecture/rag-architecture.html) | Architecture diagrams to open in a browser |
+| [Frontend acceptance record](docs/verification/frontend-redesign-2026-11-06.md) | Automated checks, browser coverage, and known limitations |

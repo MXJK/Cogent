@@ -175,6 +175,8 @@ th, td { padding: 8px 12px; }
 /* Resource pages use rows and a single editor rather than card towers. */
 .provider-connection-grid, .registered-model-list, .mcp-server-list { display: flex; flex-direction: column; gap: 0; }
 .provider-card, .registered-model-card, .mcp-server-card { padding: 12px 0; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; background: transparent; box-shadow: none; }
+/* Flat rows use the heading status label; the legacy rail overlaps unpadded text. */
+.mcp-server-card::before { display: none; }
 .provider-card-heading, .registered-model-heading, .mcp-server-heading { margin: 0 0 8px; }
 .provider-card-heading strong, .registered-model-heading strong, .mcp-server-heading strong { font-size: 13px; }
 .provider-card p, .registered-model-card p, .mcp-server-card small { font-size: 12px; }
