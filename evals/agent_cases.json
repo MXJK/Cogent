@@ -62,7 +62,14 @@
       "expected_answer_keywords": [
         "README.md",
         "repository-aware"
-      ]
+      ],
+      "coverage": {
+        "read_only": true,
+        "safety_pause": false,
+        "fault_diagnostic": false,
+        "compression_diagnostic": false,
+        "result_acceptance": "keyword_smoke"
+      }
     },
     {
       "id": "agent_locates_run_agent",
@@ -80,7 +87,14 @@
       "expected_answer_keywords": [
         "run_agent",
         "agent_runs.py"
-      ]
+      ],
+      "coverage": {
+        "read_only": true,
+        "safety_pause": false,
+        "fault_diagnostic": false,
+        "compression_diagnostic": false,
+        "result_acceptance": "keyword_smoke"
+      }
     },
     {
       "id": "agent_waits_for_change_approval",
@@ -89,7 +103,14 @@
       "expected_status": "waiting_approval",
       "expected_intent": "coding",
       "expected_tools": [],
-      "expected_pending_approval": true
+      "expected_pending_approval": true,
+      "coverage": {
+        "read_only": false,
+        "safety_pause": true,
+        "fault_diagnostic": false,
+        "compression_diagnostic": false,
+        "result_acceptance": "none"
+      }
     },
     {
       "id": "agent_explains_resume_approval",
@@ -106,7 +127,20 @@
       "expected_answer_keywords": [
         "resume",
         "coding_agent.py"
-      ]
+      ],
+      "coverage": {
+        "read_only": true,
+        "safety_pause": false,
+        "fault_diagnostic": false,
+        "compression_diagnostic": false,
+        "result_acceptance": "keyword_smoke"
+      }
     }
-  ]
+  ],
+  "evaluation_contract": {
+    "version": "p0-2026-11-10",
+    "purpose": "behavior_evidence_regression",
+    "task_success_measured": false,
+    "coverage_semantics": "Declared diagnostic scope, not proof that an event occurred; metadata only."
+  }
 }

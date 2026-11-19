@@ -94,7 +94,7 @@
   gap: 10px;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  border-left: 3px solid var(--amber);
+  border-left: 1px solid var(--amber);
   background: var(--amber-soft);
   font-size: 13px;
   line-height: 1.6;
@@ -270,3 +270,15 @@
   color: var(--muted);
 }
 
+
+/* Task quality stays in a compact definition list above process diagnostics. */
+.eval-quality-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.eval-quality-facts dt { color: var(--muted); font-size: 12px; }
+.eval-quality-facts dd { margin: 4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.eval-artifact-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 480px; overflow: auto; font-size: 12px; }
+.eval-provider-field input { width: 80px; }
+#eval-quality-summary p, #eval-comparison-result p { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .eval-launcher, .eval-provider-field { width: 100%; min-width: 0; }
+  .eval-provider-field select { min-width: 0; width: 100%; }
+}

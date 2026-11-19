@@ -1,0 +1,7 @@
+RAG Answer Quality Eval Report
+Dataset: auroradesk_rag_answer_pilot_v1; retrieval=auroradesk_rag_pilot_v1
+Evidence: oracle_plus_adversarial; cases=4
+Requested model: fake/synthetic-p1
+Quality: pass=1.000; fact_coverage=1.000; fact_attribution=1.000; citation_validity=1.000; abstention=1.000; scoring_coverage=1.000; unscored=0; route_mismatch=0.000
+Usage: input=0; output=0; thoughts=0
+Generation latency: p50=0.0ms; p95=0.0ms

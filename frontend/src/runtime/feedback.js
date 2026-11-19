@@ -14,6 +14,8 @@ export function humanizeStatus(value) {
     partial: "部分完成",
     blocked: "受阻",
     cancelled: "已取消",
+    timed_out: "已超时",
+    interrupted: "已中断",
     completed_with_errors: "完成，有警告",
     failed: "失败",
     pending: "等待中",

@@ -633,6 +633,10 @@ class ApplicationFactory:
                 model_registry=container.model_registry,
                 fault_controller=container.tool_fault_controller,
             )
+            if container.eval_service is not None:
+                container.register_cleanup("eval_service", container.eval_service.close)
+                if role in {"api", "cli"}:
+                    container.eval_service.recover()
             container.checkpoint("agent_ready")
             if role in {'api', 'cli'} and settings.agent_run_store in {'sqlite', 'postgres'}:
                 container.query_service.recover_incomplete_runs()
@@ -730,6 +734,22 @@ class ApplicationFactory:
                 else ""
             ),
             fault_controller=fault_controller,
+            manifest_environment={
+                "agent_run_store": settings.agent_run_store,
+                "eval_store": settings.eval_store,
+                "llm_thinking_level": settings.llm_thinking_level,
+                "llm_max_output_tokens": settings.llm_max_output_tokens,
+                "llm_max_retries": settings.llm_max_retries,
+                "llm_timeout_seconds": settings.llm_timeout_seconds,
+                "llm_model_context_window_tokens": settings.llm_model_context_window_tokens,
+                "llm_context_input_token_ratio": settings.llm_context_input_token_ratio,
+                "sandbox_mode": settings.sandbox_mode,
+                "agent_approval_policy": settings.agent_approval_policy,
+                "session_token_budget": settings.session_token_budget,
+                "workspace_token_budget": settings.workspace_token_budget,
+                "token_budget_action": settings.token_budget_action,
+            },
+            secret_values=lambda: _eval_secret_values(settings, model_registry),
         )
 
     def create_eval_store(self, settings: Settings) -> Any:
@@ -1018,6 +1038,15 @@ class ApplicationFactory:
             ),
             collaboration_manager=collaboration_manager,
         )
+
+
+def _eval_secret_values(settings: Settings, registry: Any) -> tuple[str, ...]:
+    values = [settings.gateway_trust_secret, settings.qdrant_api_key, settings.database_url]
+    if registry is not None:
+        from ai_agent_platform.model_registry import REAL_PROVIDERS
+
+        values.extend(registry.credential_for_provider(provider) for provider in REAL_PROVIDERS)
+    return tuple(sorted({value for value in values if value}, key=len, reverse=True))
 
 
 def _eval_workspace_root(settings: Settings) -> str:

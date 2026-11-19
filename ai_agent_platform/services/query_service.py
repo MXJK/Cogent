@@ -243,6 +243,7 @@ class QueryService:
         cwd: str | None = None,
         additional_workspace_ids: Optional[list[str]] = None,
         evaluation: bool = False,
+        evaluation_options: dict[str, Any] | None = None,
         permission_mode: str = "default",
         sandbox_enabled: bool = True,
         sandbox_network_enabled: bool = False,
@@ -272,6 +273,7 @@ class QueryService:
                 entrypoint_metadata={
                     "adapter": "QueryService",
                     "evaluation": {
+                        **(evaluation_options or {}),
                         "isolated": True,
                     }
                     if evaluation
@@ -359,7 +361,14 @@ class QueryService:
                 routing_policy=routing_policy,
                 mode=mode,
             )
-        run_id = f"run_{uuid4().hex[:12]}"
+        eval_options = (entrypoint_metadata or {}).get("evaluation") if evaluation else None
+        eval_options = dict(eval_options) if isinstance(eval_options, dict) else {}
+        if evaluation:
+            selection = replace(
+                selection, mode="manual",
+                fallback_enabled=bool(eval_options.get("allow_fallback")),
+            )
+        run_id = str(eval_options.get("agent_run_id") or f"run_{uuid4().hex[:12]}")
         snapshot_entrypoint_metadata = dict(entrypoint_metadata or {})
         snapshot_entrypoint_metadata.update(
             permission_mode=permission_mode,
@@ -368,6 +377,7 @@ class QueryService:
         )
         if evaluation:
             snapshot_entrypoint_metadata["evaluation"] = {
+                **eval_options,
                 "isolated": True,
             }
         if self._execution_context_factory is not None:
@@ -1041,6 +1051,19 @@ class QueryService:
         self._metrics.increment(f"agent_run_control_{action}_total")
         return updated
 
+    def evaluation_run_stopped(self, run_id: str, *, stop: bool = False, orphaned: bool = False) -> bool:
+        return self._runtime.evaluation_run_stopped(run_id, stop=stop, orphaned=orphaned)
+
+    def evaluation_workspace_changes(self, record: AgentRunRecord) -> dict[str, Any] | None:
+        return self._runtime.evaluation_workspace_changes(record)
+
+    def cleanup_evaluation_run(self, *, run_id: str, workspace_id: str) -> None:
+        if self._execution_context_factory is not None:
+            self._execution_context_factory.discard_eval_workspace(run_id=run_id, workspace_id=workspace_id)
+
+    def evaluation_events(self, run_id: str):
+        return self._event_store.list(run_id, after=0)
+
     def continue_run(
         self,
         *,
@@ -1197,7 +1220,8 @@ class QueryService:
         for record in list_recoverable(limit=1000):
             if record.runtime_engine != 'cogent-v1':
                 continue
-            if record.context_snapshot is None or record.runtime_state.get('internal_maintenance'):
+            if (record.context_snapshot is None or record.runtime_state.get('internal_maintenance')
+                    or _is_evaluation_record(record)):
                 continue
             if record.status in QueryLifecycle.TERMINAL_STATUSES and record.result is not None:
                 if not _is_internal_collaboration_record(record):
@@ -1248,6 +1272,9 @@ class QueryService:
             model_selection = context_snapshot.session.model_selection.to_dict()
         if conversation_id is None or message is None or history is None:
             raise AgentRunExecutionError("Run execution context is unavailable")
+        if broker_redelivered and _is_evaluation_record(record):
+            self._runtime.evaluation_run_stopped(run_id, stop=True, orphaned=True)
+            return
         recovery = (
             broker_redelivered and record.status == "running"
             and record.runtime_engine == "cogent-v1"
@@ -1289,7 +1316,17 @@ class QueryService:
         ):
             logger.info("agent run started")
             try:
-                with model_selection_scope(
+                from contextlib import nullcontext
+                from ai_agent_platform.evaluation.attempts import EvaluationStopped, evaluation_model_scope
+
+                eval_scope = (
+                    evaluation_model_scope(
+                        lambda kind, payload: self._runtime.evaluation_model_event(run_id, kind, payload),
+                        lambda: self._runtime.evaluation_model_check(run_id),
+                    )
+                    if _is_evaluation_record(record) else nullcontext()
+                )
+                with eval_scope, model_selection_scope(
                     ModelSelection(**model_selection) if model_selection else None
                 ):
                     with model_usage_scope(
@@ -1312,6 +1349,11 @@ class QueryService:
                                 actor_user_id=actor_user_id,
                                 run_context=context_snapshot,
                             )
+            except EvaluationStopped as exc:
+                self._runtime.evaluation_run_stopped(
+                    run_id, stop=True, orphaned=True, terminal_reason=str(exc),
+                )
+                return
             except RunLeaseUnavailable:
                 self._metrics.increment('agent_run_duplicate_deliveries_total')
                 return

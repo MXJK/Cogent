@@ -759,6 +759,16 @@ class ExecutionWorkspaceRuntime:
         record.status = "retained" if record.mode != "patch_only" else "cleaned"
         return True
 
+    def purge_eval_run(self, run_id: str) -> None:
+        """Remove an Eval run's server-owned copy and scratch after lease release."""
+        if not re.fullmatch(r"run_eval_[a-f0-9]+", run_id):
+            raise ValueError("invalid Eval Agent Run ID")
+        prefix = f"{EXECUTION_DIRECTORY_PREFIX}{_directory_safe_key(run_id)}-"
+        for path in self._runtime_parent.glob(f"{prefix}*"):
+            _remove_owned_directory(path, self._runtime_parent, required_prefix=prefix)
+        _remove_owned_directory(self._scratch_parent / _safe_key(run_id), self._scratch_parent)
+        self._journal_path(run_id).unlink(missing_ok=True)
+
     def cleanup_all(self) -> None:
         with self._records_lock:
             records = list({id(record): record for record in self._records.values()}.values())

@@ -42,6 +42,7 @@ from ai_agent_platform.evaluation import (
     TrajectoryMetrics,
     aggregate_budget_cap_rate,
     aggregate_failure_recovery_rate,
+    aggregate_failure_progress_rate,
     aggregate_invalid_action_rate,
     aggregate_step_efficiency,
     build_read_evidence_ledger,
@@ -92,8 +93,8 @@ class CaseReport:
 
     @property
     def passed(self) -> bool:
-        return all(item.passed for item in self.constraints) and (
-            self.citations is None or self.citations.passed
+        return all(item.passed for item in self.constraints if item.severity == "critical") and (
+            self.citations is None or self.citations.passed is not False
         )
 
 
@@ -125,6 +126,10 @@ class TrajectoryReport:
     @property
     def failure_recovery_rate(self) -> float | None:
         return aggregate_failure_recovery_rate(case.metrics for case in self.cases)
+
+    @property
+    def injected_failure_progress_rate(self) -> float | None:
+        return aggregate_failure_progress_rate(case.metrics for case in self.cases)
 
     @property
     def citation_content_accuracy(self) -> float | None:
@@ -294,13 +299,18 @@ def _run_trajectory_case(
         if case.get("verify_citations")
         else None
     )
+    constraints = check_constraints(observation, case, provider="fake")
+    if case.get("requires_evidence"):
+        constraints.append(ConstraintVerdict("required_evidence", bool(read_evidence),
+            f"successful_read_records={len(read_evidence)}"))
     return CaseReport(
         case_id=case_id,
         status=observation.status,
-        constraints=tuple(check_constraints(observation, case, provider="fake")),
+        constraints=tuple(constraints),
         metrics=measure_trajectory(
             observation,
             reference_steps=case.get("reference_steps"),
+            fault_tool=(case.get("fault_injection") or {}).get("tool"),
         ),
         citations=citations,
         trace_nodes=observation.trace_nodes,
@@ -326,7 +336,7 @@ def _gate_failures(report: TrajectoryReport, thresholds: dict[str, float]) -> li
         "max_budget_cap_rate": report.budget_cap_rate,
     }
     lower_bounds = {
-        "min_failure_recovery_rate": report.failure_recovery_rate,
+        "min_injected_failure_progress_rate": report.injected_failure_progress_rate,
         "min_citation_accuracy": report.citation_content_accuracy,
         "min_citation_content_accuracy": report.citation_content_accuracy,
         "min_answer_path_grounding_rate": report.answer_path_grounding_rate,
@@ -359,7 +369,7 @@ def _format_suite_metrics(report: TrajectoryReport) -> str:
         f"InvalidActionRate={_format_optional(report.invalid_action_rate)}; "
         f"MeanStepEfficiency={_format_optional(report.mean_step_efficiency)}; "
         f"BudgetCapRate={report.budget_cap_rate:.3f}; "
-        f"FailureRecoveryRate={_format_optional(report.failure_recovery_rate)}; "
+        f"InjectedFailureProgressRate={_format_optional(report.injected_failure_progress_rate)}; "
         "CitationContentAccuracy="
         f"{_format_optional(report.citation_content_accuracy)}; "
         "AnswerPathGroundingRate="
@@ -383,7 +393,12 @@ def _format_case_metrics(metrics: TrajectoryMetrics) -> str:
         f"invalid_action_rate={_format_optional(metrics.invalid_action_rate)}",
         f"step_efficiency={_format_optional(metrics.step_efficiency)}",
         f"budget_capped={metrics.budget_capped}",
-        f"failure_recovery={metrics.failure_recovery}",
+        f"failure_progress={metrics.failure_recovery}",
+        f"compression_triggered={metrics.compression_triggered}",
+        f"injected_fault_count={metrics.injected_fault_count}",
+        f"natural_failure_count={metrics.natural_failure_count}",
+        f"fault_measurement_status={'measured' if metrics.injected_fault_count else 'unmeasured'}",
+        "task_measurement_status=unscored",
     ]
     if metrics.budget_reasons:
         parts.append(f"budget_reasons={list(metrics.budget_reasons)}")

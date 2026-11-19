@@ -143,6 +143,9 @@ class SessionService:
             preferences=preferences,
         )
 
+    def create_eval_session(self, *, actor_user_id: str, session_id: str) -> Session:
+        return self._repository.create_session(user_id=actor_user_id, session_id=session_id)
+
     def fork_session_from_run(
         self,
         *,

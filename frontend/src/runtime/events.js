@@ -10,7 +10,7 @@ import { loadAuditRun, loadAuditRuns, renderAuditRuns, renderAuditTimeline } fro
 import { checkHealth } from './http.js';
 import { handleMCPServerAction, handleSkillAction, loadMCPRegistry, loadSkillRegistry, resetMCPServerForm, resetSkillForm, saveMCPServer, saveSkill, updateMCPTransportFields } from './tools.js';
 import { bindComposerConfigDismissal, closeModelPicker, registeredModel, renderSessionModelControls, toggleModelPicker } from './models.js';
-import { loadEvalDashboard, loadEvalRun, pinEvalBaseline, startEvalRun } from './evaluations.js';
+import { compareEvalRuns, loadTrialArtifact, cancelEvalRun, loadEvalDashboard, loadEvalRun, pinEvalBaseline, startEvalRun } from './evaluations.js';
 import { deleteRegisteredModel, discoverProviderModels, handleProviderAction, loadModelPreference, loadModelRegistry, renderDiscoveredModels, resetRegisteredModelForm, saveModelPreference, saveRegisteredModel, syncModelRegistryRefresh, testRegisteredModel, updateRegisteredModel } from './model-actions.js';
 import { canSwitchSession, createSession, handleSessionAction, listSessions, loadSession, loadSessionSummary, refreshMessages, updateSessionMetadata } from './sessions.js';
 import { addMessage, handleConversationAction } from './conversation.js';
@@ -49,7 +49,10 @@ export function bindEvents() {
     openSettings();
   });
 
+  listen($("compare-eval-btn"), "click", compareEvalRuns);
+  listen($("eval-case-list"), "click", loadTrialArtifact);
   listen($("run-eval-btn"), "click", startEvalRun);
+  listen($("cancel-eval-btn"), "click", cancelEvalRun);
   listen($("refresh-eval-btn"), "click", () => {
     loadEvalDashboard(state.evalRunId).catch((error) =>
       showToast(humanizeError(error), "error"));

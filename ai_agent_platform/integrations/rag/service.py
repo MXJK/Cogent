@@ -2113,14 +2113,21 @@ def build_rag_prompt_messages(
     ]
 
 
-def _format_rag_context(
+def _format_rag_context(citations: list[RetrievedDocument], *, max_prompt_chars: int) -> str:
+    return rendered_rag_context(citations, max_prompt_chars=max_prompt_chars)[0]
+
+
+def rendered_rag_context(
     citations: list[RetrievedDocument],
     *,
     max_prompt_chars: int,
-) -> str:
+) -> tuple[str, list[RetrievedDocument]]:
     if max_prompt_chars <= 0:
         raise ValueError("max_prompt_chars must be positive")
+    from dataclasses import replace
+
     parts: list[str] = []
+    visible: list[RetrievedDocument] = []
     used_chars = 0
     for index, item in enumerate(citations, start=1):
         header = (
@@ -2137,9 +2144,11 @@ def _format_rag_context(
             break
         if len(block) > remaining:
             block = block[:remaining].rstrip()
+        if len(block) >= len(header):
+            visible.append(replace(item, text=block[len(header):]))
         parts.append(block)
         used_chars += len(block)
-    return "\n\n".join(parts)
+    return "\n\n".join(parts), visible
 
 
 def _normalize_text(text: str) -> str:

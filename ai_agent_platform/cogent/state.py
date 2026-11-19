@@ -15,6 +15,7 @@ class CogentState:
     started_at: float = 0.0
     visible_tool_count: int = 0
     tool_schema_tokens: int = 0
+    eval_tool_schema_hash: str | None = None
     messages: list[dict[str, Any]] = field(default_factory=list)
     system_prompt: str = ""
     prompt_version: str = ""
@@ -52,6 +53,7 @@ class CogentState:
             "started_at": self.started_at,
             "visible_tool_count": self.visible_tool_count,
             "tool_schema_tokens": self.tool_schema_tokens,
+            "eval_tool_schema_hash": self.eval_tool_schema_hash,
             "messages": self.messages,
             "system_prompt": self.system_prompt,
             "prompt_version": self.prompt_version,
@@ -91,7 +93,9 @@ class CogentState:
             hook_state=dict(raw.get("hook_state") or {}),
             started_at=float(raw.get("started_at") or 0),
             visible_tool_count=int(raw.get("visible_tool_count") or 0),
-            tool_schema_tokens=int(raw.get("tool_schema_tokens") or 0),            messages=list(raw.get("messages") or []),
+            tool_schema_tokens=int(raw.get("tool_schema_tokens") or 0),
+            eval_tool_schema_hash=raw.get("eval_tool_schema_hash"),
+            messages=list(raw.get("messages") or []),
             system_prompt=str(raw.get("system_prompt") or ""),
             prompt_version=str(raw.get("prompt_version") or ""),
             permission_mode=str(raw.get("permission_mode") or "default"),

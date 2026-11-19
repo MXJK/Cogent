@@ -118,41 +118,46 @@ class RAGAnswerSuiteTests(unittest.TestCase):
         )
 
     def test_replays_saved_answers_without_a_model_call(self) -> None:
+        retrieval = load_rag_eval_suite()
+        answers = load_rag_answer_suite()
+        case_id = "exact_retention_code"
+        options = {"provider": "deepseek", "model": "deepseek-v4-flash", "case_ids": {case_id}}
+        first = run_rag_answer_suite(
+            retrieval, answers, **options,
+            generate=lambda *_: _generation(" AURORA_RETENTION_47X 要求保留 47 个月。[1] "),
+        )
         with TemporaryDirectory() as directory:
             path = Path(directory) / "report.json"
-            path.write_text(
-                json.dumps(
-                    {
-                        "provider": "deepseek",
-                        "model": "deepseek-v4-flash",
-                        "cases": [
-                            {
-                                "case_id": "exact_retention_code",
-                                "answer": "保留 47 个月。[1]",
-                                "provider": "deepseek",
-                                "model": "deepseek-v4-flash",
-                                "input_tokens": 10,
-                                "output_tokens": 5,
-                                "thoughts_tokens": 1,
-                                "latency_ms": 20,
-                            }
-                        ],
-                    }
-                ),
-                encoding="utf-8",
-            )
+            path.write_text(json.dumps(first.as_dict()), encoding="utf-8")
+            replay = _replay_generator(path, provider="deepseek", model="deepseek-v4-flash")
+            self.assertEqual(run_rag_answer_suite(retrieval, answers, **options, generate=replay), first)
 
-            generate = _replay_generator(
-                path,
-                provider="deepseek",
-                model="deepseek-v4-flash",
-            )
-            result = generate([], "exact_retention_code")
+            new_labels = deepcopy(answers)
+            new_labels["cases"][0]["required_facts"][0]["label"] = "updated grading label"
+            regraded = run_rag_answer_suite(retrieval, new_labels, **options, generate=replay)
+            self.assertEqual(regraded.cases[0].generation_hash, first.cases[0].generation_hash)
+            self.assertNotEqual(regraded.cases[0].fact_results, first.cases[0].fact_results)
 
-        self.assertEqual(result.answer, "保留 47 个月。[1]")
-        self.assertEqual(result.thoughts_tokens, 1)
+            changed = deepcopy(retrieval)
+            changed["fixtures"][0]["content"] += "\nUpdated evidence"
+            with self.assertRaisesRegex(ValueError, "generation identity changed"):
+                run_rag_answer_suite(changed, answers, **options, generate=replay)
 
-    def test_loads_hybrid_rankings_as_retrieved_context(self) -> None:
+            changed = deepcopy(retrieval)
+            changed["cases"][0]["query"] += " Updated question?"
+            with self.assertRaisesRegex(ValueError, "generation identity changed"):
+                run_rag_answer_suite(changed, answers, **options, generate=replay)
+
+            legacy = first.as_dict()
+            del legacy["cases"][0]["generation_identity"]
+            path.write_text(json.dumps(legacy), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "not_regradable"):
+                run_rag_answer_suite(
+                    retrieval, answers, **options,
+                    generate=_replay_generator(path, provider="deepseek", model="deepseek-v4-flash"),
+                )
+
+    def test_rejects_legacy_file_rankings_without_actual_chunks(self) -> None:
         with TemporaryDirectory() as directory:
             path = Path(directory) / "retrieval.json"
             path.write_text(
@@ -174,10 +179,8 @@ class RAGAnswerSuiteTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            contexts, evidence_mode = _load_retrieved_contexts(path, limit=1)
-
-        self.assertEqual(contexts["exact_retention_code"], ("answer.md",))
-        self.assertEqual(evidence_mode, "retrieved:bge-m3-rerank:hybrid@1")
+            with self.assertRaisesRegex(ValueError, "actual chunks"):
+                _load_retrieved_contexts(path, limit=1)
 
 
 if __name__ == "__main__":

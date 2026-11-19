@@ -57,10 +57,12 @@ class PostgresSessionRepository:
         self,
         user_id: str,
         preferences: UserPreferences | None = None,
+        *,
+        session_id: str | None = None,
     ) -> Session:
         now = _now()
         session = Session(
-            id=f"sess_{uuid4().hex[:12]}",
+            id=session_id or f"sess_{uuid4().hex[:12]}",
             user_id=user_id,
             created_at=now,
             updated_at=now,
@@ -715,6 +717,14 @@ class PostgresAgentRunRepository:
             finally:
                 conn.execute('SELECT pg_advisory_unlock(%s)', (key,))
 
+    def request_eval_stop(self, run_id: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE agent_runs SET control_action = 'cancel' WHERE id = %s "
+                "AND status IN ('queued', 'running', 'waiting_approval', 'waiting_input', 'paused')",
+                (run_id,),
+            )
+
     def save(self, record: AgentRunRecord) -> None:
         with self._connect() as conn:
             self.save_in_transaction(conn, record)
@@ -806,7 +816,10 @@ class PostgresAgentRunRepository:
                 error = EXCLUDED.error,
                 pending_approval = EXCLUDED.pending_approval,
                 errors = EXCLUDED.errors,
-                control_action = EXCLUDED.control_action,
+                control_action = CASE WHEN agent_runs.control_action = 'cancel'
+                    AND agent_runs.run_context_snapshot #>> '{metadata,entrypoint_metadata,evaluation,isolated}' = 'true'
+                    AND EXCLUDED.status IN ('queued', 'running', 'waiting_approval', 'waiting_input', 'paused')
+                    THEN 'cancel' ELSE EXCLUDED.control_action END,
                 steering_messages = EXCLUDED.steering_messages,
                 pending_compaction = EXCLUDED.pending_compaction,
                 run_context_snapshot = EXCLUDED.run_context_snapshot,

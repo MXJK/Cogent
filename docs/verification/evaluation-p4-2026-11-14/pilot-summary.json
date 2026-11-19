@@ -1,0 +1,25 @@
+{
+  "purpose": "offline_fake_plumbing_not_model_quality",
+  "split": "dev",
+  "repetitions": 3,
+  "comparison_status": "incomparable",
+  "reason": "ungraded_trials",
+  "runs": [
+    {
+      "run_id": "eval_5b7a2ee012c8",
+      "status": "completed",
+      "completed": 60,
+      "planned": 60,
+      "task_success_rate": 0.0,
+      "coverage": 0.5
+    },
+    {
+      "run_id": "eval_42e3e053d80b",
+      "status": "completed",
+      "completed": 60,
+      "planned": 60,
+      "task_success_rate": 0.0,
+      "coverage": 0.5
+    }
+  ]
+}

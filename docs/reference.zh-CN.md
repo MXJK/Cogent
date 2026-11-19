@@ -1080,21 +1080,14 @@ succeeded / failed / suppressed / denied / pending approval 分层；只有能�
 holdout；其分数只能作为当前检索设置的起始基线。离线 Agent 套件使用 fake provider，
 通过率不能当作最终答案质量证据。
 
-同一套 L1 还能在应用内对着**已注册的真实模型**跑，入口是前端"评测"页：选一个
-已注册的 Provider + Model 点运行，页面展示调用生命周期、三项引用指标、Token/耗时、
-越界与相对基线的回归预警、历史和单例详情。评测使用显式隔离标志：不注入真实用户
-真实用户文件记忆/会话历史，不暴露全局知识库，只允许 suite 声明的 fixture
-KB；case 结束删除临时 session，run 结束删除 workspace、临时成员和隔离文件记忆。
-Provider 凭据仍由应用内模型注册表解析，Secret 不进入评测记录。
+应用内 L1 可在“评测”页选择已注册的模型。默认 locked profile 禁用 fallback 并校验实际路由，
+resilience profile 单独报告。每个 trial 使用隔离工作区、会话及临时身份。用例与套件有时间预算，
+取消后按底层 Agent 终止确认清理，未确认时显示 interrupted/cleanup_pending。历史报告
+保留冻结的基线，当前 pin 与主动比较通过独立字段或接口读取。Token/耗时为诊断指标。
 
-真实模型运行按 Token 计费，一次只允许一个评测，本仓库不会自动发起。基线必须人工
-固化，兼容键为 `provider + model + suite_id + evaluator_version`；首个 completed Run
-不会自动成为基线。带 critical alert 的 Run 默认拒绝固化，只有 API 的显式
-`force=true` 加 UI 二次确认才能覆盖。旧记录迁移为 `legacy` evaluator/schema，不会与
-当前 v2 evaluator 静默比较。Token 与耗时只做相对基线预警，不是未经校准的硬门槛。
-对应 API 为 `/api/v1/evals/catalogue`、`/api/v1/evals/runs`、
-`/api/v1/evals/runs/{run_id}` 与 `/api/v1/evals/runs/{run_id}/baseline`；
-配置项为 `EVAL_STORE`、`EVAL_FAULT_INJECTION_ENABLED`、`EVAL_WORKSPACE_ROOT`。
+应用内报告为 schema 3，PostgreSQL 需先应用 0029。配置仍由
+`EVAL_STORE`、`EVAL_FAULT_INJECTION_ENABLED`、`EVAL_WORKSPACE_ROOT` 控制。
+提交、取消、产物、重评、比较和清理接口见 [Eval API](../evals/README.md#in-app-eval)。
 
 分层设计见 [evals/DESIGN.md](../evals/DESIGN.md)，离线口径与旧实测数据的兼容边界见
 [evals/README.md](../evals/README.md)。

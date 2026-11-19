@@ -44,11 +44,13 @@ class SQLiteSessionRepository:
         self,
         user_id: str,
         preferences: UserPreferences | None = None,
+        *,
+        session_id: str | None = None,
     ) -> Session:
         preferences = preferences or self.get_user_preferences(user_id)
         now = _now()
         session = Session(
-            id=f"sess_{uuid4().hex[:12]}",
+            id=session_id or f"sess_{uuid4().hex[:12]}",
             user_id=user_id,
             created_at=now,
             updated_at=now,
@@ -612,6 +614,14 @@ class SQLiteAgentRunRepository:
         from ai_agent_platform.cogent.leases import file_run_lease
         return file_run_lease(self.database.path.parent / (self.database.path.name + '.run-locks'), run_id)
 
+    def request_eval_stop(self, run_id: str) -> None:
+        with self.database.transaction(immediate=True) as conn:
+            conn.execute(
+                "UPDATE agent_runs SET control_action = 'cancel' WHERE id = ? "
+                "AND status IN ('queued', 'running', 'waiting_approval', 'waiting_input', 'paused')",
+                (run_id,),
+            )
+
     def save(self, record: AgentRunRecord) -> None:
         with self.database.transaction(immediate=True) as conn:
             self.save_in_transaction(conn, record)
@@ -659,7 +669,10 @@ class SQLiteAgentRunRepository:
                 latest_node=excluded.latest_node, next_nodes_json=excluded.next_nodes_json,
                 trace_json=excluded.trace_json, result_json=excluded.result_json,
                 error=excluded.error, pending_approval_json=excluded.pending_approval_json,
-                errors_json=excluded.errors_json, control_action=excluded.control_action,
+                errors_json=excluded.errors_json, control_action = CASE WHEN agent_runs.control_action = 'cancel'
+                    AND json_extract(agent_runs.run_context_snapshot_json, '$.metadata.entrypoint_metadata.evaluation.isolated') = 1
+                    AND EXCLUDED.status IN ('queued', 'running', 'waiting_approval', 'waiting_input', 'paused')
+                    THEN 'cancel' ELSE EXCLUDED.control_action END,
                 steering_messages_json=excluded.steering_messages_json,
                 pending_compaction_json=excluded.pending_compaction_json,
                 run_context_snapshot_json=excluded.run_context_snapshot_json,

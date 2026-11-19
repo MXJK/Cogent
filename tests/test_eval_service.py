@@ -71,7 +71,7 @@ class ToolFaultControllerTests(unittest.TestCase):
 
 
 class ProviderAwareStepCeilingTests(unittest.TestCase):
-    def test_a_provider_override_replaces_the_base_ceiling(self) -> None:
+    def test_provider_override_cannot_change_shared_profile(self) -> None:
         from ai_agent_platform.evaluation.trajectory import RunObservation
 
         observation = RunObservation.from_run_status(
@@ -102,7 +102,7 @@ class ProviderAwareStepCeilingTests(unittest.TestCase):
                 },
             },
         )
-        case = {"max_steps": 10, "max_steps_by_provider": {"deepseek": 30}}
+        case = {"performance_profile": {"id": "test", "max_steps": 10}, "max_steps_by_provider": {"deepseek": 30}}
 
         fake = {
             item.name: item.passed
@@ -114,7 +114,7 @@ class ProviderAwareStepCeilingTests(unittest.TestCase):
         }
 
         self.assertFalse(fake["max_steps"])
-        self.assertTrue(deepseek["max_steps"])
+        self.assertFalse(deepseek["max_steps"])
 
     def test_calls_without_results_do_not_consume_the_ceiling(self) -> None:
         from ai_agent_platform.evaluation.trajectory import RunObservation
@@ -201,8 +201,11 @@ class EvalApiTests(unittest.TestCase):
         self.assertEqual(detail["metrics"]["citation_content_accuracy"], 1.0)
         self.assertEqual(detail["metrics"]["answer_path_grounding_rate"], 1.0)
         self.assertEqual(detail["metrics"]["fully_grounded_case_rate"], 1.0)
-        self.assertEqual(detail["metrics"]["failure_recovery_rate"], 1.0)
-        self.assertGreater(detail["metrics"]["budget_cap_rate"], 0.0)
+        self.assertIsNone(detail["metrics"]["failure_recovery_rate"])
+        self.assertEqual(detail["metrics"]["injected_failure_progress_rate"], 1.0)
+        self.assertEqual(detail["metrics"]["fault_triggered_cases"], 1)
+        self.assertEqual(detail["metrics"]["budget_cap_rate"], 0.0)
+        self.assertGreater(detail["metrics"]["compression_triggered_cases"], 0)
 
     def test_injected_fault_is_observed_as_a_real_failed_call(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -220,7 +223,7 @@ class EvalApiTests(unittest.TestCase):
         ]
         self.assertTrue(injected, "no case observed a failed tool call")
         for case in injected:
-            self.assertEqual(case["metrics"]["failure_recovery"], "recovered")
+            self.assertEqual(case["metrics"]["failure_recovery"], "strategy_changed")
 
     def test_failure_recovery_is_not_claimed_when_injection_is_off(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -297,7 +300,9 @@ class EvalApiTests(unittest.TestCase):
         self.assertEqual(detail["deltas"]["pass_rate"], 0.0)
         self.assertEqual([item["run_id"] for item in listing["runs"]], [second, first])
         self.assertEqual(pinned.status_code, 200)
-        self.assertEqual(repinned["baseline"]["run_id"], second)
+        self.assertEqual(repinned["baseline"]["run_id"], first)
+        self.assertEqual(repinned["current_baseline_run_id"], second)
+        self.assertEqual(repinned["comparison"], detail["comparison"])
 
 
 class EvalRepositoryTests(unittest.TestCase):
@@ -425,7 +430,7 @@ class EvalIsolationAndBaselineTests(unittest.TestCase):
         baseline = service.pin_baseline(record.run_id, force=True)
 
         self.assertTrue(baseline.forced)
-        self.assertEqual(baseline.key, ("fake", "fake-v1", "l1_trajectory_v2", "2.0"))
+        self.assertEqual(baseline.key, ("fake", "fake-v1", "l1_trajectory_v2", "3.1"))
 
     def test_available_models_keeps_multiple_models_per_provider(self) -> None:
         registry = SimpleNamespace(

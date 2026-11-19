@@ -1,0 +1,16 @@
+
+> cogent-workbench@0.2.0 build
+> tsc --noEmit && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 70 modules transformed.
+rendering chunks...
+computing gzip size...
+../ai_agent_platform/static/.vite/manifest.json             0.45 kB │ gzip:   0.21 kB
+../ai_agent_platform/static/index.html                      1.03 kB │ gzip:   0.61 kB
+../ai_agent_platform/static/assets/index-CPHeFbyT.css     180.60 kB │ gzip:  30.81 kB
+../ai_agent_platform/static/assets/lifecycle-D3ylE0rk.js   41.80 kB │ gzip:  12.41 kB
+../ai_agent_platform/static/assets/index-DZd8VCFi.js      524.76 kB │ gzip: 152.43 kB
+
+✓ built in 216ms

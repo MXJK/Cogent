@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from copy import deepcopy
 from datetime import datetime, timezone
+import hashlib
 from threading import Lock
 from typing import Any, Protocol
 
+from ai_agent_platform.cogent.leases import RunLeaseUnavailable
 from ai_agent_platform.evaluation.models import (
     EvalAlert,
     EvalBaseline,
@@ -16,6 +20,24 @@ from ai_agent_platform.evaluation.models import (
 
 
 class EvalRepository(Protocol):
+    def job_lease(self): ...
+
+    def recoverable_runs(self) -> list[EvalRunRecord]: ...
+
+    def active_run_id(self) -> str: ...
+
+    def request_cancel(self, run_id: str) -> None: ...
+
+    def cancel_requested(self, run_id: str) -> bool: ...
+
+    def save_artifact(self, run_id: str, trial_id: str, artifact: dict[str, Any]) -> None: ...
+
+    def get_artifact(self, run_id: str, trial_id: str) -> dict[str, Any] | None: ...
+
+    def save_grade(self, run_id: str, trial_id: str, grade: dict[str, Any]) -> None: ...
+
+    def list_grades(self, run_id: str, trial_id: str) -> list[dict[str, Any]]: ...
+
     def create_run(self, record: EvalRunRecord) -> EvalRunRecord: ...
 
     def update_run(self, record: EvalRunRecord) -> EvalRunRecord: ...
@@ -46,23 +68,72 @@ class InMemoryEvalRepository:
         self._order: list[str] = []
         self._baselines: dict[tuple[str, str, str, str], EvalBaseline] = {}
         self._lock = Lock()
+        self._job_lock = Lock()
+        self._cancelled: set[str] = set()
+        self._artifacts: dict[tuple[str, str], dict[str, Any]] = {}
+        self._grades: dict[tuple[str, str, str], dict[str, Any]] = {}
+
+    @contextmanager
+    def job_lease(self):
+        if not self._job_lock.acquire(blocking=False):
+            raise RunLeaseUnavailable("an eval job is already active")
+        try:
+            yield
+        finally:
+            self._job_lock.release()
+
+    def recoverable_runs(self) -> list[EvalRunRecord]:
+        with self._lock:
+            return deepcopy([
+                item for item in self._runs.values()
+                if item.status == "running" or item.cleanup_pending
+            ])
+
+    def active_run_id(self) -> str:
+        return next((item.run_id for item in self.recoverable_runs() if item.status == "running"), "")
+
+    def request_cancel(self, run_id: str) -> None:
+        with self._lock:
+            self._cancelled.add(run_id)
+
+    def cancel_requested(self, run_id: str) -> bool:
+        with self._lock:
+            return run_id in self._cancelled
+
+    def save_artifact(self, run_id: str, trial_id: str, artifact: dict[str, Any]) -> None:
+        with self._lock:
+            existing = self._artifacts.setdefault((run_id, trial_id), deepcopy(artifact))
+            if existing != artifact:
+                raise ValueError("trial artifact already exists with different contents")
+
+    def get_artifact(self, run_id: str, trial_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            return deepcopy(self._artifacts.get((run_id, trial_id)))
+
+    def save_grade(self, run_id: str, trial_id: str, grade: dict[str, Any]) -> None:
+        with self._lock:
+            self._grades.setdefault((run_id, trial_id, grade["grade_id"]), deepcopy(grade))
+
+    def list_grades(self, run_id: str, trial_id: str) -> list[dict[str, Any]]:
+        with self._lock:
+            return deepcopy([value for key, value in self._grades.items() if key[:2] == (run_id, trial_id)])
 
     def create_run(self, record: EvalRunRecord) -> EvalRunRecord:
         with self._lock:
-            self._runs[record.run_id] = record
+            self._runs[record.run_id] = deepcopy(record)
             self._order.append(record.run_id)
             return record
 
     def update_run(self, record: EvalRunRecord) -> EvalRunRecord:
         with self._lock:
-            self._runs[record.run_id] = record
+            self._runs[record.run_id] = deepcopy(record)
             if record.run_id not in self._order:
                 self._order.append(record.run_id)
             return record
 
     def get_run(self, run_id: str) -> EvalRunRecord | None:
         with self._lock:
-            return self._runs.get(run_id)
+            return deepcopy(self._runs.get(run_id))
 
     def list_runs(
         self,
@@ -71,7 +142,7 @@ class InMemoryEvalRepository:
         limit: int = 20,
     ) -> list[EvalRunRecord]:
         with self._lock:
-            records = [self._runs[run_id] for run_id in reversed(self._order)]
+            records = deepcopy([self._runs[run_id] for run_id in reversed(self._order)])
         if provider:
             records = [item for item in records if item.provider == provider]
         return records[: max(1, limit)]
@@ -99,6 +170,79 @@ class PostgresEvalRepository:
         self._database_url = database_url
         _require_psycopg()
 
+    @contextmanager
+    def job_lease(self):
+        key = int.from_bytes(hashlib.sha256(b"cogent-evaluation-job").digest()[:8], "big", signed=True)
+        with self._connect() as conn:
+            acquired = conn.execute("SELECT pg_try_advisory_lock(%s)", (key,)).fetchone()[0]
+            if not acquired:
+                raise RunLeaseUnavailable("an eval job is already active")
+            conn.commit()
+            yield
+
+    def recoverable_runs(self) -> list[EvalRunRecord]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT {_RUN_COLUMNS} FROM eval_runs WHERE status = 'running' "
+                "OR (job -> 'cleanup_pending') IS DISTINCT FROM 'null'::jsonb AND job ? 'cleanup_pending'"
+            ).fetchall()
+        return [_run_from_row(row) for row in rows]
+
+    def active_run_id(self) -> str:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT run_id FROM eval_runs WHERE status = 'running' ORDER BY started_at DESC LIMIT 1"
+            ).fetchone()
+        return str(row[0]) if row else ""
+
+    def request_cancel(self, run_id: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE eval_runs SET cancel_requested = TRUE WHERE run_id = %s AND status = 'running'",
+                (run_id,),
+            )
+
+    def cancel_requested(self, run_id: str) -> bool:
+        with self._connect() as conn:
+            row = conn.execute("SELECT cancel_requested FROM eval_runs WHERE run_id = %s", (run_id,)).fetchone()
+        return bool(row and row[0])
+
+    def save_artifact(self, run_id: str, trial_id: str, artifact: dict[str, Any]) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO eval_trial_artifacts VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+                (run_id, trial_id, _require_jsonb()(artifact)),
+            )
+            stored = conn.execute(
+                "SELECT payload FROM eval_trial_artifacts WHERE run_id = %s AND trial_id = %s",
+                (run_id, trial_id),
+            ).fetchone()
+            if stored[0] != artifact:
+                raise ValueError("trial artifact already exists with different contents")
+
+    def get_artifact(self, run_id: str, trial_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT payload FROM eval_trial_artifacts WHERE run_id = %s AND trial_id = %s",
+                (run_id, trial_id),
+            ).fetchone()
+        return row[0] if row else None
+
+    def save_grade(self, run_id: str, trial_id: str, grade: dict[str, Any]) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO eval_trial_grades VALUES (%s, %s, %s, %s) ON CONFLICT DO NOTHING",
+                (run_id, trial_id, grade["grade_id"], _require_jsonb()(grade)),
+            )
+
+    def list_grades(self, run_id: str, trial_id: str) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT payload FROM eval_trial_grades WHERE run_id = %s AND trial_id = %s ORDER BY grade_id",
+                (run_id, trial_id),
+            ).fetchall()
+        return [row[0] for row in rows]
+
     def create_run(self, record: EvalRunRecord) -> EvalRunRecord:
         return self.update_run(record)
 
@@ -112,12 +256,12 @@ class PostgresEvalRepository:
                     schema_version, status, started_at,
                     finished_at, total_cases, completed_cases, passed_cases,
                     metrics, cases, alerts, baseline_run_id, is_baseline,
-                    fault_injection_enabled, total_tokens, elapsed_ms, error
+                    fault_injection_enabled, total_tokens, elapsed_ms, error, job
                 )
                 VALUES (
                     %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
                     %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                    %s
+                    %s, %s
                 )
                 ON CONFLICT (run_id) DO UPDATE SET
                     status = EXCLUDED.status,
@@ -135,7 +279,8 @@ class PostgresEvalRepository:
                     fault_injection_enabled = EXCLUDED.fault_injection_enabled,
                     total_tokens = EXCLUDED.total_tokens,
                     elapsed_ms = EXCLUDED.elapsed_ms,
-                    error = EXCLUDED.error
+                    error = EXCLUDED.error,
+                    job = EXCLUDED.job
                 """,
                 (
                     record.run_id,
@@ -159,6 +304,12 @@ class PostgresEvalRepository:
                     record.total_tokens,
                     record.elapsed_ms,
                     record.error,
+                    Jsonb({
+                        "manifest": record.manifest,
+                        "baseline_snapshot": record.baseline_snapshot,
+                        "comparison": record.comparison,
+                        "cleanup_pending": record.cleanup_pending,
+                    }),
                 ),
             )
         return record
@@ -258,11 +409,12 @@ _RUN_COLUMNS = """
     status, started_at, finished_at,
     total_cases, completed_cases, passed_cases, metrics, cases, alerts,
     baseline_run_id, is_baseline, fault_injection_enabled, total_tokens,
-    elapsed_ms, error
+    elapsed_ms, error, job
 """
 
 
 def _run_from_row(row: tuple[Any, ...]) -> EvalRunRecord:
+    job = row[21] if len(row) > 21 else {}
     return EvalRunRecord(
         run_id=str(row[0]),
         suite_id=str(row[1]),
@@ -282,9 +434,13 @@ def _run_from_row(row: tuple[Any, ...]) -> EvalRunRecord:
         baseline_run_id=str(row[15] or ""),
         is_baseline=bool(row[16]),
         fault_injection_enabled=bool(row[17]),
-        total_tokens=int(row[18] or 0),
+        total_tokens=row[18],
         elapsed_ms=int(row[19] or 0),
         error=str(row[20] or ""),
+        manifest=job.get("manifest"),
+        baseline_snapshot=job.get("baseline_snapshot"),
+        comparison=job.get("comparison"),
+        cleanup_pending=job.get("cleanup_pending"),
     )
 
 

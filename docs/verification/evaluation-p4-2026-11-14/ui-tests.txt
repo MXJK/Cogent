@@ -1,0 +1,28 @@
+TAP version 13
+# A12 missing delta is not a tie
+# (node:26473) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: tests/test_eval_p0_ui.mjs
+ok 1 - tests/test_eval_p0_ui.mjs
+  ---
+  duration_ms: 72.828791
+  type: 'test'
+  ...
+# P4 incomplete coverage, comparison reason, unscored status and escaped artifact passed
+# (node:26474) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: tests/test_eval_p4_ui.mjs
+ok 2 - tests/test_eval_p4_ui.mjs
+  ---
+  duration_ms: 71.869333
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 77.098583

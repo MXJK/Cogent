@@ -40,12 +40,14 @@ class InMemorySessionRepository:
         self,
         user_id: str,
         preferences: UserPreferences | None = None,
+        *,
+        session_id: str | None = None,
     ) -> Session:
         with self._lock:
             now = _now()
             preferences = preferences or self._user_preferences.get(user_id)
             session = Session(
-                id=f"sess_{uuid4().hex[:12]}",
+                id=session_id or f"sess_{uuid4().hex[:12]}",
                 user_id=user_id,
                 created_at=now,
                 updated_at=now,

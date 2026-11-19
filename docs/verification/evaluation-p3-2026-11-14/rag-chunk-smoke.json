@@ -1,0 +1,7 @@
+{
+  "purpose": "offline retrieval-to-answer plumbing smoke; constant fake refusal is not a quality score",
+  "cases": 30,
+  "evidence_mode": "retrieved:deterministic:hybrid@5",
+  "rendered_chunk_count": 150,
+  "all_identity_recorded": true
+}

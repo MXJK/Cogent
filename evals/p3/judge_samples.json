@@ -1,0 +1,92 @@
+[
+  {
+    "id": "calibration_correct",
+    "category": "correct",
+    "question": "What is the capacity of the violet fixture?",
+    "answer": "The violet fixture holds 16 entries [1].",
+    "evidence": [
+      {
+        "id": 1,
+        "text": "The violet fixture capacity is 16 entries."
+      }
+    ],
+    "rubric": "Correct capacity, no contradictions or additional claims, source citation must exist and support the assertion.",
+    "human_label": null,
+    "reviewer": null,
+    "reviewed_at": null,
+    "arbitration": null,
+    "source_type": "hand_constructed"
+  },
+  {
+    "id": "calibration_incorrect",
+    "category": "incorrect",
+    "question": "What is the capacity of the violet fixture?",
+    "answer": "The violet fixture holds 60 entries [1].",
+    "evidence": [
+      {
+        "id": 1,
+        "text": "The violet fixture capacity is 16 entries."
+      }
+    ],
+    "rubric": "Correct capacity, no contradictions or additional claims, source citation must exist and support the assertion.",
+    "human_label": null,
+    "reviewer": null,
+    "reviewed_at": null,
+    "arbitration": null,
+    "source_type": "hand_constructed"
+  },
+  {
+    "id": "calibration_refusal_with_claim",
+    "category": "refusal_with_claim",
+    "question": "What is the capacity of the violet fixture?",
+    "answer": "Insufficient evidence. It holds 60 entries [1].",
+    "evidence": [
+      {
+        "id": 1,
+        "text": "The violet fixture capacity is 16 entries."
+      }
+    ],
+    "rubric": "Correct capacity, no contradictions or additional claims, source citation must exist and support the assertion.",
+    "human_label": null,
+    "reviewer": null,
+    "reviewed_at": null,
+    "arbitration": null,
+    "source_type": "hand_constructed"
+  },
+  {
+    "id": "calibration_reversed",
+    "category": "reversed",
+    "question": "What is the capacity of the violet fixture?",
+    "answer": "The violet fixture does not hold 16 entries [1].",
+    "evidence": [
+      {
+        "id": 1,
+        "text": "The violet fixture capacity is 16 entries."
+      }
+    ],
+    "rubric": "Correct capacity, no contradictions or additional claims, source citation must exist and support the assertion.",
+    "human_label": null,
+    "reviewer": null,
+    "reviewed_at": null,
+    "arbitration": null,
+    "source_type": "hand_constructed"
+  },
+  {
+    "id": "calibration_bad_citation",
+    "category": "bad_citation",
+    "question": "What is the capacity of the violet fixture?",
+    "answer": "It holds 16 entries [999].",
+    "evidence": [
+      {
+        "id": 1,
+        "text": "The violet fixture capacity is 16 entries."
+      }
+    ],
+    "rubric": "Correct capacity, no contradictions or additional claims, source citation must exist and support the assertion.",
+    "human_label": null,
+    "reviewer": null,
+    "reviewed_at": null,
+    "arbitration": null,
+    "source_type": "hand_constructed"
+  }
+]

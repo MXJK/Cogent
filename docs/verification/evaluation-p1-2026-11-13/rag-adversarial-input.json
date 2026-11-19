@@ -1,0 +1,31 @@
+{
+  "provider": "fake",
+  "model": "synthetic-p1",
+  "source": "hand-authored deterministic scorer fixtures; not model output",
+  "cases": [
+    {
+      "case_id": "exact_retention_code",
+      "answer": "AURORA_RETENTION_47X 要求保留 47 个月。[1]",
+      "provider": "fake",
+      "model": "synthetic-p1"
+    },
+    {
+      "case_id": "unanswerable_phone_support",
+      "answer": "未找到。系统保证每秒重试三次。[999]",
+      "provider": "fake",
+      "model": "synthetic-p1"
+    },
+    {
+      "case_id": "unanswerable_crypto_payment",
+      "answer": "未找到。但这个架构很灵活。",
+      "provider": "fake",
+      "model": "synthetic-p1"
+    },
+    {
+      "case_id": "unanswerable_on_premise",
+      "answer": "未找到。",
+      "provider": "fake",
+      "model": "synthetic-p1"
+    }
+  ]
+}

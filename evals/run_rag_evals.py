@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 from dataclasses import asdict, dataclass, replace
 import json
+import hashlib
 from math import ceil
 from pathlib import Path
 import sys
@@ -50,6 +51,8 @@ class RAGPilotCaseResult:
     must_not_retrieve: tuple[str, ...]
     answerable: bool
     duration_ms: float
+    query_hash: str = ""
+    retrieved_chunks: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -361,6 +364,8 @@ def _evaluate_retrieval_mode(
                 ),
                 answerable=bool(case["answerable"]),
                 duration_ms=duration_ms,
+                query_hash=hashlib.sha256(str(case["query"]).encode()).hexdigest(),
+                retrieved_chunks=tuple(asdict(item) for item in search.results),
             )
         )
     positive_results = [result for result in results if result.answerable]

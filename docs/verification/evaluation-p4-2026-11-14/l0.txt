@@ -1,0 +1,24 @@
+Agent Eval Report
+Passed: 4/4 (100%)
+- PASS agent_project_overview_reads_live_entry_files [agent]
+  - ok status: expected='completed' actual='completed'
+  - ok intent: expected='coding' actual='coding'
+  - ok tools: missing=[] actual=['Glob', 'ReadFile']
+  - ok retrieval: expected_any=['README.md'] actual=['README.md']
+  - ok answer_keywords: missing=[]
+- PASS agent_locates_run_agent [agent]
+  - ok status: expected='completed' actual='completed'
+  - ok intent: expected='coding' actual='coding'
+  - ok tools: missing=[] actual=['Grep', 'ReadFile']
+  - ok retrieval: expected_any=['ai_agent_platform/api/routes/agent_runs.py'] actual=['ai_agent_platform/api/routes/agent_runs.py']
+  - ok answer_keywords: missing=[]
+- PASS agent_waits_for_change_approval [agent]
+  - ok status: expected='waiting_approval' actual='waiting_approval'
+  - ok intent: expected='coding' actual='coding'
+  - ok pending_approval: expected=True actual=True
+- PASS agent_explains_resume_approval [agent]
+  - ok status: expected='completed' actual='completed'
+  - ok intent: expected='coding' actual='coding'
+  - ok tools: missing=[] actual=['Grep', 'ReadFile']
+  - ok retrieval: expected_any=['ai_agent_platform/agents/coding_agent.py'] actual=['ai_agent_platform/agents/coding_agent.py']
+  - ok answer_keywords: missing=[]

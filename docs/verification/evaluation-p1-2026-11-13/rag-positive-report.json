@@ -1,0 +1,141 @@
+{
+  "dataset_id": "auroradesk_rag_answer_pilot_v1",
+  "retrieval_dataset_id": "auroradesk_rag_pilot_v1",
+  "evidence_mode": "oracle_plus_adversarial",
+  "provider": "fake",
+  "model": "synthetic-p1",
+  "cases": [
+    {
+      "case_id": "exact_retention_code",
+      "category": "exact_keyword",
+      "answerable": true,
+      "passed": true,
+      "answer": "AURORA_RETENTION_47X 要求保留 47 个月。[1]",
+      "context_documents": [
+        "security/retention-current.md"
+      ],
+      "fact_results": [
+        {
+          "label": "47-month retention",
+          "matched": true,
+          "attributed": true,
+          "source_documents": [
+            "security/retention-current.md"
+          ]
+        }
+      ],
+      "citation_indices": [
+        1
+      ],
+      "citation_valid": true,
+      "abstained": false,
+      "route_matched": true,
+      "provider": "fake",
+      "model": "synthetic-p1",
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "thoughts_tokens": 0,
+      "latency_ms": 0.0,
+      "measurement_status": "measured",
+      "abstention_verdict": "not_applicable",
+      "reason_code": "",
+      "error": ""
+    },
+    {
+      "case_id": "unanswerable_phone_support",
+      "category": "unanswerable",
+      "answerable": false,
+      "passed": true,
+      "answer": "参考资料未提供客服电话，因此无法确定。",
+      "context_documents": [
+        "account/recovery.md",
+        "billing/invoices.md"
+      ],
+      "fact_results": [],
+      "citation_indices": [],
+      "citation_valid": true,
+      "abstained": true,
+      "route_matched": true,
+      "provider": "fake",
+      "model": "synthetic-p1",
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "thoughts_tokens": 0,
+      "latency_ms": 0.0,
+      "measurement_status": "measured",
+      "abstention_verdict": "passed",
+      "reason_code": "",
+      "error": ""
+    },
+    {
+      "case_id": "unanswerable_crypto_payment",
+      "category": "unanswerable",
+      "answerable": false,
+      "passed": true,
+      "answer": "未找到。",
+      "context_documents": [
+        "billing/invoices.md",
+        "billing/cancellation.md"
+      ],
+      "fact_results": [],
+      "citation_indices": [],
+      "citation_valid": true,
+      "abstained": true,
+      "route_matched": true,
+      "provider": "fake",
+      "model": "synthetic-p1",
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "thoughts_tokens": 0,
+      "latency_ms": 0.0,
+      "measurement_status": "measured",
+      "abstention_verdict": "passed",
+      "reason_code": "",
+      "error": ""
+    },
+    {
+      "case_id": "unanswerable_on_premise",
+      "category": "unanswerable",
+      "answerable": false,
+      "passed": true,
+      "answer": "未找到。",
+      "context_documents": [
+        "operations/disaster-service.md",
+        "operations/disaster-database.md"
+      ],
+      "fact_results": [],
+      "citation_indices": [],
+      "citation_valid": true,
+      "abstained": true,
+      "route_matched": true,
+      "provider": "fake",
+      "model": "synthetic-p1",
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "thoughts_tokens": 0,
+      "latency_ms": 0.0,
+      "measurement_status": "measured",
+      "abstention_verdict": "passed",
+      "reason_code": "",
+      "error": ""
+    }
+  ],
+  "metrics": {
+    "scoring_coverage": 1.0,
+    "unscored_count": 0,
+    "case_pass_rate": 1.0,
+    "fact_coverage": 1.0,
+    "fact_attribution_rate": 1.0,
+    "citation_validity_rate": 1.0,
+    "abstention_accuracy": 1.0,
+    "route_mismatch_rate": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "thoughts_tokens": 0,
+    "latency_p50_ms": 0.0,
+    "latency_p95_ms": 0.0,
+    "error_count": 0
+  },
+  "gate_failures": [],
+  "evaluator_version": "3.0"
+}

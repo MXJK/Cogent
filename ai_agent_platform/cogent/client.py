@@ -24,7 +24,14 @@ class RegistryClient:
             return self.client.decide_tools(messages, tools, **kwargs)
         if offline_evaluation:
             from ai_agent_platform.evaluation.offline_model import decide
-            return decide(messages, tools, model=budget.model, on_delta=kwargs.get('on_delta'))
+            from ai_agent_platform.evaluation.attempts import evaluation_attempt
+            with evaluation_attempt("fake", budget.model) as audit:
+                decision = decide(messages, tools, model=budget.model, on_delta=kwargs.get("on_delta"))
+                if audit is not None:
+                    audit["total_tokens"] = decision.usage.total_tokens if decision.usage is not None else None
+                    audit["reported_provider"] = decision.provider or None
+                    audit["reported_model"] = decision.model or None
+                return decision
         # Fake has no native tool capability in the existing registry. Keep its
         # normal text protocol and ledger instead of relaxing model routing.
         text = []

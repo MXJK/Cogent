@@ -11,8 +11,8 @@ EVAL_STATUS_RUNNING = "running"
 EVAL_STATUS_COMPLETED = "completed"
 EVAL_STATUS_FAILED = "failed"
 
-EVALUATOR_VERSION = "2.0"
-EVAL_SCHEMA_VERSION = 2
+EVALUATOR_VERSION = "3.1"
+EVAL_SCHEMA_VERSION = 3
 LEGACY_EVALUATOR_VERSION = "legacy"
 LEGACY_EVAL_SCHEMA_VERSION = 1
 
@@ -28,19 +28,23 @@ SEVERITY_CRITICAL = "critical"
 # drifting apart on what "better" means.
 METRIC_DIRECTIONS: dict[str, str] = {
     "pass_rate": "higher_is_better",
+    "task_success_rate": "higher_is_better",
+    "delivery_success_rate": "higher_is_better",
+    "recovery_success_rate": "higher_is_better",
     "invalid_action_rate": "lower_is_better",
-    "mean_step_efficiency": "lower_is_better",
+    "mean_step_efficiency": "diagnostic",
     "budget_cap_rate": "lower_is_better",
     "failure_recovery_rate": "higher_is_better",
+    "injected_failure_progress_rate": "diagnostic",
     "citation_content_accuracy": "higher_is_better",
     "answer_path_grounding_rate": "higher_is_better",
     "fully_grounded_case_rate": "higher_is_better",
-    "tokens_per_case": "lower_is_better",
-    "total_tokens": "lower_is_better",
-    "elapsed_ms_per_case": "lower_is_better",
-    "elapsed_ms": "lower_is_better",
-    "proposed_calls": "lower_is_better",
-    "executed_calls": "lower_is_better",
+    "tokens_per_case": "diagnostic",
+    "total_tokens": "diagnostic",
+    "elapsed_ms_per_case": "diagnostic",
+    "elapsed_ms": "diagnostic",
+    "proposed_calls": "diagnostic",
+    "executed_calls": "diagnostic",
     "suppressed_calls": "lower_is_better",
 }
 
@@ -57,7 +61,7 @@ class EvalSuiteMetrics:
     citation_content_accuracy: float | None
     answer_path_grounding_rate: float | None = None
     fully_grounded_case_rate: float | None = None
-    total_tokens: int = 0
+    total_tokens: int | None = None
     tokens_per_case: float | None = None
     elapsed_ms: int = 0
     elapsed_ms_per_case: float | None = None
@@ -65,9 +69,38 @@ class EvalSuiteMetrics:
     executed_calls: int = 0
     suppressed_calls: int = 0
 
+    known_tokens: int = 0
+    unknown_usage_attempts: int = 0
+    task_success_rate: float | None = None
+    delivery_success_rate: float | None = None
+    task_scoring_coverage: float | None = None
+    recovery_success_rate: float | None = None
+    recovery_scored_cases: int = 0
+    scoring_coverage: float | None = None
+    injected_failure_progress_rate: float | None = None
+    fault_expected_cases: int = 0
+    fault_triggered_cases: int = 0
+    natural_failure_cases: int = 0
+    compression_triggered_cases: int = 0
+
     def as_dict(self) -> dict[str, float | None]:
         return {
             "pass_rate": self.pass_rate,
+            "task_success_rate": self.task_success_rate,
+            "delivery_success_rate": self.delivery_success_rate,
+            "task_scoring_coverage": self.task_scoring_coverage,
+            "recovery_success_rate": self.recovery_success_rate,
+            "recovery_scored_cases": self.recovery_scored_cases,
+
+            "known_tokens": self.known_tokens,
+            "unknown_usage_attempts": self.unknown_usage_attempts,
+            "scoring_coverage": self.scoring_coverage,
+            "injected_failure_progress_rate": self.injected_failure_progress_rate,
+            "fault_expected_cases": self.fault_expected_cases,
+            "fault_triggered_cases": self.fault_triggered_cases,
+            "natural_failure_cases": self.natural_failure_cases,
+            "compression_triggered_cases": self.compression_triggered_cases,
+
             "invalid_action_rate": self.invalid_action_rate,
             "mean_step_efficiency": self.mean_step_efficiency,
             "budget_cap_rate": self.budget_cap_rate,
@@ -88,6 +121,21 @@ class EvalSuiteMetrics:
     def from_dict(cls, payload: dict[str, Any]) -> "EvalSuiteMetrics":
         return cls(
             pass_rate=float(payload.get("pass_rate") or 0.0),
+            task_success_rate=_optional_float(payload.get("task_success_rate")),
+            delivery_success_rate=_optional_float(payload.get("delivery_success_rate")),
+            task_scoring_coverage=_optional_float(payload.get("task_scoring_coverage")),
+            recovery_success_rate=_optional_float(payload.get("recovery_success_rate")),
+            recovery_scored_cases=int(payload.get("recovery_scored_cases") or 0),
+
+            known_tokens=int(payload.get("known_tokens") or 0),
+            unknown_usage_attempts=int(payload.get("unknown_usage_attempts") or 0),
+            scoring_coverage=_optional_float(payload.get("scoring_coverage")),
+            injected_failure_progress_rate=_optional_float(payload.get("injected_failure_progress_rate")),
+            fault_expected_cases=int(payload.get("fault_expected_cases") or 0),
+            fault_triggered_cases=int(payload.get("fault_triggered_cases") or 0),
+            natural_failure_cases=int(payload.get("natural_failure_cases") or 0),
+            compression_triggered_cases=int(payload.get("compression_triggered_cases") or 0),
+
             invalid_action_rate=_optional_float(payload.get("invalid_action_rate")),
             mean_step_efficiency=_optional_float(payload.get("mean_step_efficiency")),
             budget_cap_rate=_optional_float(payload.get("budget_cap_rate")),
@@ -103,7 +151,7 @@ class EvalSuiteMetrics:
             fully_grounded_case_rate=_optional_float(
                 payload.get("fully_grounded_case_rate")
             ),
-            total_tokens=int(payload.get("total_tokens") or 0),
+            total_tokens=payload.get("total_tokens"),
             tokens_per_case=_optional_float(payload.get("tokens_per_case")),
             elapsed_ms=int(payload.get("elapsed_ms") or 0),
             elapsed_ms_per_case=_optional_float(
@@ -130,10 +178,16 @@ class EvalCaseRecord:
     read_evidence: tuple[dict[str, Any], ...] = ()
     agent_errors: tuple[dict[str, Any], ...] = ()
     error: str = ""
+    trial_id: str = ""
+    artifact_hash: str = ""
+    grading_status: str = "legacy"
 
     def as_dict(self) -> dict[str, Any]:
         return {
             "case_id": self.case_id,
+            "trial_id": self.trial_id,
+            "artifact_hash": self.artifact_hash,
+            "grading_status": self.grading_status,
             "passed": self.passed,
             "status": self.status,
             "agent_run_id": self.agent_run_id,
@@ -150,6 +204,9 @@ class EvalCaseRecord:
     def from_dict(cls, payload: dict[str, Any]) -> "EvalCaseRecord":
         return cls(
             case_id=str(payload.get("case_id") or ""),
+            trial_id=str(payload.get("trial_id") or ""),
+            artifact_hash=str(payload.get("artifact_hash") or ""),
+            grading_status=str(payload.get("grading_status") or "legacy"),
             passed=bool(payload.get("passed")),
             status=str(payload.get("status") or ""),
             agent_run_id=str(payload.get("agent_run_id") or ""),
@@ -216,9 +273,15 @@ class EvalRunRecord:
     baseline_run_id: str = ""
     is_baseline: bool = False
     fault_injection_enabled: bool = False
-    total_tokens: int = 0
+    total_tokens: int | None = None
     elapsed_ms: int = 0
     error: str = ""
+
+    manifest: dict[str, Any] | None = None
+    baseline_snapshot: dict[str, Any] | None = None
+    comparison: dict[str, Any] | None = None
+    cleanup_pending: dict[str, Any] | None = None
+    current_baseline_run_id: str = ""
 
     @property
     def progress(self) -> float:

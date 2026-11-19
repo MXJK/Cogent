@@ -42,7 +42,7 @@ class EvalSuite:
     def case_ids(self) -> tuple[str, ...]:
         return tuple(str(case.get("id") or "") for case in self.cases)
 
-    def materialize(self, workspace_root: Path) -> None:
+    def materialize(self, workspace_root: Path, *, files: dict[str, str] | None = None) -> None:
         """Write the fixture workspace.
 
         ``padding``/``padding_lines`` let a case drive the agent into its
@@ -51,15 +51,20 @@ class EvalSuite:
         adding search matches.
         """
 
-        for fixture in self.fixtures:
-            target = workspace_root / str(fixture["filename"])
+        for name, content in (self.fixture_files() if files is None else files).items():
+            target = workspace_root / name
             target.parent.mkdir(parents=True, exist_ok=True)
-            padding = str(fixture.get("padding") or "")
-            target.write_text(
-                str(fixture["content"])
-                + padding * int(fixture.get("padding_lines") or 0),
-                encoding="utf-8",
-            )
+            target.write_text(content, encoding="utf-8")
+
+    def fixture_files(self) -> dict[str, str]:
+        files = {}
+        for fixture in self.fixtures:
+            name = str(fixture["filename"])
+            path = Path(name)
+            if not path.parts or path.is_absolute() or ".." in path.parts or path.as_posix() != name or name in files:
+                raise ValueError(f"invalid or duplicate fixture path: {name}")
+            files[name] = str(fixture["content"]) + str(fixture.get("padding") or "") * int(fixture.get("padding_lines") or 0)
+        return files
 
 
 def load_suite(path: Path | str = DEFAULT_SUITE_PATH) -> EvalSuite:

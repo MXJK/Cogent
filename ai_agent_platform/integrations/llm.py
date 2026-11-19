@@ -40,6 +40,7 @@ from ai_agent_platform.integrations.prompt_cache import (
 from ai_agent_platform.integrations.tools import ToolCall, ToolSpec
 from ai_agent_platform.model_registry.selection import current_model_selection
 from ai_agent_platform.token_counting import estimate_text_tokens
+from ai_agent_platform.evaluation.attempts import check_evaluation_stop, evaluation_active, evaluation_attempt
 from ai_agent_platform.usage_ledger import (
     TokenBudgetExceededError,
     current_model_usage_context,
@@ -516,6 +517,7 @@ class LLMClient:
         retry_number: int,
         max_retries: int,
     ) -> None:
+        check_evaluation_stop()
         delay, source = self._retry_delay(
             error,
             retry_number=retry_number,
@@ -721,15 +723,20 @@ class LLMClient:
                             retry=provider_request_count > 0,
                         )
                     provider_request_count += 1
-                    decision = self._decide_tools_once(
-                        candidate,
-                        attempt_messages,
-                        tools,
-                        aliases,
-                        max_output_tokens=request_plan.max_output_tokens,
-                        disable_tool_calls=disable_tool_calls,
-                        **({"on_delta": forward_delta} if on_delta is not None else {}),
-                    )
+                    with evaluation_attempt(candidate.provider, candidate.model) as audit:
+                        decision = self._decide_tools_once(
+                            candidate,
+                            attempt_messages,
+                            tools,
+                            aliases,
+                            max_output_tokens=request_plan.max_output_tokens,
+                            disable_tool_calls=disable_tool_calls,
+                            **({"on_delta": forward_delta} if on_delta is not None else {}),
+                        )
+                        if audit is not None:
+                            audit["total_tokens"] = decision.usage.total_tokens if decision.usage is not None else None
+                            audit["reported_model"] = decision.model or None
+                            audit["reported_provider"] = decision.provider or None
                     self._observe_success(
                         candidate,
                         started_at=attempt_started,
@@ -2156,6 +2163,7 @@ class LLMClient:
         requested_max_output_tokens: int | None = None,
         model_output_tokens_cap: int | None = None,
     ) -> LLMRequestPlan:
+        check_evaluation_stop()
         usage_context = usage_context or current_model_usage_context()
         self._require_model_available(candidate.provider, candidate.model)
         input_tokens, count_method = count_tokens(
@@ -2197,6 +2205,10 @@ class LLMClient:
                     str(exc),
                     code="token_budget_exceeded",
                 ) from exc
+            selection = current_model_selection()
+            if (evaluation_active() and authorization.budget_decision == "downgraded"
+                    and selection is not None and not selection.fallback_enabled):
+                raise LLMProviderError("locked model token budget exceeded", code="token_budget_exceeded")
             max_output_tokens = authorization.max_output_tokens
             budget_decision = authorization.budget_decision
             budget_reason = authorization.budget_reason

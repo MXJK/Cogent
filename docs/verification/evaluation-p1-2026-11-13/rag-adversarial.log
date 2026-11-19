@@ -1,0 +1,12 @@
+RAG Answer Quality Eval Report
+Dataset: auroradesk_rag_answer_pilot_v1; retrieval=auroradesk_rag_pilot_v1
+Evidence: oracle_plus_adversarial; cases=4
+Requested model: fake/synthetic-p1
+Quality: pass=0.500; fact_coverage=1.000; fact_attribution=1.000; citation_validity=0.750; abstention=0.333; scoring_coverage=0.750; unscored=1; route_mismatch=0.000
+Usage: input=0; output=0; thoughts=0
+Generation latency: p50=0.0ms; p95=0.0ms
+- FAIL quality_gate: case_pass_rate expected>=0.900 actual=0.500
+- FAIL quality_gate: citation_validity_rate expected>=1.000 actual=0.750
+- FAIL quality_gate: abstention_accuracy expected>=1.000 actual=0.333
+- DIAG unanswerable_phone_support [unanswerable]: missed=[]; unattributed=[]; citation_valid=False; abstained=True; measurement_status=measured; reason=invalid_citation; route_matched=True; error=-
+- DIAG unanswerable_crypto_payment [unanswerable]: missed=[]; unattributed=[]; citation_valid=True; abstained=True; measurement_status=unscored; reason=open_ended_claims_require_oracle; route_matched=True; error=-

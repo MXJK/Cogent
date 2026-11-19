@@ -21,13 +21,33 @@ def test_result_files_are_durable_scoped_and_hash_verified(tmp_path):
         restored.read(preview['path'])
 
 
-def test_result_storage_never_follows_symlinked_parent(tmp_path):
+@pytest.mark.parametrize('parent', [
+    '.cogent',
+    '.cogent/sessions/run_fixture',
+    '.cogent/sessions/run_fixture/runs/run_fixture/tool-results',
+])
+def test_result_storage_never_follows_symlinked_parent(tmp_path, parent):
+    workspace = tmp_path / 'workspace'
+    workspace.mkdir()
     other = tmp_path / 'outside'
     other.mkdir()
-    (tmp_path / '.cogent').symlink_to(other, target_is_directory=True)
-    with pytest.raises(OSError):
-        ToolResultFiles(str(tmp_path), {}).persist('run_fixture', {'call_id': 'x'})
-    assert not list(other.iterdir())
+    marker = other / 'keep.txt'
+    marker.write_bytes(b'unchanged')
+    link = workspace / parent
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(other, target_is_directory=True)
+    references = {}
+
+    # persist first reads for an existing result; ManagedFiles.read translates
+    # the OS no-follow error into a validation error before any write occurs.
+    with pytest.raises(ValueError, match='^Managed file path contains a symbolic link$') as exc:
+        ToolResultFiles(str(workspace), references).persist('run_fixture', {'call_id': 'x'})
+
+    assert isinstance(exc.value.__cause__, OSError)
+    assert references == {}
+    assert link.is_symlink()
+    assert list(other.iterdir()) == [marker]
+    assert marker.read_bytes() == b'unchanged'
 
 
 def test_later_run_can_read_prior_result_without_repository_handler(tmp_path):

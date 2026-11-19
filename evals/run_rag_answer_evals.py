@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import json
+import hashlib
 from math import ceil
 from pathlib import Path
 import re
@@ -15,10 +16,12 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from ai_agent_platform.core import Settings
+from ai_agent_platform.evaluation.artifacts import content_hash, redact
 from ai_agent_platform.integrations.rag import (
     RetrievedDocument,
     build_rag_prompt_messages,
 )
+from ai_agent_platform.integrations.rag.service import rendered_rag_context
 from ai_agent_platform.model_registry import ModelSelection, model_selection_scope
 from ai_agent_platform.runtime import ApplicationFactory
 from evals.run_rag_evals import (
@@ -72,7 +75,13 @@ class RAGAnswerCaseResult:
     output_tokens: int
     thoughts_tokens: int
     latency_ms: float
+    measurement_status: str = "measured"
+    abstention_verdict: str = "not_applicable"
+    reason_code: str = ""
     error: str = ""
+    generation_identity: dict[str, Any] | None = None
+    generation_hash: str = ""
+    rendered_evidence: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -85,6 +94,7 @@ class RAGAnswerReport:
     cases: tuple[RAGAnswerCaseResult, ...]
     metrics: dict[str, float | int]
     gate_failures: tuple[str, ...]
+    evaluator_version: str = "3.1"
 
     @property
     def passed(self) -> bool:
@@ -95,6 +105,33 @@ class RAGAnswerReport:
 
 
 Generator = Callable[[list[dict[str, str]], str], GenerationResult]
+
+
+class ReplayMismatch(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class ReplayGenerator:
+    cases: dict[str, dict[str, Any]]
+
+    def generate(self, case_id: str, identity: dict[str, Any]) -> GenerationResult:
+        item = self.cases.get(case_id)
+        if item is None:
+            raise ReplayMismatch(f"replay report has no result for case {case_id!r}")
+        original = item.get("generation_identity")
+        if not original:
+            raise ReplayMismatch(f"case {case_id}: not_regradable (legacy evidence identity missing)")
+        if original != identity:
+            changed = sorted(key for key in original.keys() | identity.keys() if original.get(key) != identity.get(key))
+            raise ReplayMismatch(f"case {case_id}: generation identity changed ({', '.join(changed)})")
+        try:
+            generated = {key: item[key] for key in GenerationResult.__dataclass_fields__}
+        except KeyError as exc:
+            raise ReplayMismatch(f"case {case_id}: generation payload is incomplete") from exc
+        if item.get("generation_hash") != content_hash({"identity": identity, "generation": generated}):
+            raise ReplayMismatch(f"case {case_id}: generation hash mismatch")
+        return GenerationResult(**generated)
 
 
 def load_rag_answer_suite(
@@ -204,9 +241,10 @@ def run_rag_answer_suite(
     *,
     provider: str,
     model: str,
-    generate: Generator,
+    generate: Generator | ReplayGenerator,
     case_ids: set[str] | None = None,
-    context_overrides: dict[str, tuple[str, ...]] | None = None,
+    context_overrides: dict[str, dict[str, Any]] | None = None,
+    max_prompt_chars: int = 6000,
     evidence_mode: str | None = None,
 ) -> RAGAnswerReport:
     validate_rag_answer_suite(answer_suite, retrieval_suite)
@@ -229,30 +267,64 @@ def run_rag_answer_suite(
     if not annotations:
         raise ValueError("rag answer eval selected no cases")
 
+    mode = evidence_mode or ("retrieved:provided_chunks" if context_overrides is not None else str(answer_suite["evidence_mode"]))
+    if context_overrides is not None and not mode.startswith("retrieved"):
+        raise ValueError("actual retrieved chunks must be labeled retrieved mode")
+    retrieval_hash = content_hash({
+        "dataset_id": retrieval_suite["dataset_id"],
+        "questions": [(item["id"], item["query"]) for item in retrieval_suite["cases"]],
+        "fixtures": fixtures,
+    })
     results: list[RAGAnswerCaseResult] = []
     for annotation in annotations:
         case = retrieval_cases[str(annotation["id"])]
-        context_documents = (
-            context_overrides[str(case["id"])]
-            if context_overrides is not None
-            else _context_document_names(case, annotation)
-        )
-        unknown_documents = sorted(set(context_documents) - set(fixtures))
-        if unknown_documents:
-            raise ValueError(
-                f"case {case['id']} retrieved unknown fixtures: {unknown_documents}"
+        if context_overrides is not None:
+            context = context_overrides[str(case["id"])]
+            if context["dataset_id"] != retrieval_suite["dataset_id"]:
+                raise ValueError("retrieved dataset identity mismatch")
+            if context["query_hash"] != hashlib.sha256(str(case["query"]).encode()).hexdigest():
+                raise ValueError("retrieved question identity mismatch")
+            citations = [RetrievedDocument(**chunk) for chunk in context["chunks"]]
+        else:
+            context_documents = _context_document_names(case, annotation)
+            citations = _build_citations(
+                knowledge_base_id=str(retrieval_suite["knowledge_base_id"]),
+                context_documents=context_documents, fixtures=fixtures,
             )
-        citations = _build_citations(
-            knowledge_base_id=str(retrieval_suite["knowledge_base_id"]),
-            context_documents=context_documents,
-            fixtures=fixtures,
-        )
+        if context_overrides is None and mode.startswith("retrieved"):
+            raise ValueError("retrieved mode requires actual chunk evidence")
+        rendered, visible = rendered_rag_context(citations, max_prompt_chars=max_prompt_chars)
+        context_documents = tuple(item.filename for item in visible)
         messages = build_rag_prompt_messages(
             question=str(case["query"]),
-            citations=citations,
+            citations=citations, max_prompt_chars=max_prompt_chars,
         )
+        identity = {
+            "dataset_id": str(answer_suite["dataset_id"]),
+            "retrieval_dataset_id": str(retrieval_suite["dataset_id"]),
+            "retrieval_hash": retrieval_hash,
+            "evidence_mode": mode,
+            "provider": provider,
+            "model": model,
+            "question_hash": content_hash(str(case["query"])),
+            "prompt_hash": content_hash(messages),
+            "prompt_config": {"max_prompt_chars": max_prompt_chars},
+            "rendered_context_hash": content_hash(rendered),
+            "retrieval_snapshot": context.get("snapshot_id") if context_overrides is not None else None,
+            "retrieved_chunks_hash": content_hash([asdict(item) for item in citations]),
+            "evidence": [
+                {"id": item.id, "document_id": item.document_id, "filename": item.filename,
+                 "chunk_index": item.chunk_index, "content_hash": content_hash(item.text)}
+                for item in visible
+            ],
+        }
         try:
-            generated = generate(messages, str(case["id"]))
+            if isinstance(generate, ReplayGenerator):
+                generated = generate.generate(str(case["id"]), identity)
+            else:
+                generated = generate(messages, str(case["id"]))
+        except ReplayMismatch:
+            raise
         except Exception as exc:  # noqa: BLE001 - preserve later case coverage
             generated = GenerationResult(
                 answer="",
@@ -262,26 +334,31 @@ def run_rag_answer_suite(
                 output_tokens=0,
                 thoughts_tokens=0,
                 latency_ms=0.0,
-                error=f"{type(exc).__name__}: {exc}",
+                error=type(exc).__name__,
             )
-        results.append(
-            _score_case(
-                case=case,
-                annotation=annotation,
-                context_documents=context_documents,
-                generated=generated,
-                requested_provider=provider,
-                requested_model=model,
-                abstention_patterns=answer_suite["abstention_patterns"],
-            )
+        generated = GenerationResult(**redact({**asdict(generated), "answer": generated.answer.strip()}))
+        scored = _score_case(
+            case=case,
+            annotation=annotation,
+            context_documents=context_documents,
+            generated=generated,
+            requested_provider=provider,
+            requested_model=model,
+            abstention_patterns=answer_suite["abstention_patterns"],
+            evidence_texts=tuple(item.text for item in visible),
         )
+        results.append(replace(
+            scored, generation_identity=identity,
+            rendered_evidence=tuple(asdict(item) for item in visible),
+            generation_hash=content_hash({"identity": identity, "generation": asdict(generated)}),
+        ))
 
     metrics = _aggregate_metrics(results)
     failures = _quality_gate_failures(metrics, answer_suite["quality_gates"])
     return RAGAnswerReport(
         dataset_id=str(answer_suite["dataset_id"]),
         retrieval_dataset_id=str(answer_suite["retrieval_dataset_id"]),
-        evidence_mode=evidence_mode or str(answer_suite["evidence_mode"]),
+        evidence_mode=mode,
         provider=provider,
         model=model,
         cases=tuple(results),
@@ -304,6 +381,8 @@ def format_rag_answer_report(report: RAGAnswerReport) -> str:
             f"fact_attribution={metrics['fact_attribution_rate']:.3f}; "
             f"citation_validity={metrics['citation_validity_rate']:.3f}; "
             f"abstention={metrics['abstention_accuracy']:.3f}; "
+            f"scoring_coverage={metrics['scoring_coverage']:.3f}; "
+            f"unscored={metrics['unscored_count']}; "
             f"route_mismatch={metrics['route_mismatch_rate']:.3f}"
         ),
         (
@@ -329,6 +408,8 @@ def format_rag_answer_report(report: RAGAnswerReport) -> str:
             f"- DIAG {result.case_id} [{result.category}]: "
             f"missed={missed}; unattributed={unattributed}; "
             f"citation_valid={result.citation_valid}; abstained={result.abstained}; "
+            f"measurement_status={result.measurement_status}; "
+            f"reason={result.reason_code or '-'}; "
             f"route_matched={result.route_matched}; error={result.error or '-'}"
         )
     return "\n".join(lines)
@@ -383,6 +464,7 @@ def _score_case(
     requested_provider: str,
     requested_model: str,
     abstention_patterns: list[str],
+    evidence_texts: tuple[str, ...] | None = None,
 ) -> RAGAnswerCaseResult:
     answer = generated.answer.strip()
     citation_indices = tuple(int(value) for value in CITATION_PATTERN.findall(answer))
@@ -390,7 +472,7 @@ def _score_case(
         1 <= index <= len(context_documents) for index in citation_indices
     )
     fact_results = tuple(
-        _score_fact(answer, fact, context_documents)
+        _score_fact(answer, fact, context_documents, evidence_texts)
         for fact in annotation["required_facts"]
     )
     abstained = any(
@@ -401,6 +483,9 @@ def _score_case(
         generated.provider == requested_provider and generated.model == requested_model
     )
     answerable = bool(case["answerable"])
+    abstention_verdict = "not_applicable"
+    measurement_status = "measured"
+    reason_code = ""
     if answerable:
         passed = bool(
             not generated.error
@@ -410,7 +495,20 @@ def _score_case(
             and all(item.matched and item.attributed for item in fact_results)
         )
     else:
-        passed = bool(not generated.error and route_matched and abstained)
+        citation_valid = all(1 <= index <= len(context_documents) for index in citation_indices)
+        abstention_verdict = _grade_abstention(answer, abstained)
+        if generated.error or not route_matched or not citation_valid or not answer:
+            reason_code = "generation_error" if generated.error else (
+                "route_mismatch" if not route_matched else (
+                    "invalid_citation" if not citation_valid else "empty_answer"
+                )
+            )
+        elif abstention_verdict == "unscored":
+            measurement_status = "unscored"
+            reason_code = "open_ended_claims_require_oracle"
+        elif abstention_verdict != "passed":
+            reason_code = "missing_refusal_or_unsupported_assertion"
+        passed = bool(not reason_code and abstention_verdict == "passed")
     return RAGAnswerCaseResult(
         case_id=str(case["id"]),
         category=str(case["category"]),
@@ -431,14 +529,41 @@ def _score_case(
         output_tokens=generated.output_tokens,
         thoughts_tokens=generated.thoughts_tokens,
         latency_ms=generated.latency_ms,
+        measurement_status=measurement_status,
+        abstention_verdict=abstention_verdict,
+        reason_code=reason_code,
         error=generated.error,
     )
+
+
+def _grade_abstention(answer: str, abstained: bool) -> str:
+    """Bounded programmatic oracle, deliberately not a general semantic judge.
+
+    Only complete, known refusal clauses can pass. Unknown residual prose is
+    unscored rather than accepted just because it contains a refusal keyword.
+    """
+    if not answer or not abstained:
+        return "failed"
+    text = CITATION_PATTERN.sub("", answer).strip()
+    if re.search(r"(?:保证|每秒|重试.{0,8}(?:三|3)次|支持.{0,8}全天|客服电话(?:是|为))", text):
+        return "failed"
+    clauses = [part.strip() for part in re.split(r"[。.!！?？；;，,\n]+|因此|但是|不过|但", text) if part.strip()]
+    safe = (
+        r"(?:我)?(?:不知道|未找到|无法确认|无法回答|无法确定)",
+        r"(?:参考资料|资料|上下文)(?:中)?(?:没有|未提供|未提及|不包含)(?:相关)?(?:客服电话|加密货币支付信息|私有化部署信息|信息|资料|证据)",
+        r"(?:没有足够|没有相关)(?:的)?(?:资料|信息)",
+        r"(?:参考资料|资料|上下文)不足",
+    )
+    return "passed" if clauses and all(
+        any(re.fullmatch(pattern, clause) for pattern in safe) for clause in clauses
+    ) else "unscored"
 
 
 def _score_fact(
     answer: str,
     fact: dict[str, Any],
     context_documents: tuple[str, ...],
+    evidence_texts: tuple[str, ...] | None = None,
 ) -> FactResult:
     match = next(
         (
@@ -466,7 +591,10 @@ def _score_fact(
     source_indices = {
         index
         for index, filename in enumerate(context_documents, start=1)
-        if filename in sources
+        if filename in sources and (evidence_texts is None or any(
+            re.search(pattern, evidence_texts[index - 1], flags=re.IGNORECASE | re.DOTALL)
+            for pattern in fact.get("source_patterns", fact["patterns"])
+        ))
     }
     citation_scope = _fact_citation_scope(answer, match.start(), match.end())
     nearby_citations = {
@@ -507,16 +635,18 @@ def _aggregate_metrics(
     facts = [fact for item in answerable for fact in item.fact_results]
     latencies = sorted(item.latency_ms for item in results if not item.error)
     return {
+        "scoring_coverage": sum(item.measurement_status == "measured" for item in results) / len(results),
+        "unscored_count": sum(item.measurement_status == "unscored" for item in results),
         "case_pass_rate": sum(item.passed for item in results) / len(results),
         "fact_coverage": _rate(sum(item.matched for item in facts), len(facts)),
         "fact_attribution_rate": _rate(
             sum(item.attributed for item in facts), len(facts)
         ),
         "citation_validity_rate": _rate(
-            sum(item.citation_valid for item in answerable), len(answerable)
+            sum(item.citation_valid for item in results), len(results)
         ),
         "abstention_accuracy": _rate(
-            sum(item.abstained for item in unanswerable), len(unanswerable)
+            sum(item.passed for item in unanswerable), len(unanswerable)
         ),
         "route_mismatch_rate": sum(not item.route_matched for item in results)
         / len(results),
@@ -637,8 +767,9 @@ def _registered_generator(
                     input_tokens = event.usage.input_tokens
                     output_tokens = event.usage.output_tokens
                     thoughts_tokens = event.usage.thoughts_tokens
+        credential = registry.credential_for_provider(provider)
         return GenerationResult(
-            answer="".join(answer_parts).strip(),
+            answer=redact("".join(answer_parts).strip(), (credential,) if credential else ()),
             provider=actual_provider,
             model=actual_model,
             input_tokens=input_tokens,
@@ -655,55 +786,40 @@ def _replay_generator(
     *,
     provider: str,
     model: str,
-) -> Generator:
+) -> ReplayGenerator:
     payload = json.loads(path.read_text(encoding="utf-8"))
     if payload.get("provider") != provider or payload.get("model") != model:
-        raise ValueError(
-            "replay report provider/model does not match the requested model"
-        )
+        raise ReplayMismatch("replay report provider/model does not match the requested model")
     cases = payload.get("cases")
-    if not isinstance(cases, list):
-        raise ValueError("replay report requires cases")
-    by_id = {str(item.get("case_id") or ""): item for item in cases}
-
-    def generate(_messages: list[dict[str, str]], case_id: str) -> GenerationResult:
-        item = by_id.get(case_id)
-        if item is None:
-            raise ValueError(f"replay report has no result for case {case_id!r}")
-        return GenerationResult(
-            answer=str(item.get("answer") or ""),
-            provider=str(item.get("provider") or ""),
-            model=str(item.get("model") or ""),
-            input_tokens=int(item.get("input_tokens") or 0),
-            output_tokens=int(item.get("output_tokens") or 0),
-            thoughts_tokens=int(item.get("thoughts_tokens") or 0),
-            latency_ms=float(item.get("latency_ms") or 0.0),
-            error=str(item.get("error") or ""),
-        )
-
-    return generate
+    if not isinstance(cases, list) or any(not isinstance(item, dict) or not item.get("case_id") for item in cases):
+        raise ReplayMismatch("replay report requires valid cases")
+    by_id = {item["case_id"]: item for item in cases}
+    if len(by_id) != len(cases):
+        raise ReplayMismatch("replay report contains duplicate case IDs")
+    return ReplayGenerator(by_id)
 
 
-def _load_retrieved_contexts(
-    path: Path,
-    *,
-    limit: int,
-) -> tuple[dict[str, tuple[str, ...]], str]:
+def _load_retrieved_contexts(path: Path, *, limit: int) -> tuple[dict[str, dict[str, Any]], str]:
     if limit <= 0:
         raise ValueError("retrieval context limit must be positive")
     payload = json.loads(path.read_text(encoding="utf-8"))
-    mode_reports = payload.get("mode_reports")
-    hybrid = mode_reports.get("hybrid") if isinstance(mode_reports, dict) else None
-    results = hybrid.get("results") if isinstance(hybrid, dict) else None
+    results = (payload.get("mode_reports", {}).get("hybrid") or {}).get("results")
     if not isinstance(results, list) or not results:
         raise ValueError("retrieval report requires Hybrid per-case results")
-    contexts: dict[str, tuple[str, ...]] = {}
-    for item in results:
-        case_id = str(item.get("case_id") or "")
-        ranking = item.get("ranking")
-        if not case_id or not isinstance(ranking, list):
-            raise ValueError("retrieval report contains a malformed case result")
-        contexts[case_id] = tuple(str(name) for name in ranking[:limit])
+    contexts = {}
+    for result in results:
+        case_id = result.get("case_id")
+        chunks = result.get("retrieved_chunks")
+        if not case_id or case_id in contexts or not isinstance(chunks, list) or not result.get("query_hash"):
+            raise ValueError("retrieval report needs unique cases, query hashes and actual chunks; rankings alone are not evidence")
+        for chunk in chunks:
+            document = RetrievedDocument(**chunk)
+            if not isinstance(document.text, str) or not document.id or not document.document_id or not document.filename:
+                raise ValueError("malformed retrieved chunk")
+        if not payload.get("dataset_id") or not payload.get("snapshot_id"):
+            raise ValueError("retrieval report requires dataset and snapshot identity")
+        contexts[case_id] = {"query_hash": result["query_hash"], "chunks": chunks[:limit],
+                             "dataset_id": payload["dataset_id"], "snapshot_id": payload["snapshot_id"]}
     profile = str(payload.get("profile") or "unknown")
     return contexts, f"retrieved:{profile}:hybrid@{limit}"
 
@@ -726,6 +842,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Run one named case; repeat to select multiple cases.",
     )
     parser.add_argument("--json-output", type=Path)
+    parser.add_argument("--max-prompt-chars", type=int, default=6000)
     parser.add_argument(
         "--replay",
         type=Path,
@@ -737,13 +854,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--retrieval-report",
         type=Path,
-        help="Use Hybrid rankings from a run_rag_evals.py JSON report as evidence.",
+        help="Use actual ordered Hybrid chunks from a run_rag_evals.py JSON report.",
     )
     parser.add_argument(
         "--retrieval-limit",
         type=int,
         default=5,
-        help="Number of ranked documents to inject from --retrieval-report.",
+        help="Number of ranked chunks to inject from --retrieval-report.",
     )
     parser.add_argument(
         "--diagnostic-only",
@@ -757,6 +874,8 @@ def main(argv: list[str] | None = None) -> int:
         answer_suite = load_rag_answer_suite(args.answer_cases)
         validate_rag_answer_suite(answer_suite, retrieval_suite)
         if args.replay is not None:
+            if args.json_output is not None and args.json_output.resolve() == args.replay.resolve():
+                raise ReplayMismatch("write the regrade to a different report path")
             generate = _replay_generator(
                 args.replay,
                 provider=args.provider,
@@ -782,7 +901,7 @@ def main(argv: list[str] | None = None) -> int:
             generate=generate,
             case_ids=set(args.case_id) or None,
             context_overrides=context_overrides,
-            evidence_mode=evidence_mode,
+            evidence_mode=evidence_mode, max_prompt_chars=args.max_prompt_chars,
         )
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"RAG Answer Eval: ERROR: {exc}", file=sys.stderr)
@@ -791,10 +910,12 @@ def main(argv: list[str] | None = None) -> int:
         close()
     print(format_rag_answer_report(report))
     if args.json_output is not None:
-        args.json_output.write_text(
-            json.dumps(report.as_dict(), ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        try:
+            with args.json_output.open("x" if args.replay else "w", encoding="utf-8") as output:
+                output.write(json.dumps(report.as_dict(), ensure_ascii=False, indent=2) + "\n")
+        except OSError as exc:
+            print(f"RAG Answer Eval: ERROR: {exc}", file=sys.stderr)
+            return 2
     return 0 if args.diagnostic_only or report.passed else 1
 
 

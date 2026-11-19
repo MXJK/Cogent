@@ -1,0 +1,162 @@
+{
+  "evidence_kind": "synthetic_metric_fixture_not_agent_run",
+  "report": {
+    "status": "comparable",
+    "reason": "",
+    "baseline_run_id": "synthetic_reference",
+    "deltas": {
+      "pass_rate": -0.0,
+      "task_success_rate": -0.0,
+      "delivery_success_rate": -0.0,
+      "invalid_action_rate": 0,
+      "budget_cap_rate": 0,
+      "suppressed_calls": 0
+    },
+    "alerts": [],
+    "variable": "none",
+    "current_run_id": "synthetic_current",
+    "grader_version": "3.1",
+    "current_manifest_hash": "2ce6e88097979114b7bc4146a9a6dc2f55a1a0de9c6c24ea0a80fc0c88030b2a",
+    "reference_manifest_hash": "2ce6e88097979114b7bc4146a9a6dc2f55a1a0de9c6c24ea0a80fc0c88030b2a",
+    "paired": {
+      "analysis_version": "paired_tasks_v1",
+      "direction": "current_minus_reference",
+      "method": "paired_task_cluster_percentile_bootstrap",
+      "resampling_unit": "task_id",
+      "seed": 20261114,
+      "resamples": 2000,
+      "confidence_level": 0.95,
+      "exploratory": true,
+      "task_count": 2,
+      "difference": 0.5,
+      "interval_95": [
+        0.0,
+        1.0
+      ],
+      "categories": {
+        "test": {
+          "task_count": 2,
+          "difference": 0.5,
+          "interval_95": [
+            0.0,
+            1.0
+          ]
+        }
+      },
+      "pairs": [
+        {
+          "case_id": "a",
+          "category": "test",
+          "current": 1.0,
+          "reference": 0.0,
+          "difference": 1.0,
+          "current_trials": [
+            {
+              "trial_id": "trial_0",
+              "artifact_hash": "hash00",
+              "grading_status": "passed"
+            },
+            {
+              "trial_id": "trial_2",
+              "artifact_hash": "hash10",
+              "grading_status": "passed"
+            },
+            {
+              "trial_id": "trial_4",
+              "artifact_hash": "hash20",
+              "grading_status": "passed"
+            }
+          ],
+          "reference_trials": [
+            {
+              "trial_id": "trial_0",
+              "artifact_hash": "hash00",
+              "grading_status": "failed"
+            },
+            {
+              "trial_id": "trial_2",
+              "artifact_hash": "hash10",
+              "grading_status": "failed"
+            },
+            {
+              "trial_id": "trial_4",
+              "artifact_hash": "hash20",
+              "grading_status": "failed"
+            }
+          ]
+        },
+        {
+          "case_id": "b",
+          "category": "test",
+          "current": 1.0,
+          "reference": 1.0,
+          "difference": 0.0,
+          "current_trials": [
+            {
+              "trial_id": "trial_1",
+              "artifact_hash": "hash01",
+              "grading_status": "passed"
+            },
+            {
+              "trial_id": "trial_3",
+              "artifact_hash": "hash11",
+              "grading_status": "passed"
+            },
+            {
+              "trial_id": "trial_5",
+              "artifact_hash": "hash21",
+              "grading_status": "passed"
+            }
+          ],
+          "reference_trials": [
+            {
+              "trial_id": "trial_1",
+              "artifact_hash": "hash01",
+              "grading_status": "passed"
+            },
+            {
+              "trial_id": "trial_3",
+              "artifact_hash": "hash11",
+              "grading_status": "passed"
+            },
+            {
+              "trial_id": "trial_5",
+              "artifact_hash": "hash21",
+              "grading_status": "passed"
+            }
+          ]
+        }
+      ],
+      "successful_pair_efficiency": {
+        "total_tokens": {
+          "paired_trials": 3,
+          "eligible_successful_pairs": 3,
+          "current_mean": 10,
+          "reference_mean": 10,
+          "difference": 0
+        },
+        "elapsed_ms": {
+          "paired_trials": 3,
+          "eligible_successful_pairs": 3,
+          "current_mean": 20,
+          "reference_mean": 20,
+          "difference": 0
+        },
+        "agent_cost_usd": {
+          "paired_trials": 3,
+          "eligible_successful_pairs": 3,
+          "current_mean": 0,
+          "reference_mean": 0,
+          "difference": 0
+        }
+      },
+      "current_report_hash": "66a85e5b14517cabdc28a26c5900c34da355e88257cf833a1e109966c72a09c3",
+      "reference_report_hash": "3daf66d1f7f301f168e9145e5eea714a6c30ea209673ffaba0b2ec5f2e324fd0"
+    },
+    "limitations": [
+      "exploratory; model revision may be unknown",
+      "cost and tokens never imply overall improvement"
+    ],
+    "comparison_hash": "a06e9c36902923386a8c1f369ec6f1a604273d84d9e87bca3ed90e0bb08d48ac"
+  }
+}

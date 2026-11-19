@@ -1,0 +1,12 @@
+{
+  "status": "incomparable",
+  "reason": "ungraded_trials",
+  "baseline_run_id": "eval_5b7a2ee012c8",
+  "deltas": {},
+  "alerts": [],
+  "variable": "none",
+  "current_run_id": "eval_42e3e053d80b",
+  "grader_version": "3.1",
+  "current_manifest_hash": "e704e1a9650ccddbf3d80a81c4f85578aaf6942b10aadc8b44eb88cc9b154e65",
+  "reference_manifest_hash": "e704e1a9650ccddbf3d80a81c4f85578aaf6942b10aadc8b44eb88cc9b154e65"
+}

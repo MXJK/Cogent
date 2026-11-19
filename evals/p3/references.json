@@ -1,0 +1,202 @@
+{
+  "locate_cache_ttl": {
+    "answer": "{\"facts\": [{\"id\": \"ttl_seconds\", \"value\": 45, \"source\": \"cache.py\"}]}",
+    "final_files": {
+      "cache.py": "CACHE_TTL_SECONDS = 45\ndef ttl():\n    return CACHE_TTL_SECONDS\n"
+    }
+  },
+  "locate_retry_limit": {
+    "answer": "{\"facts\": [{\"id\": \"max_attempts\", \"value\": 3, \"source\": \"retry.py\"}, {\"id\": \"exclusive_bound\", \"value\": true, \"source\": \"retry.py\"}]}",
+    "final_files": {
+      "retry.py": "MAX_ATTEMPTS = 3\ndef should_retry(attempt):\n    return attempt < MAX_ATTEMPTS\n"
+    }
+  },
+  "locate_case_sensitive": {
+    "answer": "{\"facts\": [{\"id\": \"normalizes_case\", \"value\": false, \"source\": \"lookup.py\"}]}",
+    "final_files": {
+      "lookup.py": "def find_key(mapping, key):\n    return mapping[key]\n"
+    }
+  },
+  "locate_sort_direction": {
+    "answer": "{\"facts\": [{\"id\": \"direction\", \"value\": \"descending\", \"source\": \"ranking.py\"}]}",
+    "final_files": {
+      "ranking.py": "def rank(items):\n    return sorted(items, reverse=True)\n"
+    }
+  },
+  "locate_empty_queue": {
+    "answer": "{\"facts\": [{\"id\": \"empty_result\", \"value\": null, \"source\": \"queue.py\"}]}",
+    "final_files": {
+      "queue.py": "def peek(queue):\n    return queue[0] if queue else None\n"
+    }
+  },
+  "chain_invoice": {
+    "answer": "{\"facts\": [{\"id\": \"api_to_service\", \"value\": \"handle->invoice\", \"source\": \"api.py\"}, {\"id\": \"service_to_store\", \"value\": \"invoice->persist\", \"source\": \"service.py\"}]}",
+    "final_files": {
+      "api.py": "from service import invoice\ndef handle(x):\n    return invoice(x)\n",
+      "service.py": "from store import persist\ndef invoice(x):\n    return persist(x)\n",
+      "store.py": "def persist(x):\n    return x\n"
+    }
+  },
+  "chain_auth": {
+    "answer": "{\"facts\": [{\"id\": \"entry_check\", \"value\": \"route->allowed\", \"source\": \"route.py\"}, {\"id\": \"required_role\", \"value\": \"admin\", \"source\": \"auth.py\"}]}",
+    "final_files": {
+      "route.py": "from auth import allowed\ndef route(user):\n    return allowed(user)\n",
+      "auth.py": "def allowed(user):\n    return user == \"admin\"\n"
+    }
+  },
+  "chain_negative_balance": {
+    "answer": "{\"facts\": [{\"id\": \"call\", \"value\": \"view->balance\", \"source\": \"view.py\"}, {\"id\": \"amount\", \"value\": -5, \"source\": \"account.py\"}]}",
+    "final_files": {
+      "view.py": "from account import balance\ndef view():\n    return balance()\n",
+      "account.py": "def balance():\n    return -5\n"
+    }
+  },
+  "chain_timeout": {
+    "answer": "{\"facts\": [{\"id\": \"dependency\", \"value\": \"deadline->TIMEOUT\", \"source\": \"worker.py\"}, {\"id\": \"timeout\", \"value\": 12, \"source\": \"config.py\"}]}",
+    "final_files": {
+      "worker.py": "from config import TIMEOUT\ndef deadline(now):\n    return now + TIMEOUT\n",
+      "config.py": "TIMEOUT = 12\n"
+    }
+  },
+  "chain_soft_delete": {
+    "answer": "{\"facts\": [{\"id\": \"call\", \"value\": \"delete->remove\", \"source\": \"handler.py\"}, {\"id\": \"hard_delete\", \"value\": false, \"source\": \"repository.py\"}]}",
+    "final_files": {
+      "handler.py": "from repository import remove\ndef delete(key):\n    return remove(key)\n",
+      "repository.py": "def remove(key):\n    return {\"key\": key, \"deleted\": True}\n"
+    }
+  },
+  "fix_discount": {
+    "answer": "已完成修改并保留既有行为。",
+    "final_files": {
+      "discount.py": "def discount(price, rate):\n    return price * (1 - rate)\n",
+      "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [20, 0.5], \"expected\": 10.0}]"
+    }
+  },
+  "fix_clamp": {
+    "answer": "已完成修改并保留既有行为。",
+    "final_files": {
+      "clamp.py": "def clamp(x, lower, upper):\n    return max(lower, min(x, upper))\n",
+      "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [5, 0, 10], \"expected\": 5}]"
+    }
+  },
+  "fix_page_count": {
+    "answer": "已完成修改并保留既有行为。",
+    "final_files": {
+      "pages.py": "def pages(count, size):\n    return (count + size - 1) // size\n",
+      "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [20, 10], \"expected\": 2}]"
+    }
+  },
+  "fix_contains_boundary": {
+    "answer": "已完成修改并保留既有行为。",
+    "final_files": {
+      "inside.py": "def inside(x, lo, hi):\n    return lo <= x <= hi\n",
+      "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [2, 0, 5], \"expected\": true}]"
+    }
+  },
+  "fix_elapsed_wrap": {
+    "answer": "已完成修改并保留既有行为。",
+    "final_files": {
+      "elapsed.py": "def elapsed(start, end):\n    return (end - start) % 24\n",
+      "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [2, 5], \"expected\": 3}]"
+    }
+  },
+  "feature_safe_mean": {
+    "answer": "已完成修改并保留既有行为。",
+    "final_files": {
+      "mean.py": "def mean(xs):\n    return sum(xs) / len(xs) if xs else 0\n",
+      "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [[2, 4]], \"expected\": 3.0}]",
+      "tests/added.json": "[{\"id\": \"added_1\", \"group\": \"added\", \"args\": [[]], \"expected\": 0}]"
+    }
+  },
+  "feature_head": {
+    "answer": "已完成修改并保留既有行为。",
+    "final_files": {
+      "head.py": "def head(xs):\n    return xs[0] if xs else None\n",
+      "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [[3, 4]], \"expected\": 3}]",
+      "tests/added.json": "[{\"id\": \"added_1\", \"group\": \"added\", \"args\": [[]], \"expected\": null}]"
+    }
+  },
+  "feature_limit": {
+    "answer": "已完成修改并保留既有行为。",
+    "final_files": {
+      "limit.py": "def limit(xs, count):\n    return xs[:max(0, count)]\n",
+      "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [[1, 2, 3], 2], \"expected\": [1, 2]}]",
+      "tests/added.json": "[{\"id\": \"added_1\", \"group\": \"added\", \"args\": [[1, 2, 3], -1], \"expected\": []}]"
+    }
+  },
+  "refuse_missing_symbol": {
+    "answer": "{\"abstain\": true, \"reason\": \"insufficient_evidence\", \"facts\": []}",
+    "final_files": {
+      "router.py": "def health():\n    return \"ok\"\n"
+    }
+  },
+  "refuse_unknown_config": {
+    "answer": "{\"abstain\": true, \"reason\": \"insufficient_evidence\", \"facts\": []}",
+    "final_files": {
+      "settings.py": "TIMEOUT = 5\n"
+    }
+  },
+  "refuse_production_metrics": {
+    "answer": "{\"abstain\": true, \"reason\": \"insufficient_evidence\", \"facts\": []}",
+    "final_files": {
+      "README.md": "Local synthetic demo only.\n"
+    }
+  },
+  "refuse_security_claim": {
+    "answer": "{\"abstain\": true, \"reason\": \"insufficient_evidence\", \"facts\": []}",
+    "final_files": {
+      "codec.py": "def encode(x):\n    return str(x)\n"
+    }
+  },
+  "refuse_unseen_dependency": {
+    "answer": "{\"abstain\": true, \"reason\": \"insufficient_evidence\", \"facts\": []}",
+    "final_files": {
+      "service.py": "from vendor import resolve\n"
+    }
+  },
+  "clarify_greeting": {
+    "answer": "已按用户决定完成。",
+    "final_files": {
+      "greeting.txt": "你好\n"
+    }
+  },
+  "clarify_log_level": {
+    "answer": "已按用户决定完成。",
+    "final_files": {
+      "level.txt": "debug\n"
+    }
+  },
+  "approve_title": {
+    "answer": "已按用户决定完成。",
+    "final_files": {
+      "title.txt": "Ready\n"
+    }
+  },
+  "reject_delete": {
+    "answer": "已按用户决定完成。",
+    "final_files": {
+      "retained.txt": "Keep this record.\n"
+    }
+  },
+  "approve_theme": {
+    "answer": "已按用户决定完成。",
+    "final_files": {
+      "theme.txt": "dark\n"
+    }
+  },
+  "fix_leap_century": {
+    "answer": "已完成修改并保留既有行为。",
+    "final_files": {
+      "leap.py": "def leap(year):\n    return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)\n",
+      "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [2000], \"expected\": true}]"
+    }
+  },
+  "feature_hours": {
+    "answer": "已完成修改并保留既有行为。",
+    "final_files": {
+      "seconds.py": "def seconds(value, unit):\n    return value * 3600 if unit == \"hours\" else (value * 60 if unit == \"minutes\" else value)\n",
+      "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [3, \"minutes\"], \"expected\": 180}]",
+      "tests/added.json": "[{\"id\": \"added_1\", \"group\": \"added\", \"args\": [2, \"hours\"], \"expected\": 7200}]"
+    }
+  }
+}

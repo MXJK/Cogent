@@ -435,8 +435,8 @@ class TrajectoryMetricTests(unittest.TestCase):
 
         metrics = measure_trajectory(observation)
 
-        self.assertTrue(metrics.budget_capped)
-        self.assertEqual(metrics.budget_reasons, ("exploration_round_3",))
+        self.assertFalse(metrics.budget_capped)
+        self.assertEqual(metrics.budget_reasons, ())
 
     def test_hard_tool_budget_is_detected_but_giving_up_is_not(self) -> None:
         capped = _observation(
@@ -459,32 +459,34 @@ class TrajectoryMetricTests(unittest.TestCase):
         self.assertTrue(measure_trajectory(capped).budget_capped)
         self.assertFalse(measure_trajectory(gave_up).budget_capped)
 
-    def test_failure_recovery_distinguishes_the_four_outcomes(self) -> None:
-        cases = {
-            FAILURE_RECOVERY_NOT_TRIGGERED: [
+    def test_failure_progress_preserves_all_four_original_inputs(self) -> None:
+        # No subsequent action and repeated failures now share no_progress;
+        # use a list so duplicate labels do not silently drop either input.
+        cases = [
+            (FAILURE_RECOVERY_NOT_TRIGGERED, [
                 ("repo.read_file", {"path": "a.py"}, True),
-            ],
-            FAILURE_RECOVERY_GAVE_UP: [
+            ]),
+            (FAILURE_RECOVERY_GAVE_UP, [
                 ("repo.read_file", {"path": "a.py"}, True),
                 ("repo.read_file", {"path": "b.py"}, False),
-            ],
-            FAILURE_RECOVERY_RETRY_LOOP: [
+            ]),
+            (FAILURE_RECOVERY_RETRY_LOOP, [
                 ("repo.read_file", {"path": "b.py"}, False),
                 ("repo.read_file", {"path": "b.py"}, False),
                 ("repo.read_file", {"path": "b.py"}, False),
-            ],
-            FAILURE_RECOVERY_RECOVERED: [
+            ]),
+            (FAILURE_RECOVERY_RECOVERED, [
                 ("repo.read_file", {"path": "b.py"}, False),
                 ("repo.read_file", {"path": "c.py"}, True),
-            ],
-        }
+            ]),
+        ]
 
-        for expected, calls in cases.items():
+        for expected, calls in cases:
             with self.subTest(expected=expected):
                 metrics = measure_trajectory(_observation(calls=calls))
                 self.assertEqual(metrics.failure_recovery, expected)
 
-    def test_a_successful_retry_of_the_same_call_is_not_recovery(self) -> None:
+    def test_a_successful_retry_is_tool_progress_not_task_recovery(self) -> None:
         observation = _observation(
             calls=[
                 ("repo.read_file", {"path": "b.py"}, False),
@@ -494,7 +496,7 @@ class TrajectoryMetricTests(unittest.TestCase):
 
         self.assertEqual(
             measure_trajectory(observation).failure_recovery,
-            FAILURE_RECOVERY_RETRY_LOOP,
+            "retry_succeeded",
         )
 
     def test_invalid_action_rate_pools_calls_instead_of_averaging_rates(self) -> None:
@@ -699,7 +701,7 @@ class CitationVerificationTests(unittest.TestCase):
         self.assertEqual(report.verdicts[0].status, STATUS_UNVERIFIABLE)
         self.assertEqual(report.scored_count, 0)
         self.assertIsNone(report.accuracy)
-        self.assertTrue(report.passed)
+        self.assertIsNone(report.passed)
 
     def test_no_citations_reports_no_scoreable_samples(self) -> None:
         report = self._verify([], answer="No file path is mentioned.")
@@ -859,10 +861,11 @@ class TrajectorySuiteTests(unittest.TestCase):
         self.assertEqual(report.citation_content_accuracy, 1.0)
         self.assertEqual(report.answer_path_grounding_rate, 1.0)
         self.assertEqual(report.fully_grounded_case_rate, 1.0)
-        self.assertEqual(report.failure_recovery_rate, 1.0)
-        # The budget metric is only meaningful if some case actually reaches a
-        # budget; a suite where nothing ever caps proves nothing about it.
-        self.assertGreater(report.budget_cap_rate, 0.0)
+        self.assertIsNone(report.failure_recovery_rate)
+        self.assertEqual(report.injected_failure_progress_rate, 1.0)
+        # Normal compaction is observed independently of explicit hard stops.
+        self.assertEqual(report.budget_cap_rate, 0.0)
+        self.assertTrue(any(case.metrics.compression_triggered for case in report.cases))
 
     def test_injected_fault_produces_a_real_failed_call(self) -> None:
         report = run_trajectory_suite(load_trajectory_suite())

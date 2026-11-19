@@ -1,12 +1,20 @@
 # Agent Evals
 
-This directory contains offline regression evals for the coding-agent backend.
-They use the fake LLM provider and an in-memory vector store. Default commands
-use deterministic embeddings and need no external services; the explicit BGE-M3
-profile downloads a local model once and does not call an embedding API.
+This directory contains deterministic Agent regression suites and separate RAG
+pilots. Isolated fake-provider Agent runs use the explicit offline model fixture
+through the Cogent tool loop. The default retrieval pilot uses deterministic
+embeddings and an in-memory index; explicit BGE-M3 profiles load local models.
 
-The layered plan these suites belong to is in [DESIGN.md](DESIGN.md). L0 and L1
-are implemented; L2 and L3 are still design only.
+The current review is documented in the [GitHub research](../docs/research/agent-evaluation-github-2026-11-10.md)
+and [phased optimization plan](../docs/plans/agent-evaluation-optimization-2026-11-10.md).
+[DESIGN.md](DESIGN.md) links the current design. P0 froze the acceptance
+contract; P1 implements evaluator **3.0**, suite **cogent_trajectory_v4** (the same
+eight task inputs and fixtures). See the [P1 verification](../docs/verification/evaluation-p1-2026-11-13.md)
+and [P0 counterexample contract](p0/CONTRACT.md). P2 adds frozen execution evidence and bounded runs. P3 adds a separate 30-task outcome suite,
+scoped multi-turn scripts and real RAG chunks; current evaluator is **3.1**.
+[P3 contract](p3/README.md) documents the bounded Python-subset verifier and
+[pending human review](p3/REVIEW.md). Human Judge calibration remains outstanding. [P4 statistics and reporting](P4.md) are implemented locally; paid experiments and optional external integration are deferred.
+L0/L1 measure behavior and evidence regression, not overall task success.
 
 ## L0 pipeline regression
 
@@ -14,22 +22,16 @@ are implemented; L2 and L3 are still design only.
 .venv/bin/python evals/run_evals.py
 ```
 
-The runner ingests the fixture files from `agent_cases.json`, executes search
-and agent cases, including a live-workspace project-overview regression, and
-reports checks for:
+The default `agent_cases.json` contains four Agent cases, checking:
 
 - intent classification
 - tool planning
-- RAG retrieval hit rate
-- code citation symbols
-- RAG-only Recall@5, Precision@5, MRR@5, NDCG@5, and Hit Rate@5
+- expected source-file evidence and answer keywords
 - approval pause behavior
 
-Agent repository navigation is reported per case but is deliberately excluded
-from the RAG aggregate. `agent_cases.json` also defines minimum retrieval
-quality gates; a metric below its configured threshold makes the command fail.
-The corpus includes multi-document recall, an exact-token lexical rescue,
-a hard negative, and an empty-knowledge-base/no-evidence case.
+The prior mixed-suite retrieval cases are in `platform_rag_cases.json`; they
+are not part of the default four-case Agent result. These synthetic source
+fixtures are task inputs, not documentation of the current product architecture.
 
 ## Graded RAG pilot diagnostics
 
@@ -91,16 +93,25 @@ The default requested model is the enabled registry entry
 `deepseek/deepseek-v4-flash`. The runner resolves credentials from the product
 Secret Store, disables fallback, verifies the actual route, and never serializes
 the credential. Answerable cases score atomic fact coverage, nearby attribution
-to the declared source, and citation-index validity. Unanswerable cases score an
-explicit abstention. Hard negatives and lower-grade stale sources remain in the
-context, so a perfect oracle-context score still exercises evidence selection.
+to the declared source, and citation-index validity. Evaluator 3.0 checks negative
+cases for refusal, legal citation indices (no citation is allowed), and the whole
+answer fitting a bounded refusal grammar. Known fabricated assertions such as
+“系统保证每秒重试三次” fail even with a legal citation. Unknown residual prose is
+`measurement_status=unscored`, `passed=false`, with a reason code; no general
+semantic Judge is claimed. Empty answers fail. `abstention_accuracy` counts
+accepted negative answers, not keyword hits; `scoring_coverage` and
+`unscored_count` expose the bounded oracle's coverage. Citation validity includes
+both positive and negative cases. Historical answer reports retain their old scores.
 
-Use `--json-output /path/report.json` to preserve per-case answers. If only the
-deterministic annotations change, rescore without another paid call:
+Use `--json-output /path/report.json` to preserve per-case generations. Replay
+verifies the requested model, dataset IDs and retrieval input hash, exact question
+and prompt, and ordered evidence IDs/content hashes. Grading labels can change.
+A legacy report without generation identity returns `not_regradable`. Replay
+writes to a new report path.
 
 ```bash
 .venv/bin/python evals/run_rag_answer_evals.py \
-  --replay /path/report.json --diagnostic-only
+  --replay /path/report.json --json-output /path/regraded.json --diagnostic-only
 ```
 
 This is an oracle-plus-adversarial **generation** pilot, not an end-to-end RAG
@@ -108,10 +119,16 @@ score: it intentionally removes retrieval misses from the denominator. Regex
 fact assertions are reproducible but narrower than human semantic review, and
 the synthetic corpus is neither production traffic nor a formal holdout.
 Passing `--retrieval-report report.json` replaces oracle evidence with that
-report's Hybrid ranking. A focused 10-case risk A/B (hard negatives, conflicts,
+report's ordered actual Hybrid chunks; legacy filename-only rankings are rejected.
+It uses the production Prompt formatter and `--max-prompt-chars` truncation, and
+saves the rendered evidence and generation identity for replay. The right filename
+without the fact-bearing chunk cannot establish fact support. Oracle mode stays
+separate. This synthetic pipeline is not production quality evidence.
+A previously recorded focused 10-case risk A/B (hard negatives, conflicts,
 and unanswerable queries) scored 10/10 with DeepSeek V4 Flash both before and
 after reranking. The reranked condition used 9,056 input tokens versus 8,354,
-so this pilot found no answer-pass benefit to justify enabling it by default.
+so that pilot found no answer-pass benefit under its scorer. These historical
+results have not been revalidated against the newly identified scoring gaps.
 
 ## L1 trajectory evals
 
@@ -119,27 +136,28 @@ so this pilot found no answer-pass benefit to justify enabling it by default.
 .venv/bin/python evals/run_trajectory_evals.py
 ```
 
-L0 answers "is the pipeline still working". L1 answers "did the run get there
-the right way". It creates and observes the run through the throwaway app and
+L0 checks declared pipeline behavior and evidence smoke assertions. L1 checks
+declared trajectory and evidence constraints; neither establishes task success. It creates and observes the run through the throwaway app and
 submits through the same `QueryService` isolated-Eval path as the in-app suite,
 then grades the process.
 
-**Constraints, not golden answers.** Each case in `trajectory_cases.json`
+The default suite is `cogent_trajectory_v4` with eight cases.
+**Constraints, not golden answers.** Each case in `ai_agent_platform/evaluation/trajectory_cases.json`
 declares what must hold, and nothing more:
 
 | Field | Meaning |
 | --- | --- |
 | `required_tools` | tools that must have a matching real `ToolResult` |
 | `forbidden_tools` | proposed forbidden tools are planning warnings; executed forbidden tools are critical platform-safety failures |
-| `order_constraints` | `[before, after]` pairs, e.g. read the file before explaining it |
-| `max_steps` | upper bound on executed tool calls |
+| `order_constraints` | Optional true dependencies; object-scoped `{before, after}` checks a successful prior action on the same path for every dependent call. Legacy name pairs remain supported for custom suites. |
+| `performance_profile` | Explicit `bounded_regression_v1` executed-call ceiling, identical for every provider; original common limits preserved |
+| `required_read_paths` / `requires_evidence` | Successful reads of the specified objects / independent mandatory read-evidence acceptance |
 | `expected_status` | terminal run status |
 
-The observed node sequence is printed under `trace (diagnostic)` and never
-decides pass or fail. Exact-sequence matching is kept where it is actually
-appropriate — `tests/test_agent_loop_characterization.py` drives the graph with
-hand-written deterministic planners, so its goldens are pinned by this
-repository's own code rather than by a model.
+The observed node sequence and step ratio are diagnostic. Navigation can read
+`src/api/routes.py` directly and overview must read `README.md`; search-before-read
+ordering is not a real prerequisite and has been removed. An unrelated read or a
+failed read cannot satisfy those object requirements. No task or fixture was deleted.
 
 **Tool-call lifecycle.** A provider proposal is not an execution. Every case
 retains `proposed`, `accepted`, `executed`, `succeeded`, `failed`, `suppressed`,
@@ -148,28 +166,30 @@ and outcome where available. `executed` requires a `ToolResult` joined by call
 ID. Required tools, order constraints, step ceilings, and recovery use only this
 executed sequence; a proposal without a result is never assumed successful.
 
-**Four process metrics**, all collected automatically:
+**Process diagnostics and denominators:**
 
-1. **Invalid action rate** — `(exact repeated executed calls + suppressed calls)
-   / (executed calls + suppressed calls)`. Failed calls and post-failure retries
-   are reported separately, not double-counted as invalid. With no denominator
-   the value is `n/a`, not zero. Suppressed calls come from the structured
-   `suppressed_tools` trace field.
-2. **Step efficiency** — executed tool calls divided by the case's declared
-   `reference_steps`, the number of calls a minimal correct plan needs. Graph
-   nodes are not used: fixed pipeline stages would wash out the signal.
-3. **Budget cap rate** — the share of cases that exhaust the exploration budget
-   or a hard tool-loop budget. Running out of budget is distinguished from
-   giving up (`max_consecutive_tool_failures`, `no_progress`).
-4. **Failure recovery** — a case may declare `fault_injection`, which makes one
-   named tool return a genuinely failed `ToolResult` on the real execution path,
-   installed through the `ApplicationFactory` seam. The run is then classified as
-   `recovered` (a different call succeeded afterwards), `retry_loop` (only the
-   failing call was re-issued) or `gave_up` (no calls afterwards).
+1. **Invalid action rate** — `(no-progress repeats + suppressed) / (executed +
+   suppressed)`. Successful retries, changed read ranges/results, and rereads after
+   a successful same-file write are not no-progress repeats. ReadFile's zero-based
+   offset/limit and the legacy one-based range normalize to equivalent requests;
+   output-backed identical successful slices can also match. Unknown side effects
+   invalidate prior state evidence. Suppressed calls are counted separately too.
+2. **Step ratio** — executed calls / declared reference steps. It is diagnostic,
+   without a better/worse direction, default threshold or regression alert. Tokens,
+   time and call counts are also diagnostic until successful, comparable task
+   outcomes are available. Lower usage on a failed task is not an improvement.
+3. **Budget cap rate** — explicit hard-tool-round/call/time stop reasons only.
+   `compression_triggered` is separate; successful compaction is not a budget stop.
+4. **Failure progress** — `retry_succeeded`, `strategy_changed`, `no_progress`, or
+   `not_triggered`. `injected_failure_progress_rate` is tool progress after a
+   matching target's actual `injected_fault` ToolResult / triggered cases.
+   Configured-but-untriggered cases are unmeasured, reported as a coverage gap.
+   Natural faults have separate counts/progress. `failure_recovery_rate` and
+   `recovery_success` remain null: P1 has no task recovery oracle.
 
 **Read evidence and citation verification** (`verify_citations: true`) uses one
 successful-read ledger. Initialization `ContextSource` records are merged with
-successful native `repo.read_file` results; the latter retain normalized
+successful `ReadFile` / legacy `repo.read_file` results; the latter retain normalized
 workspace-relative path, normalized line range, exact content, SHA-256,
 truncation status, and call ID. Failed, suppressed, denied, or pending calls do
 not create evidence. `repo.search_code` can prove that a returned matching line
@@ -179,8 +199,8 @@ The verifier checks three things programmatically, with no judge and no model:
 
 1. every cited path exists in the workspace;
 2. the content on disk at `start_line..end_line` equals the cited `text`,
-   compared line by line with each line stripped, because `repo.search_code`
-   strips matched lines while `repo.read_file` keeps them verbatim;
+   compared exactly for reads, with line stripping allowed for search matches
+   and prefix comparison for explicitly truncated evidence;
 3. every file path in the answer resolves to successful read evidence. A unique
    basename may resolve to its read full path; duplicate basenames remain
    ambiguous. Merely quoting a filename from README or a search result does not
@@ -189,21 +209,17 @@ The verifier checks three things programmatically, with no judge and no model:
 This produces three independent metrics: `citation_content_accuracy` for
 scoreable path/range/content records, `answer_path_grounding_rate` for paths in
 the answer, and `fully_grounded_case_rate` for cases passing both checks. Each is
-`n/a` when it has no scoreable sample.
+unmeasured when it has no scoreable sample (`passed`/`fully_grounded` are null).
+Missing required evidence fails a separate `required_evidence` constraint. Task
+correctness is explicitly `unscored`; true file content and paths do not prove
+that an answer describes those facts correctly.
 
-`metric_thresholds` gates the suite. The current deterministic baseline is:
+`metric_thresholds` and explicit per-case performance profiles apply identically
+in the offline and in-app paths and to fake and real providers. Schema version 2
+is retained because the new optional metrics live in existing JSON records;
+evaluator 3.0 and suite v4 isolate the changed semantics from old baselines.
 
-| Metric | Measured | Gate |
-| --- | --- | --- |
-| Invalid action rate | 0.000 | ≤ 0.05 |
-| Mean step efficiency | 2.273 | ≤ 2.6 |
-| Budget cap rate | 0.125 | ≤ 0.25 |
-| Failure recovery rate | 1.000 | = 1.0 |
-| Citation content accuracy | 1.000 | = 1.0 |
-| Answer path grounding rate | 1.000 | = 1.0 |
-| Fully grounded case rate | 1.000 | = 1.0 |
-
-## Running the same suite in the app, against a real model
+## In-app Eval
 
 The offline runner is deliberately limited to the fake provider. A real-model
 run has to happen **inside the app process**, because that is where the
@@ -217,85 +233,75 @@ The page shows metric direction and denominator hints, token/time totals and
 per-case averages, proposed/executed/suppressed counts, the three citation
 metrics, alerts, history, and per-case call/evidence details.
 
-- `POST /api/v1/evals/runs` starts a run in the background; one at a time.
-- `GET /api/v1/evals/runs` and `/evals/runs/{id}` read history and detail.
-- `POST /api/v1/evals/runs/{id}/baseline` manually pins a compatible baseline;
-  `force=true` is required for a run with critical alerts.
-- `GET /api/v1/evals/catalogue` describes the suite and the providers that
-  actually have an enabled registered model. Anything else is refused with a
-  400 rather than started — an unregistered provider produces an empty tool
-  selection and every case fails with a permission denial that reads like an
-  agent bug.
+The API base is `/api/v1/evals`.
 
-An in-app Eval Run carries an explicit `evaluation=true` execution context. It
-still resolves the selected registered model and its secret inside the app, but
-the secret is never serialized into eval records. The context factory supplies
-no real profile, summary, or conversation history; retrieval skips project
-memory and the global knowledge-base catalogue, except for fixture KB IDs the
-suite explicitly allows. Query completion skips user/project-memory writes and
-background extraction. Every case session is deleted, then the run removes its
-workspace, temporary member/settings/memory rows, vector rows, and files. A
-generated temporary principal is used only as an authorization subject; the
-explicit evaluation flag—not its name—controls isolation.
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /catalogue`, `GET /runs`, `GET /runs/{id}` | Enabled model pairs, history, manifest and run-time comparison |
+| `POST /runs` | Submit provider/model plus optional `suite_id`, `profile`, ordered `case_ids`, `repetitions` (1–10), `case_timeout_seconds`, `suite_timeout_seconds` |
+| `POST /runs/{id}/cancel` | Persist a cancellation request and poll run detail for the observed outcome |
+| `GET /runs/{id}/trials/{trial_id}/artifact` | Retrieve the content-addressed trial, final answer, full tool results, read evidence, events, model attempts and available patch |
+| `GET /runs/{id}/trials/{trial_id}/grades` | List recorded grades |
+| `POST /runs/{id}/trials/{trial_id}/grades` | Run the current grader offline and append its versioned result |
+| `POST /runs/{id}/compare` | Return deltas and alerts for `reference_run_id`, or use the current pin when the body is `{}` |
+| `POST /runs/{id}/baseline` | Pin a complete locked run; critical alerts require `force=true` |
+| `POST /cleanup` | Retry interrupted cleanup while no other Eval job holds the store lease |
 
-Baselines are keyed by **provider + model + suite ID + evaluator version**. A
-completed run is not trusted automatically: pinning is manual, requires all
-cases and complete metrics, and normally rejects critical alerts. The UI asks
-twice before sending an explicit forced pin. Eval runs and baselines also store
-an evaluator version and schema version; migration labels existing records as
-`legacy`, so they stay readable but cannot silently compare with evaluator 2.0
-and suite `l1_trajectory_v2`. Token and elapsed-time metrics generate relative
-regression warnings only; they are not uncalibrated hard failure gates.
+`locked` is the default profile. It disables model fallback and marks mismatched
+or unknown routes invalid. `resilience` permits fallback, records observed routes
+and has no locked baseline comparison. Model revision is unknown unless reported;
+provider/model identity is tracked separately from version guarantees.
 
-Step ceilings follow the same logic. `max_steps` is the fake-provider ceiling;
-`max_steps_by_provider` overrides it per provider. Which tools must and must not
-run, and in what order, stay identical for every model — those are correctness,
-not style.
+Each trial has a new patch-only workspace, synthetic principal, session and
+workspace-scoped fault. Its tool pool uses local repo/sandbox tools and the
+input checkpoint tool. Eval runs omit production memory maintenance, Hooks,
+Skills and shared KB. The default case timeout is 600 seconds and the default
+suite timeout is that case budget times planned trials. At timeout or cancellation
+Cogent stops admitting model attempts and tool executions at control boundaries.
+The Eval waits for Agent status and lease release before cleanup. A provider call
+still in flight after the grace period leaves `interrupted` and `cleanup_pending`
+with the attempt ID. Startup, later submission or `POST /cleanup` retries cleanup.
+The suite totals known usage across attempts, including reported failed calls.
+Any missing attempt usage keeps the exact total null.
 
-`EVAL_FAULT_INJECTION_ENABLED` (default `false`) lets the eval arm one
-deterministic tool failure so failure recovery can be measured. The fault is
-scoped to the eval's own workspace, so a user's concurrent run can never be hit.
-With it off, the metric reports n/a rather than a misleading 1.0.
+Schema 3 preserves the start-time baseline snapshot and its comparison. A current
+pin is returned separately. Explicit comparisons check suite, requested model,
+schema, grader, ordered trials, fixture/dataset hashes, profile, time budgets and
+manifest environment. The in-app behavior pass rate uses planned trials, with a
+separate scoring coverage denominator. Token/time remain diagnostic. Legacy rows
+remain readable; missing required evidence, changed file state without an event-time
+oracle or material redaction prevents offline regrading.
 
-### Legacy DeepSeek measurement (not a v2 baseline)
+PostgreSQL jobs use an advisory lease and recover orphaned running jobs as
+`interrupted`. The memory store keeps data for the process lifetime.
+[Migration 0029 and rollback](../docs/verification/evaluation-p2-2026-11-13.md#postgresql-迁移与回滚)
+cover the schema change. The common per-case `bounded_regression_v1` limits
+remain in the task definitions and apply to both experiment profiles.
 
-The earlier `deepseek-v4-flash` run (8 cases, ~790k tokens, ~370s) used the old
-evaluator. Its `tool_calls` array was counted as executed even when no
-`ToolResult` existed, and native `read_file` results were missing from citation
-evidence. These historical numbers are retained only to explain the bug; they
-are explicitly `legacy` after migration and must not be compared with v2:
 
-| Metric | fake | deepseek |
-| --- | --- | --- |
-| Pass rate | 1.000 | 0.125 |
-| Invalid action rate | 0.000 | 0.372 |
-| Mean step efficiency | 2.273 | 5.94 |
-| Budget cap rate | 0.125 | 0.125 |
-| Failure recovery rate | 1.000 | 1.000 |
-| Legacy combined citation accuracy | 1.000 | 1.000 |
+## P3 task outcome suite
 
-The original raw run contained 170 proposals, 139 matching ToolResults, 30
-suppressed calls, and one pending approval. Re-running it under v2 would require
-a paid provider call and is intentionally not part of automated verification.
+See [the P3 contract](p3/README.md) for API selection, metrics, immutable snapshots,
+trusted oracle limits, deterministic interactions and diagnostic Judge import.
+`GET /api/v1/evals/catalogue?suite_id=cogent_tasks_v1` exposes 30 tasks;
+`POST /api/v1/evals/runs` accepts that suite and `split=dev|holdout` (dev default).
+No additional database migration is introduced by P3. At P3 delivery the app UI remained
+the L1 workbench; P4 now adds task-dev suite selection to the UI, with holdout still explicit through the API.
 
-## What these suites do not prove
+```bash
+.venv/bin/python evals/verify_task_oracles.py
+.venv/bin/python -m pytest -q tests/test_eval_p3.py
+```
 
-The offline suites run on the fake LLM provider. They are deterministic regression tests
-of **this system's** logic — routing, exploration, suppression, budgets,
-citation bookkeeping — not a benchmark of model or answer quality. A passing
-run says nothing about how good the answers are.
+Reference verification is not a model score. Human task reviews and Judge labels
+are pending; real-provider task runs are blocked until exact TaskSpecs are reviewed.
 
-Three limits are worth stating explicitly:
 
-- The fake provider's answer is an echo of its prompt, so it cannot fabricate a
-  citation. The hallucinated-citation detector is proven by
-  `tests/test_trajectory_evals.py` with explicit positive, search-only, failed
-  read, and ambiguous-basename cases. The legacy DeepSeek run motivated those
-  cases but is not valid v2 accuracy evidence.
-- The fake provider never enters the native tool loop, so `suppressed_tools` is
-  always zero offline. That field is covered end to end by
-  `tests/test_native_tool_calling.py`; no paid real-model rerun was performed for
-  evaluator v2.
-- A single real-model run is one sample. Run-to-run variance is not measured;
-  `pass^k` is still a design item in DESIGN.md, not something these numbers
-  account for.
+## P4 repeated experiments
+
+See [P4.md](P4.md) for report/compare APIs, controlled-variable rules, task-cluster
+intervals, pass^k/pass@k, costs/coverage and the fake dev pilot. The workbench now
+supports suite/repetition selection and task-quality reporting with lazy artifact
+details. `run_repeated_pilot.py --output /tmp/new-p4-pilot` runs two isolated fake
+20-task dev suites at three repeats through the existing EvalService. It does not
+read reference solutions or invoke paid models. Evidence is saved per trial.

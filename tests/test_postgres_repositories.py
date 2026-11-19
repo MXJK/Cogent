@@ -458,6 +458,7 @@ class PostgresRepositoryTests(unittest.TestCase):
         sql, params = connection.calls[0]
         self.assertIn("workspace_root", sql)
         self.assertIn("/workspace/code", params)
+        self.assertIn("AND agent_runs.run_context_snapshot #>>", sql)
         self.assertIn("agent_runs.status NOT IN", sql)
         self.assertIn("RETURNING status", sql)
         self.assertIn("WHERE EXISTS", connection.calls[1][0])

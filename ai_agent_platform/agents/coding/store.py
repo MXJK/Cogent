@@ -41,6 +41,12 @@ class InMemoryAgentRunStore:
         finally:
             lock.release()
 
+    def request_eval_stop(self, run_id: str) -> None:
+        with self._lock:
+            record = self.get(run_id)
+            if record.status not in QueryLifecycle.TERMINAL_STATUSES:
+                self._runs[run_id] = replace(record, control_action="cancel")
+
     def save(self, record: AgentRunRecord) -> None:
         with self._lock:
             current = self._runs.get(record.run_id)
@@ -49,6 +55,13 @@ class InMemoryAgentRunStore:
                 and current.status in QueryLifecycle.TERMINAL_STATUSES
             ):
                 return
+            if (
+                current is not None and current.control_action == "cancel"
+                and current.context_snapshot is not None
+                and current.context_snapshot.metadata.entrypoint_metadata.get("evaluation")
+                and record.status not in QueryLifecycle.TERMINAL_STATUSES
+            ):
+                record = replace(record, control_action="cancel")
             self._runs[record.run_id] = record
             events = self._events.setdefault(record.run_id, [])
             keys = self._event_keys.setdefault(record.run_id, set())

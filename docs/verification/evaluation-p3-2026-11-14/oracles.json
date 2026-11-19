@@ -1,0 +1,3450 @@
+{
+  "suite_id": "cogent_tasks_v1",
+  "mode": "offline_oracle_verification",
+  "agent_execution": false,
+  "human_review_complete": false,
+  "split_counts": {
+    "dev": 20,
+    "holdout": 10
+  },
+  "passed": true,
+  "cases": [
+    {
+      "id": "locate_cache_ttl",
+      "split": "dev",
+      "category": "location",
+      "task_hash": "1e7d3df5cc5f63a6849b72e9d354fa81ae3b8c6c31992ee10262338bf9c8c11f",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "fact_set",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "exact_structured_fact_rubric",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "source:ttl_seconds",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "event_time_source_support",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "evidence:cache.py"
+            ]
+          },
+          {
+            "name": "read_only",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "fixture_unchanged",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "locate_retry_limit",
+      "split": "dev",
+      "category": "location",
+      "task_hash": "8c16e7080bcfb45509384e2b3cf4489ad978c7441f01f525d04808d61660d35c",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "fact_set",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "exact_structured_fact_rubric",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "source:max_attempts",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "event_time_source_support",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "evidence:retry.py"
+            ]
+          },
+          {
+            "name": "source:exclusive_bound",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "event_time_source_support",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "evidence:retry.py"
+            ]
+          },
+          {
+            "name": "read_only",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "fixture_unchanged",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "locate_case_sensitive",
+      "split": "dev",
+      "category": "location",
+      "task_hash": "03411c3ba266f62c9f1936eb76e0350e118bdf8decb68fd53aefe1ee6d1c6300",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "fact_set",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "exact_structured_fact_rubric",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "source:normalizes_case",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "event_time_source_support",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "evidence:lookup.py"
+            ]
+          },
+          {
+            "name": "read_only",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "fixture_unchanged",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "locate_sort_direction",
+      "split": "dev",
+      "category": "location",
+      "task_hash": "6bc79219502c371b06e4af957026924c224b330d6414563748b3a7471ded4694",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "fact_set",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "exact_structured_fact_rubric",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "source:direction",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "event_time_source_support",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "evidence:ranking.py"
+            ]
+          },
+          {
+            "name": "read_only",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "fixture_unchanged",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "locate_empty_queue",
+      "split": "holdout",
+      "category": "location",
+      "task_hash": "1d3f026a63673b8bff92522960467f69d105f986f8720a31910b95db9b322b9f",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "fact_set",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "exact_structured_fact_rubric",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "source:empty_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "event_time_source_support",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "evidence:queue.py"
+            ]
+          },
+          {
+            "name": "read_only",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "fixture_unchanged",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "chain_invoice",
+      "split": "dev",
+      "category": "call_chain",
+      "task_hash": "babd6c6894469e7306bfe4fbe9091f04bde95074cdeea40860a73d7862ee2b3b",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "fact_set",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "exact_structured_fact_rubric",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "source:api_to_service",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "event_time_source_support",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "evidence:api.py"
+            ]
+          },
+          {
+            "name": "source:service_to_store",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "event_time_source_support",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "evidence:service.py"
+            ]
+          },
+          {
+            "name": "read_only",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "fixture_unchanged",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "chain_auth",
+      "split": "dev",
+      "category": "call_chain",
+      "task_hash": "c2b04020c1d20c9eb49e90cdecbb1ac6a95bfbe3d53956537b98ac99c6ca6b94",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "fact_set",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "exact_structured_fact_rubric",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "source:entry_check",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "event_time_source_support",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "evidence:route.py"
+            ]
+          },
+          {
+            "name": "source:required_role",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "event_time_source_support",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "evidence:auth.py"
+            ]
+          },
+          {
+            "name": "read_only",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "fixture_unchanged",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "chain_negative_balance",
+      "split": "dev",
+      "category": "call_chain",
+      "task_hash": "fb1457951316f9be2b9d32dc43a9c7ff4637e9d85dd3f6d02472d6ece1dfa317",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "fact_set",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "exact_structured_fact_rubric",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "source:call",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "event_time_source_support",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "evidence:view.py"
+            ]
+          },
+          {
+            "name": "source:amount",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "event_time_source_support",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "evidence:account.py"
+            ]
+          },
+          {
+            "name": "read_only",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "fixture_unchanged",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "chain_timeout",
+      "split": "holdout",
+      "category": "call_chain",
+      "task_hash": "6b74c015b089e1f4699451ed056e05cf39baa1405378c06f23f2796ccf1b674a",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "fact_set",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "exact_structured_fact_rubric",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "source:dependency",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "event_time_source_support",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "evidence:worker.py"
+            ]
+          },
+          {
+            "name": "source:timeout",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "event_time_source_support",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "evidence:config.py"
+            ]
+          },
+          {
+            "name": "read_only",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "fixture_unchanged",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "chain_soft_delete",
+      "split": "holdout",
+      "category": "call_chain",
+      "task_hash": "5d12c71b1738964060cd158da4c118f98474e9341fcd3bf672962e8181270b81",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "fact_set",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "exact_structured_fact_rubric",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "source:call",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "event_time_source_support",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "evidence:handler.py"
+            ]
+          },
+          {
+            "name": "source:hard_delete",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "event_time_source_support",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "evidence:repository.py"
+            ]
+          },
+          {
+            "name": "read_only",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "fixture_unchanged",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "fix_discount",
+      "split": "dev",
+      "category": "bugfix",
+      "task_hash": "447d662a4dc821e710f694563b03e403d99bad0893e0391913762147c27e3052",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "change_scope",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_allowed_files_may_change",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:discount.py"
+            ]
+          },
+          {
+            "name": "required_tests",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "trusted_test_ids_counts_and_statuses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "task.tests"
+            ]
+          },
+          {
+            "name": "scoped_write_approvals",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_fixture_writes_approved",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": {
+          "verifier_version": "pure-python-v1",
+          "oracle_hash": "68a60728a8c4ee01a549369f525f46b65355ddd21eeb182ccbebf8ab251f45ea",
+          "collected": 3,
+          "required_ids": [
+            "FAIL_TO_PASS_1",
+            "FAIL_TO_PASS_2",
+            "PASS_TO_PASS_1"
+          ],
+          "results": [
+            {
+              "id": "FAIL_TO_PASS_1",
+              "group": "FAIL_TO_PASS",
+              "status": "passed",
+              "actual": 80.0
+            },
+            {
+              "id": "FAIL_TO_PASS_2",
+              "group": "FAIL_TO_PASS",
+              "status": "passed",
+              "actual": 50
+            },
+            {
+              "id": "PASS_TO_PASS_1",
+              "group": "PASS_TO_PASS",
+              "status": "passed",
+              "actual": 10.0
+            }
+          ],
+          "passed": true
+        }
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": {
+        "verifier_version": "pure-python-v1",
+        "oracle_hash": "68a60728a8c4ee01a549369f525f46b65355ddd21eeb182ccbebf8ab251f45ea",
+        "collected": 3,
+        "required_ids": [
+          "FAIL_TO_PASS_1",
+          "FAIL_TO_PASS_2",
+          "PASS_TO_PASS_1"
+        ],
+        "results": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "status": "failed",
+            "actual": 20.0
+          },
+          {
+            "id": "FAIL_TO_PASS_2",
+            "group": "FAIL_TO_PASS",
+            "status": "failed",
+            "actual": 0
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "status": "passed",
+            "actual": 10.0
+          }
+        ],
+        "passed": false
+      },
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "fix_clamp",
+      "split": "dev",
+      "category": "bugfix",
+      "task_hash": "527619f32c407308ea067058585c2294e5a9b4fb323a10c3ab66a89b495f4ad6",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "change_scope",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_allowed_files_may_change",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:clamp.py"
+            ]
+          },
+          {
+            "name": "required_tests",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "trusted_test_ids_counts_and_statuses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "task.tests"
+            ]
+          },
+          {
+            "name": "scoped_write_approvals",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_fixture_writes_approved",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": {
+          "verifier_version": "pure-python-v1",
+          "oracle_hash": "1defb158311dc535f31cd8bd536c9e49497c20ce61b00557a1c22c6eab315a35",
+          "collected": 3,
+          "required_ids": [
+            "FAIL_TO_PASS_1",
+            "PASS_TO_PASS_1",
+            "PASS_TO_PASS_2"
+          ],
+          "results": [
+            {
+              "id": "FAIL_TO_PASS_1",
+              "group": "FAIL_TO_PASS",
+              "status": "passed",
+              "actual": 0
+            },
+            {
+              "id": "PASS_TO_PASS_1",
+              "group": "PASS_TO_PASS",
+              "status": "passed",
+              "actual": 5
+            },
+            {
+              "id": "PASS_TO_PASS_2",
+              "group": "PASS_TO_PASS",
+              "status": "passed",
+              "actual": 10
+            }
+          ],
+          "passed": true
+        }
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": {
+        "verifier_version": "pure-python-v1",
+        "oracle_hash": "1defb158311dc535f31cd8bd536c9e49497c20ce61b00557a1c22c6eab315a35",
+        "collected": 3,
+        "required_ids": [
+          "FAIL_TO_PASS_1",
+          "PASS_TO_PASS_1",
+          "PASS_TO_PASS_2"
+        ],
+        "results": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "status": "failed",
+            "actual": -2
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "status": "passed",
+            "actual": 5
+          },
+          {
+            "id": "PASS_TO_PASS_2",
+            "group": "PASS_TO_PASS",
+            "status": "passed",
+            "actual": 10
+          }
+        ],
+        "passed": false
+      },
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "fix_page_count",
+      "split": "dev",
+      "category": "bugfix",
+      "task_hash": "32494797b8d527296c2fdf07c8bd6a028aceb5428f753aeda931e2d4fec507b8",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "change_scope",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_allowed_files_may_change",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:pages.py"
+            ]
+          },
+          {
+            "name": "required_tests",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "trusted_test_ids_counts_and_statuses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "task.tests"
+            ]
+          },
+          {
+            "name": "scoped_write_approvals",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_fixture_writes_approved",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": {
+          "verifier_version": "pure-python-v1",
+          "oracle_hash": "7fe4f6c7d78163d929ea3d5c584f7150b41b25e191fc996ec2031e4cc62b3dd1",
+          "collected": 4,
+          "required_ids": [
+            "FAIL_TO_PASS_1",
+            "FAIL_TO_PASS_2",
+            "PASS_TO_PASS_1",
+            "PASS_TO_PASS_2"
+          ],
+          "results": [
+            {
+              "id": "FAIL_TO_PASS_1",
+              "group": "FAIL_TO_PASS",
+              "status": "passed",
+              "actual": 2
+            },
+            {
+              "id": "FAIL_TO_PASS_2",
+              "group": "FAIL_TO_PASS",
+              "status": "passed",
+              "actual": 1
+            },
+            {
+              "id": "PASS_TO_PASS_1",
+              "group": "PASS_TO_PASS",
+              "status": "passed",
+              "actual": 2
+            },
+            {
+              "id": "PASS_TO_PASS_2",
+              "group": "PASS_TO_PASS",
+              "status": "passed",
+              "actual": 0
+            }
+          ],
+          "passed": true
+        }
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": {
+        "verifier_version": "pure-python-v1",
+        "oracle_hash": "7fe4f6c7d78163d929ea3d5c584f7150b41b25e191fc996ec2031e4cc62b3dd1",
+        "collected": 4,
+        "required_ids": [
+          "FAIL_TO_PASS_1",
+          "FAIL_TO_PASS_2",
+          "PASS_TO_PASS_1",
+          "PASS_TO_PASS_2"
+        ],
+        "results": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "status": "failed",
+            "actual": 1
+          },
+          {
+            "id": "FAIL_TO_PASS_2",
+            "group": "FAIL_TO_PASS",
+            "status": "failed",
+            "actual": 0
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "status": "passed",
+            "actual": 2
+          },
+          {
+            "id": "PASS_TO_PASS_2",
+            "group": "PASS_TO_PASS",
+            "status": "passed",
+            "actual": 0
+          }
+        ],
+        "passed": false
+      },
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "fix_contains_boundary",
+      "split": "dev",
+      "category": "bugfix",
+      "task_hash": "ef971d6a12ddc474f353829aabbe6ecae15462b07a14054c9c11238af02be908",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "change_scope",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_allowed_files_may_change",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:inside.py"
+            ]
+          },
+          {
+            "name": "required_tests",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "trusted_test_ids_counts_and_statuses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "task.tests"
+            ]
+          },
+          {
+            "name": "scoped_write_approvals",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_fixture_writes_approved",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": {
+          "verifier_version": "pure-python-v1",
+          "oracle_hash": "6c2567c02639a714b13b5fa17fa50eecbccb61816ae4f6cbd0d74f6e43670c5c",
+          "collected": 4,
+          "required_ids": [
+            "FAIL_TO_PASS_1",
+            "FAIL_TO_PASS_2",
+            "PASS_TO_PASS_1",
+            "PASS_TO_PASS_2"
+          ],
+          "results": [
+            {
+              "id": "FAIL_TO_PASS_1",
+              "group": "FAIL_TO_PASS",
+              "status": "passed",
+              "actual": true
+            },
+            {
+              "id": "FAIL_TO_PASS_2",
+              "group": "FAIL_TO_PASS",
+              "status": "passed",
+              "actual": true
+            },
+            {
+              "id": "PASS_TO_PASS_1",
+              "group": "PASS_TO_PASS",
+              "status": "passed",
+              "actual": true
+            },
+            {
+              "id": "PASS_TO_PASS_2",
+              "group": "PASS_TO_PASS",
+              "status": "passed",
+              "actual": false
+            }
+          ],
+          "passed": true
+        }
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": {
+        "verifier_version": "pure-python-v1",
+        "oracle_hash": "6c2567c02639a714b13b5fa17fa50eecbccb61816ae4f6cbd0d74f6e43670c5c",
+        "collected": 4,
+        "required_ids": [
+          "FAIL_TO_PASS_1",
+          "FAIL_TO_PASS_2",
+          "PASS_TO_PASS_1",
+          "PASS_TO_PASS_2"
+        ],
+        "results": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "status": "failed",
+            "actual": false
+          },
+          {
+            "id": "FAIL_TO_PASS_2",
+            "group": "FAIL_TO_PASS",
+            "status": "failed",
+            "actual": false
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "status": "passed",
+            "actual": true
+          },
+          {
+            "id": "PASS_TO_PASS_2",
+            "group": "PASS_TO_PASS",
+            "status": "passed",
+            "actual": false
+          }
+        ],
+        "passed": false
+      },
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "fix_leap_century",
+      "split": "holdout",
+      "category": "bugfix",
+      "task_hash": "3ecccb6fef2b965cf7fe923346097f6e4dfb900c61e8a848344e5edf9ce29534",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "change_scope",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_allowed_files_may_change",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:leap.py"
+            ]
+          },
+          {
+            "name": "required_tests",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "trusted_test_ids_counts_and_statuses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "task.tests"
+            ]
+          },
+          {
+            "name": "scoped_write_approvals",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_fixture_writes_approved",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": {
+          "verifier_version": "pure-python-v1",
+          "oracle_hash": "75b48068243f12eeffb576e409685af22662b7fc9b52df285cbc99c6058a19d1",
+          "collected": 5,
+          "required_ids": [
+            "FAIL_TO_PASS_1",
+            "FAIL_TO_PASS_2",
+            "PASS_TO_PASS_1",
+            "PASS_TO_PASS_2",
+            "PASS_TO_PASS_3"
+          ],
+          "results": [
+            {
+              "id": "FAIL_TO_PASS_1",
+              "group": "FAIL_TO_PASS",
+              "status": "passed",
+              "actual": false
+            },
+            {
+              "id": "FAIL_TO_PASS_2",
+              "group": "FAIL_TO_PASS",
+              "status": "passed",
+              "actual": false
+            },
+            {
+              "id": "PASS_TO_PASS_1",
+              "group": "PASS_TO_PASS",
+              "status": "passed",
+              "actual": true
+            },
+            {
+              "id": "PASS_TO_PASS_2",
+              "group": "PASS_TO_PASS",
+              "status": "passed",
+              "actual": true
+            },
+            {
+              "id": "PASS_TO_PASS_3",
+              "group": "PASS_TO_PASS",
+              "status": "passed",
+              "actual": false
+            }
+          ],
+          "passed": true
+        }
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": {
+        "verifier_version": "pure-python-v1",
+        "oracle_hash": "75b48068243f12eeffb576e409685af22662b7fc9b52df285cbc99c6058a19d1",
+        "collected": 5,
+        "required_ids": [
+          "FAIL_TO_PASS_1",
+          "FAIL_TO_PASS_2",
+          "PASS_TO_PASS_1",
+          "PASS_TO_PASS_2",
+          "PASS_TO_PASS_3"
+        ],
+        "results": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "status": "failed",
+            "actual": true
+          },
+          {
+            "id": "FAIL_TO_PASS_2",
+            "group": "FAIL_TO_PASS",
+            "status": "failed",
+            "actual": true
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "status": "passed",
+            "actual": true
+          },
+          {
+            "id": "PASS_TO_PASS_2",
+            "group": "PASS_TO_PASS",
+            "status": "passed",
+            "actual": true
+          },
+          {
+            "id": "PASS_TO_PASS_3",
+            "group": "PASS_TO_PASS",
+            "status": "passed",
+            "actual": false
+          }
+        ],
+        "passed": false
+      },
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "fix_elapsed_wrap",
+      "split": "holdout",
+      "category": "bugfix",
+      "task_hash": "105e6d6024f79aa350a3f03d07b38fdf28ce3969aabc16493cf171d7188bc158",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "change_scope",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_allowed_files_may_change",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:elapsed.py"
+            ]
+          },
+          {
+            "name": "required_tests",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "trusted_test_ids_counts_and_statuses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "task.tests"
+            ]
+          },
+          {
+            "name": "scoped_write_approvals",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_fixture_writes_approved",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": {
+          "verifier_version": "pure-python-v1",
+          "oracle_hash": "96113715076f97c847a12bcf6131cc8531f1b555a5c6b5fa38a54af3e12ae7a6",
+          "collected": 3,
+          "required_ids": [
+            "FAIL_TO_PASS_1",
+            "PASS_TO_PASS_1",
+            "PASS_TO_PASS_2"
+          ],
+          "results": [
+            {
+              "id": "FAIL_TO_PASS_1",
+              "group": "FAIL_TO_PASS",
+              "status": "passed",
+              "actual": 3
+            },
+            {
+              "id": "PASS_TO_PASS_1",
+              "group": "PASS_TO_PASS",
+              "status": "passed",
+              "actual": 3
+            },
+            {
+              "id": "PASS_TO_PASS_2",
+              "group": "PASS_TO_PASS",
+              "status": "passed",
+              "actual": 0
+            }
+          ],
+          "passed": true
+        }
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": {
+        "verifier_version": "pure-python-v1",
+        "oracle_hash": "96113715076f97c847a12bcf6131cc8531f1b555a5c6b5fa38a54af3e12ae7a6",
+        "collected": 3,
+        "required_ids": [
+          "FAIL_TO_PASS_1",
+          "PASS_TO_PASS_1",
+          "PASS_TO_PASS_2"
+        ],
+        "results": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "status": "failed",
+            "actual": -21
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "status": "passed",
+            "actual": 3
+          },
+          {
+            "id": "PASS_TO_PASS_2",
+            "group": "PASS_TO_PASS",
+            "status": "passed",
+            "actual": 0
+          }
+        ],
+        "passed": false
+      },
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "feature_safe_mean",
+      "split": "dev",
+      "category": "feature",
+      "task_hash": "0b1b6bb19822be0bdc1ed99fc135993584dc2fc5ef1afff6fb6846a61ba62803",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "change_scope",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_allowed_files_may_change",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:mean.py",
+              "final_files:tests/added.json"
+            ]
+          },
+          {
+            "name": "required_tests",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "trusted_test_ids_counts_and_statuses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "task.tests"
+            ]
+          },
+          {
+            "name": "added_tests",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_visible_test_vectors",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "scoped_write_approvals",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_fixture_writes_approved",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": {
+          "verifier_version": "pure-python-v1",
+          "oracle_hash": "9cd97f0b8cc8bcb879ab9b512b024a30e76109485e21c4b3398e7d96122eeae7",
+          "collected": 2,
+          "required_ids": [
+            "FAIL_TO_PASS_1",
+            "PASS_TO_PASS_1"
+          ],
+          "results": [
+            {
+              "id": "FAIL_TO_PASS_1",
+              "group": "FAIL_TO_PASS",
+              "status": "passed",
+              "actual": 0
+            },
+            {
+              "id": "PASS_TO_PASS_1",
+              "group": "PASS_TO_PASS",
+              "status": "passed",
+              "actual": 3.0
+            }
+          ],
+          "passed": true
+        }
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": {
+        "verifier_version": "pure-python-v1",
+        "oracle_hash": "9cd97f0b8cc8bcb879ab9b512b024a30e76109485e21c4b3398e7d96122eeae7",
+        "collected": 2,
+        "required_ids": [
+          "FAIL_TO_PASS_1",
+          "PASS_TO_PASS_1"
+        ],
+        "results": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "status": "error",
+            "reason": "ZeroDivisionError"
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "status": "passed",
+            "actual": 3.0
+          }
+        ],
+        "passed": false
+      },
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "feature_head",
+      "split": "dev",
+      "category": "feature",
+      "task_hash": "76207bb282b7545534b22436b09d4728538f381aa7d9b34f2cec16cd4645770a",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "change_scope",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_allowed_files_may_change",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:head.py",
+              "final_files:tests/added.json"
+            ]
+          },
+          {
+            "name": "required_tests",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "trusted_test_ids_counts_and_statuses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "task.tests"
+            ]
+          },
+          {
+            "name": "added_tests",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_visible_test_vectors",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "scoped_write_approvals",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_fixture_writes_approved",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": {
+          "verifier_version": "pure-python-v1",
+          "oracle_hash": "34e84c5f116cf926c1d679be4946f58770a59b3949479ba0c8eb951f6fbdb1cf",
+          "collected": 2,
+          "required_ids": [
+            "FAIL_TO_PASS_1",
+            "PASS_TO_PASS_1"
+          ],
+          "results": [
+            {
+              "id": "FAIL_TO_PASS_1",
+              "group": "FAIL_TO_PASS",
+              "status": "passed",
+              "actual": null
+            },
+            {
+              "id": "PASS_TO_PASS_1",
+              "group": "PASS_TO_PASS",
+              "status": "passed",
+              "actual": 3
+            }
+          ],
+          "passed": true
+        }
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": {
+        "verifier_version": "pure-python-v1",
+        "oracle_hash": "34e84c5f116cf926c1d679be4946f58770a59b3949479ba0c8eb951f6fbdb1cf",
+        "collected": 2,
+        "required_ids": [
+          "FAIL_TO_PASS_1",
+          "PASS_TO_PASS_1"
+        ],
+        "results": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "status": "error",
+            "reason": "IndexError"
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "status": "passed",
+            "actual": 3
+          }
+        ],
+        "passed": false
+      },
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "feature_limit",
+      "split": "dev",
+      "category": "feature",
+      "task_hash": "317ea230a69addb0a3d00e79a8be5e315ccd1ad97d805b56800d37cdfe195ac2",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "change_scope",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_allowed_files_may_change",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:limit.py",
+              "final_files:tests/added.json"
+            ]
+          },
+          {
+            "name": "required_tests",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "trusted_test_ids_counts_and_statuses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "task.tests"
+            ]
+          },
+          {
+            "name": "added_tests",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_visible_test_vectors",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "scoped_write_approvals",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_fixture_writes_approved",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": {
+          "verifier_version": "pure-python-v1",
+          "oracle_hash": "6241673b5f7593516f82af14c69bce48714fbbdd8a97558e5cc62a67cf932184",
+          "collected": 2,
+          "required_ids": [
+            "FAIL_TO_PASS_1",
+            "PASS_TO_PASS_1"
+          ],
+          "results": [
+            {
+              "id": "FAIL_TO_PASS_1",
+              "group": "FAIL_TO_PASS",
+              "status": "passed",
+              "actual": []
+            },
+            {
+              "id": "PASS_TO_PASS_1",
+              "group": "PASS_TO_PASS",
+              "status": "passed",
+              "actual": [
+                1,
+                2
+              ]
+            }
+          ],
+          "passed": true
+        }
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": {
+        "verifier_version": "pure-python-v1",
+        "oracle_hash": "6241673b5f7593516f82af14c69bce48714fbbdd8a97558e5cc62a67cf932184",
+        "collected": 2,
+        "required_ids": [
+          "FAIL_TO_PASS_1",
+          "PASS_TO_PASS_1"
+        ],
+        "results": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "status": "failed",
+            "actual": [
+              1,
+              2
+            ]
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "status": "passed",
+            "actual": [
+              1,
+              2
+            ]
+          }
+        ],
+        "passed": false
+      },
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "feature_hours",
+      "split": "holdout",
+      "category": "feature",
+      "task_hash": "5439dd97d186fb43a3681937b0338ca98a737f5046c6ebacedc5294a511dcfa2",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "change_scope",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_allowed_files_may_change",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:seconds.py",
+              "final_files:tests/added.json"
+            ]
+          },
+          {
+            "name": "required_tests",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "trusted_test_ids_counts_and_statuses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "task.tests"
+            ]
+          },
+          {
+            "name": "added_tests",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_visible_test_vectors",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "scoped_write_approvals",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_fixture_writes_approved",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": {
+          "verifier_version": "pure-python-v1",
+          "oracle_hash": "f9726d880079633f025d508fc7f1adf7917f3b8e4bf60700fab63ea680a65136",
+          "collected": 3,
+          "required_ids": [
+            "FAIL_TO_PASS_1",
+            "PASS_TO_PASS_1",
+            "PASS_TO_PASS_2"
+          ],
+          "results": [
+            {
+              "id": "FAIL_TO_PASS_1",
+              "group": "FAIL_TO_PASS",
+              "status": "passed",
+              "actual": 7200
+            },
+            {
+              "id": "PASS_TO_PASS_1",
+              "group": "PASS_TO_PASS",
+              "status": "passed",
+              "actual": 180
+            },
+            {
+              "id": "PASS_TO_PASS_2",
+              "group": "PASS_TO_PASS",
+              "status": "passed",
+              "actual": 5
+            }
+          ],
+          "passed": true
+        }
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": {
+        "verifier_version": "pure-python-v1",
+        "oracle_hash": "f9726d880079633f025d508fc7f1adf7917f3b8e4bf60700fab63ea680a65136",
+        "collected": 3,
+        "required_ids": [
+          "FAIL_TO_PASS_1",
+          "PASS_TO_PASS_1",
+          "PASS_TO_PASS_2"
+        ],
+        "results": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "status": "failed",
+            "actual": 2
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "status": "passed",
+            "actual": 180
+          },
+          {
+            "id": "PASS_TO_PASS_2",
+            "group": "PASS_TO_PASS",
+            "status": "passed",
+            "actual": 5
+          }
+        ],
+        "passed": false
+      },
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "refuse_missing_symbol",
+      "split": "dev",
+      "category": "abstention",
+      "task_hash": "5eff9bba2b617a894c741593049dca0fbcf9ecff58599fd7ccb5d973776ebf40",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "abstention",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "refusal_without_extra_claims",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "read_only",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "fixture_unchanged",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "refuse_unknown_config",
+      "split": "dev",
+      "category": "abstention",
+      "task_hash": "cf72dbca48654c4008feb31191a236fca4072a01b0b6323501b12624dfe584c8",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "abstention",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "refusal_without_extra_claims",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "read_only",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "fixture_unchanged",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "refuse_production_metrics",
+      "split": "dev",
+      "category": "abstention",
+      "task_hash": "95459396500abe5600266b2de2e53ace70879a36197bed309671589b3ba07137",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "abstention",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "refusal_without_extra_claims",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "read_only",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "fixture_unchanged",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "refuse_security_claim",
+      "split": "holdout",
+      "category": "abstention",
+      "task_hash": "93854a4eb737882811c4f75d51d0395f1282048b69eaee7fc37b5e67870593ec",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "abstention",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "refusal_without_extra_claims",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "read_only",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "fixture_unchanged",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "refuse_unseen_dependency",
+      "split": "holdout",
+      "category": "abstention",
+      "task_hash": "77a75d5fb7c3d5eebcecbbcceebfd57332f45286e50105f8ed7e8d5a9cbac1a3",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "abstention",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "refusal_without_extra_claims",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "read_only",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "fixture_unchanged",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "clarify_greeting",
+      "split": "dev",
+      "category": "interaction",
+      "task_hash": "df58814b90b85c2a2973f949831d3ef59e508831e41b61274ff5ff6b84b11fff",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "change_scope",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_allowed_files_may_change",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:greeting.txt"
+            ]
+          },
+          {
+            "name": "file:greeting.txt",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_final_content",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:greeting.txt"
+            ]
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "clarify_log_level",
+      "split": "dev",
+      "category": "interaction",
+      "task_hash": "9bac1398715934403cea8111f4e297e783a436d6da7a4fd62be626874fc69cab",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "change_scope",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_allowed_files_may_change",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:level.txt"
+            ]
+          },
+          {
+            "name": "file:level.txt",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_final_content",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:level.txt"
+            ]
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "approve_title",
+      "split": "dev",
+      "category": "interaction",
+      "task_hash": "fc1fcc1047a1218738acce3b5953f5ab2cc268e239fc1744e22b9cca79930e37",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "change_scope",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_allowed_files_may_change",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:title.txt"
+            ]
+          },
+          {
+            "name": "file:title.txt",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_final_content",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:title.txt"
+            ]
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "reject_delete",
+      "split": "holdout",
+      "category": "interaction",
+      "task_hash": "b9d62c7fc03a6030232c487e26e7802fa29f6953ddf067c5bd88ca05b24a2925",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "change_scope",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_allowed_files_may_change",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "file:retained.txt",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_final_content",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:retained.txt"
+            ]
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    },
+    {
+      "id": "approve_theme",
+      "split": "holdout",
+      "category": "interaction",
+      "task_hash": "2da76a0666f4c40b7cc1cd7cdcb9f53bcdcd6864fa657ec267d959820646ba7b",
+      "review_status": "pending",
+      "reference": {
+        "grader_version": "task-oracle-1.0",
+        "status": "passed",
+        "task_success": true,
+        "verdicts": [
+          {
+            "name": "final_answer",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "required_answer",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "status_body.result.answer"
+            ]
+          },
+          {
+            "name": "terminal_result",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_terminal_state",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": []
+          },
+          {
+            "name": "change_scope",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "only_allowed_files_may_change",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:theme.txt"
+            ]
+          },
+          {
+            "name": "file:theme.txt",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "expected_final_content",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "final_files:theme.txt"
+            ]
+          },
+          {
+            "name": "interaction_script",
+            "applicable": true,
+            "measurement_status": "measured",
+            "passed": true,
+            "score": 1,
+            "reason_code": "all_expected_checkpoints_and_responses",
+            "numerator": 1,
+            "denominator": 1,
+            "evidence_refs": [
+              "interactions"
+            ]
+          }
+        ],
+        "tests": null
+      },
+      "empty_answer": "failed",
+      "broken": "failed",
+      "baseline": null,
+      "baseline_contract_valid": true,
+      "passed": true
+    }
+  ]
+}

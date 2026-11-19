@@ -1,0 +1,7 @@
+Command: npm run typecheck && npm test (cwd: frontend)
+Typecheck completed with exit 0 before Vitest started.
+
+ Test Files  5 passed (5)
+      Tests  20 passed (20)
+   Start at  20:14:53
+   Duration  1.22s (transform 651ms, setup 605ms, import 781ms, tests 728ms, environment 1.83s)

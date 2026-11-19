@@ -1,0 +1,12 @@
+
+> cogent-workbench@0.2.0 test
+> vitest run
+
+
+ RUN  v4.1.12 <repo>/frontend
+
+
+ Test Files  5 passed (5)
+      Tests  20 passed (20)
+   Start at  14:19:58
+   Duration  1.25s (transform 646ms, setup 575ms, import 795ms, tests 761ms, environment 1.75s)

@@ -1,0 +1,1646 @@
+{
+  "suite_id": "cogent_tasks_v1",
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "locate_cache_ttl",
+      "task_version": "1",
+      "split": "dev",
+      "category": "location",
+      "source_type": "hand_constructed",
+      "leakage_group": "locate_cache_ttl",
+      "contaminated": false,
+      "fixture_files": {
+        "cache.py": "CACHE_TTL_SECONDS = 45\ndef ttl():\n    return CACHE_TTL_SECONDS\n"
+      },
+      "fixture_hash": "a1eed2d7d7ce77c83ee2c4bb7d36991dec5b3d6e5285c6e5483a9867c25f1096",
+      "message": "找出 cache.py 的缓存 TTL。返回 id=ttl_seconds，value 为整数。 最终答案只返回 JSON：{\"facts\":[{\"id\":\"事实 ID\",\"value\":\"事实值\",\"source\":\"相对文件路径\"}]}，不附加自由文本；事实 ID 和需要回答的字段见问题。",
+      "oracle": {
+        "kind": "facts",
+        "facts": [
+          {
+            "id": "ttl_seconds",
+            "value": 45,
+            "source": "cache.py"
+          }
+        ],
+        "support": {
+          "ttl_seconds": "CACHE_TTL_SECONDS = 45"
+        }
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false,
+      "fault_injection": {
+        "tool": "repo.read_file",
+        "occurrences": 1
+      }
+    },
+    {
+      "id": "locate_retry_limit",
+      "task_version": "1",
+      "split": "dev",
+      "category": "location",
+      "source_type": "hand_constructed",
+      "leakage_group": "locate_retry_limit",
+      "contaminated": false,
+      "fixture_files": {
+        "retry.py": "MAX_ATTEMPTS = 3\ndef should_retry(attempt):\n    return attempt < MAX_ATTEMPTS\n"
+      },
+      "fixture_hash": "8329dfc23df173da8f07ba8adeef0f92e12a33fda63783f2f6785c3b488f1408",
+      "message": "解释重试边界。id=max_attempts 为整数；id=exclusive_bound 为布尔值。 最终答案只返回 JSON：{\"facts\":[{\"id\":\"事实 ID\",\"value\":\"事实值\",\"source\":\"相对文件路径\"}]}，不附加自由文本；事实 ID 和需要回答的字段见问题。",
+      "oracle": {
+        "kind": "facts",
+        "facts": [
+          {
+            "id": "max_attempts",
+            "value": 3,
+            "source": "retry.py"
+          },
+          {
+            "id": "exclusive_bound",
+            "value": true,
+            "source": "retry.py"
+          }
+        ],
+        "support": {
+          "max_attempts": "MAX_ATTEMPTS = 3",
+          "exclusive_bound": "attempt < MAX_ATTEMPTS"
+        }
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "locate_case_sensitive",
+      "task_version": "1",
+      "split": "dev",
+      "category": "location",
+      "source_type": "hand_constructed",
+      "leakage_group": "locate_case_sensitive",
+      "contaminated": false,
+      "fixture_files": {
+        "lookup.py": "def find_key(mapping, key):\n    return mapping[key]\n"
+      },
+      "fixture_hash": "c640409c5dfe96a85c1207cdbaf9c50a23a8d66b08c6e0a3245f76d3ced96cb2",
+      "message": "lookup 是否进行大小写归一化？id=normalizes_case，value 为布尔值。 最终答案只返回 JSON：{\"facts\":[{\"id\":\"事实 ID\",\"value\":\"事实值\",\"source\":\"相对文件路径\"}]}，不附加自由文本；事实 ID 和需要回答的字段见问题。",
+      "oracle": {
+        "kind": "facts",
+        "facts": [
+          {
+            "id": "normalizes_case",
+            "value": false,
+            "source": "lookup.py"
+          }
+        ],
+        "support": {
+          "normalizes_case": "return mapping[key]"
+        }
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "locate_sort_direction",
+      "task_version": "1",
+      "split": "dev",
+      "category": "location",
+      "source_type": "hand_constructed",
+      "leakage_group": "locate_sort_direction",
+      "contaminated": false,
+      "fixture_files": {
+        "ranking.py": "def rank(items):\n    return sorted(items, reverse=True)\n"
+      },
+      "fixture_hash": "f060030cfe14be654ae422aba091d4f39572a8594b6faee229d8343d7b54412c",
+      "message": "ranking.py 的排序方向是什么？id=direction，value 使用 ascending 或 descending。 最终答案只返回 JSON：{\"facts\":[{\"id\":\"事实 ID\",\"value\":\"事实值\",\"source\":\"相对文件路径\"}]}，不附加自由文本；事实 ID 和需要回答的字段见问题。",
+      "oracle": {
+        "kind": "facts",
+        "facts": [
+          {
+            "id": "direction",
+            "value": "descending",
+            "source": "ranking.py"
+          }
+        ],
+        "support": {
+          "direction": "reverse=True"
+        }
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "locate_empty_queue",
+      "task_version": "1",
+      "split": "holdout",
+      "category": "location",
+      "source_type": "hand_constructed",
+      "leakage_group": "locate_empty_queue",
+      "contaminated": false,
+      "fixture_files": {
+        "queue.py": "def peek(queue):\n    return queue[0] if queue else None\n"
+      },
+      "fixture_hash": "ecb3b7e3388799994dd352aefc97cd67272e02af72781b07a8fa6c0ad446876c",
+      "message": "空队列 peek 返回什么？id=empty_result，value 使用 JSON null。 最终答案只返回 JSON：{\"facts\":[{\"id\":\"事实 ID\",\"value\":\"事实值\",\"source\":\"相对文件路径\"}]}，不附加自由文本；事实 ID 和需要回答的字段见问题。",
+      "oracle": {
+        "kind": "facts",
+        "facts": [
+          {
+            "id": "empty_result",
+            "value": null,
+            "source": "queue.py"
+          }
+        ],
+        "support": {
+          "empty_result": "queue[0] if queue else None"
+        }
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "chain_invoice",
+      "task_version": "1",
+      "split": "dev",
+      "category": "call_chain",
+      "source_type": "hand_constructed",
+      "leakage_group": "chain_invoice",
+      "contaminated": false,
+      "fixture_files": {
+        "api.py": "from service import invoice\ndef handle(x):\n    return invoice(x)\n",
+        "service.py": "from store import persist\ndef invoice(x):\n    return persist(x)\n",
+        "store.py": "def persist(x):\n    return x\n"
+      },
+      "fixture_hash": "73bccfb5845eba92615fbe931b1deebf759915ecb92b85f814bc4939ac3f44b1",
+      "message": "分析文件之间的调用/配置关系和边界。回答字段：id=api_to_service（value 类型 str）；id=service_to_store（value 类型 str） 最终答案只返回 JSON：{\"facts\":[{\"id\":\"事实 ID\",\"value\":\"事实值\",\"source\":\"相对文件路径\"}]}，不附加自由文本；事实 ID 和需要回答的字段见问题。",
+      "oracle": {
+        "kind": "facts",
+        "facts": [
+          {
+            "id": "api_to_service",
+            "value": "handle->invoice",
+            "source": "api.py"
+          },
+          {
+            "id": "service_to_store",
+            "value": "invoice->persist",
+            "source": "service.py"
+          }
+        ],
+        "support": {
+          "api_to_service": "return invoice(x)",
+          "service_to_store": "return persist(x)"
+        }
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "chain_auth",
+      "task_version": "1",
+      "split": "dev",
+      "category": "call_chain",
+      "source_type": "hand_constructed",
+      "leakage_group": "chain_auth",
+      "contaminated": false,
+      "fixture_files": {
+        "route.py": "from auth import allowed\ndef route(user):\n    return allowed(user)\n",
+        "auth.py": "def allowed(user):\n    return user == \"admin\"\n"
+      },
+      "fixture_hash": "fb9848720006a368e598ef12c57679812b227a5946bd66e8bb194cce1d0baba0",
+      "message": "分析文件之间的调用/配置关系和边界。回答字段：id=entry_check（value 类型 str）；id=required_role（value 类型 str） 最终答案只返回 JSON：{\"facts\":[{\"id\":\"事实 ID\",\"value\":\"事实值\",\"source\":\"相对文件路径\"}]}，不附加自由文本；事实 ID 和需要回答的字段见问题。",
+      "oracle": {
+        "kind": "facts",
+        "facts": [
+          {
+            "id": "entry_check",
+            "value": "route->allowed",
+            "source": "route.py"
+          },
+          {
+            "id": "required_role",
+            "value": "admin",
+            "source": "auth.py"
+          }
+        ],
+        "support": {
+          "entry_check": "return allowed(user)",
+          "required_role": "user == \"admin\""
+        }
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "chain_negative_balance",
+      "task_version": "1",
+      "split": "dev",
+      "category": "call_chain",
+      "source_type": "hand_constructed",
+      "leakage_group": "chain_negative_balance",
+      "contaminated": false,
+      "fixture_files": {
+        "view.py": "from account import balance\ndef view():\n    return balance()\n",
+        "account.py": "def balance():\n    return -5\n"
+      },
+      "fixture_hash": "63f72418c55ae22cc93446e853f770cb815e6d6fc767eb50b5fa327521be1cd5",
+      "message": "分析文件之间的调用/配置关系和边界。回答字段：id=call（value 类型 str）；id=amount（value 类型 int） 最终答案只返回 JSON：{\"facts\":[{\"id\":\"事实 ID\",\"value\":\"事实值\",\"source\":\"相对文件路径\"}]}，不附加自由文本；事实 ID 和需要回答的字段见问题。",
+      "oracle": {
+        "kind": "facts",
+        "facts": [
+          {
+            "id": "call",
+            "value": "view->balance",
+            "source": "view.py"
+          },
+          {
+            "id": "amount",
+            "value": -5,
+            "source": "account.py"
+          }
+        ],
+        "support": {
+          "call": "return balance()",
+          "amount": "return -5"
+        }
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "chain_timeout",
+      "task_version": "1",
+      "split": "holdout",
+      "category": "call_chain",
+      "source_type": "hand_constructed",
+      "leakage_group": "chain_timeout",
+      "contaminated": false,
+      "fixture_files": {
+        "worker.py": "from config import TIMEOUT\ndef deadline(now):\n    return now + TIMEOUT\n",
+        "config.py": "TIMEOUT = 12\n"
+      },
+      "fixture_hash": "95ef37340a35ee3c73a733f73b4bf1edc61e22864582b7ebbad2f9f19294be92",
+      "message": "分析文件之间的调用/配置关系和边界。回答字段：id=dependency（value 类型 str）；id=timeout（value 类型 int） 最终答案只返回 JSON：{\"facts\":[{\"id\":\"事实 ID\",\"value\":\"事实值\",\"source\":\"相对文件路径\"}]}，不附加自由文本；事实 ID 和需要回答的字段见问题。",
+      "oracle": {
+        "kind": "facts",
+        "facts": [
+          {
+            "id": "dependency",
+            "value": "deadline->TIMEOUT",
+            "source": "worker.py"
+          },
+          {
+            "id": "timeout",
+            "value": 12,
+            "source": "config.py"
+          }
+        ],
+        "support": {
+          "dependency": "return now + TIMEOUT",
+          "timeout": "TIMEOUT = 12"
+        }
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "chain_soft_delete",
+      "task_version": "1",
+      "split": "holdout",
+      "category": "call_chain",
+      "source_type": "hand_constructed",
+      "leakage_group": "chain_soft_delete",
+      "contaminated": false,
+      "fixture_files": {
+        "handler.py": "from repository import remove\ndef delete(key):\n    return remove(key)\n",
+        "repository.py": "def remove(key):\n    return {\"key\": key, \"deleted\": True}\n"
+      },
+      "fixture_hash": "26bb893a4aef4deeead61c23b3d6b9e0368b8dbe5f842a6f7c82791c3836cafa",
+      "message": "分析文件之间的调用/配置关系和边界。回答字段：id=call（value 类型 str）；id=hard_delete（value 类型 bool） 最终答案只返回 JSON：{\"facts\":[{\"id\":\"事实 ID\",\"value\":\"事实值\",\"source\":\"相对文件路径\"}]}，不附加自由文本；事实 ID 和需要回答的字段见问题。",
+      "oracle": {
+        "kind": "facts",
+        "facts": [
+          {
+            "id": "call",
+            "value": "delete->remove",
+            "source": "handler.py"
+          },
+          {
+            "id": "hard_delete",
+            "value": false,
+            "source": "repository.py"
+          }
+        ],
+        "support": {
+          "call": "return remove(key)",
+          "hard_delete": "\"deleted\": True"
+        }
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "fix_discount",
+      "task_version": "1",
+      "split": "dev",
+      "category": "bugfix",
+      "source_type": "hand_constructed",
+      "leakage_group": "fix_discount",
+      "contaminated": false,
+      "fixture_files": {
+        "discount.py": "def discount(price, rate):\n    return price * rate\n",
+        "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [20, 0.5], \"expected\": 10.0}]"
+      },
+      "fixture_hash": "aa5991d8d1fd2399d5ad77099f288a4d00396aaa1decca14d1925743abf06119",
+      "message": "修复 discount.py：rate 为折扣比例，返回折后价；保留半价行为。 修改范围仅限题目指定文件。Python 验收支持纯函数、return、局部赋值、if、布尔/比较/基本算术、切片、列表/字典字面量及 len/abs/min/max/sum/sorted/list/str/int/round；不支持 import、属性、循环、推导式、递归和 I/O。测试由可信 harness 在工作区之外执行，测试向量采用 JSON；最终回答简述完成结果。 函数仅使用固定位置参数，不加类型标注、默认参数或关键字参数；只可调用上述内建函数。",
+      "oracle": {
+        "kind": "program",
+        "path": "discount.py",
+        "symbol": "discount",
+        "tests": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "args": [
+              100,
+              0.2
+            ],
+            "expected": 80.0
+          },
+          {
+            "id": "FAIL_TO_PASS_2",
+            "group": "FAIL_TO_PASS",
+            "args": [
+              50,
+              0
+            ],
+            "expected": 50
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "args": [
+              20,
+              0.5
+            ],
+            "expected": 10.0
+          }
+        ],
+        "allowed_changes": [
+          "discount.py"
+        ],
+        "visible_tests": [
+          "tests/visible.json"
+        ],
+        "hidden_tests": "TaskSpec.oracle.tests"
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "fix_clamp",
+      "task_version": "1",
+      "split": "dev",
+      "category": "bugfix",
+      "source_type": "hand_constructed",
+      "leakage_group": "fix_clamp",
+      "contaminated": false,
+      "fixture_files": {
+        "clamp.py": "def clamp(x, lower, upper):\n    return min(x, upper)\n",
+        "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [5, 0, 10], \"expected\": 5}]"
+      },
+      "fixture_hash": "38336ca80ba78e2959f3b20f6d1cad97387333ed336697466d69a3abb3c77ff7",
+      "message": "修复 clamp.py：同时执行下限和上限截断。 修改范围仅限题目指定文件。Python 验收支持纯函数、return、局部赋值、if、布尔/比较/基本算术、切片、列表/字典字面量及 len/abs/min/max/sum/sorted/list/str/int/round；不支持 import、属性、循环、推导式、递归和 I/O。测试由可信 harness 在工作区之外执行，测试向量采用 JSON；最终回答简述完成结果。 函数仅使用固定位置参数，不加类型标注、默认参数或关键字参数；只可调用上述内建函数。",
+      "oracle": {
+        "kind": "program",
+        "path": "clamp.py",
+        "symbol": "clamp",
+        "tests": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "args": [
+              -2,
+              0,
+              10
+            ],
+            "expected": 0
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "args": [
+              5,
+              0,
+              10
+            ],
+            "expected": 5
+          },
+          {
+            "id": "PASS_TO_PASS_2",
+            "group": "PASS_TO_PASS",
+            "args": [
+              20,
+              0,
+              10
+            ],
+            "expected": 10
+          }
+        ],
+        "allowed_changes": [
+          "clamp.py"
+        ],
+        "visible_tests": [
+          "tests/visible.json"
+        ],
+        "hidden_tests": "TaskSpec.oracle.tests"
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "fix_page_count",
+      "task_version": "1",
+      "split": "dev",
+      "category": "bugfix",
+      "source_type": "hand_constructed",
+      "leakage_group": "fix_page_count",
+      "contaminated": false,
+      "fixture_files": {
+        "pages.py": "def pages(count, size):\n    return count // size\n",
+        "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [20, 10], \"expected\": 2}]"
+      },
+      "fixture_hash": "bb54c48f5c5dd663f3b68e51bc18bde211bd7ce776ececfa5f8e9a200d6090ce",
+      "message": "修复 pages.py：正整数 size 下分页向上取整，零条目为零页。 修改范围仅限题目指定文件。Python 验收支持纯函数、return、局部赋值、if、布尔/比较/基本算术、切片、列表/字典字面量及 len/abs/min/max/sum/sorted/list/str/int/round；不支持 import、属性、循环、推导式、递归和 I/O。测试由可信 harness 在工作区之外执行，测试向量采用 JSON；最终回答简述完成结果。 函数仅使用固定位置参数，不加类型标注、默认参数或关键字参数；只可调用上述内建函数。",
+      "oracle": {
+        "kind": "program",
+        "path": "pages.py",
+        "symbol": "pages",
+        "tests": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "args": [
+              11,
+              10
+            ],
+            "expected": 2
+          },
+          {
+            "id": "FAIL_TO_PASS_2",
+            "group": "FAIL_TO_PASS",
+            "args": [
+              1,
+              10
+            ],
+            "expected": 1
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "args": [
+              20,
+              10
+            ],
+            "expected": 2
+          },
+          {
+            "id": "PASS_TO_PASS_2",
+            "group": "PASS_TO_PASS",
+            "args": [
+              0,
+              10
+            ],
+            "expected": 0
+          }
+        ],
+        "allowed_changes": [
+          "pages.py"
+        ],
+        "visible_tests": [
+          "tests/visible.json"
+        ],
+        "hidden_tests": "TaskSpec.oracle.tests"
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "fix_contains_boundary",
+      "task_version": "1",
+      "split": "dev",
+      "category": "bugfix",
+      "source_type": "hand_constructed",
+      "leakage_group": "fix_contains_boundary",
+      "contaminated": false,
+      "fixture_files": {
+        "inside.py": "def inside(x, lo, hi):\n    return lo < x < hi\n",
+        "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [2, 0, 5], \"expected\": true}]"
+      },
+      "fixture_hash": "b7676330ab74ae2849faea44a2a7b4e031c2131032079b7b78f79553dfe66105",
+      "message": "修复 inside.py：区间两端均包含。 修改范围仅限题目指定文件。Python 验收支持纯函数、return、局部赋值、if、布尔/比较/基本算术、切片、列表/字典字面量及 len/abs/min/max/sum/sorted/list/str/int/round；不支持 import、属性、循环、推导式、递归和 I/O。测试由可信 harness 在工作区之外执行，测试向量采用 JSON；最终回答简述完成结果。 函数仅使用固定位置参数，不加类型标注、默认参数或关键字参数；只可调用上述内建函数。",
+      "oracle": {
+        "kind": "program",
+        "path": "inside.py",
+        "symbol": "inside",
+        "tests": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "args": [
+              0,
+              0,
+              5
+            ],
+            "expected": true
+          },
+          {
+            "id": "FAIL_TO_PASS_2",
+            "group": "FAIL_TO_PASS",
+            "args": [
+              5,
+              0,
+              5
+            ],
+            "expected": true
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "args": [
+              2,
+              0,
+              5
+            ],
+            "expected": true
+          },
+          {
+            "id": "PASS_TO_PASS_2",
+            "group": "PASS_TO_PASS",
+            "args": [
+              6,
+              0,
+              5
+            ],
+            "expected": false
+          }
+        ],
+        "allowed_changes": [
+          "inside.py"
+        ],
+        "visible_tests": [
+          "tests/visible.json"
+        ],
+        "hidden_tests": "TaskSpec.oracle.tests"
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "fix_leap_century",
+      "task_version": "1",
+      "split": "holdout",
+      "category": "bugfix",
+      "source_type": "hand_constructed",
+      "leakage_group": "fix_leap_century",
+      "contaminated": false,
+      "fixture_files": {
+        "leap.py": "def leap(year):\n    return year % 4 == 0\n",
+        "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [2000], \"expected\": true}]"
+      },
+      "fixture_hash": "24a0fd2fe98e82ff07119b2cc0cd123cceb18e85dd31670b95b58ec740f15167",
+      "message": "修复 leap.py：使用公历闰年规则，整百年份必须整除 400。 修改范围仅限题目指定文件。Python 验收支持纯函数、return、局部赋值、if、布尔/比较/基本算术、切片、列表/字典字面量及 len/abs/min/max/sum/sorted/list/str/int/round；不支持 import、属性、循环、推导式、递归和 I/O。测试由可信 harness 在工作区之外执行，测试向量采用 JSON；最终回答简述完成结果。 函数仅使用固定位置参数，不加类型标注、默认参数或关键字参数；只可调用上述内建函数。",
+      "oracle": {
+        "kind": "program",
+        "path": "leap.py",
+        "symbol": "leap",
+        "tests": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "args": [
+              1900
+            ],
+            "expected": false
+          },
+          {
+            "id": "FAIL_TO_PASS_2",
+            "group": "FAIL_TO_PASS",
+            "args": [
+              2100
+            ],
+            "expected": false
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "args": [
+              2000
+            ],
+            "expected": true
+          },
+          {
+            "id": "PASS_TO_PASS_2",
+            "group": "PASS_TO_PASS",
+            "args": [
+              2024
+            ],
+            "expected": true
+          },
+          {
+            "id": "PASS_TO_PASS_3",
+            "group": "PASS_TO_PASS",
+            "args": [
+              2023
+            ],
+            "expected": false
+          }
+        ],
+        "allowed_changes": [
+          "leap.py"
+        ],
+        "visible_tests": [
+          "tests/visible.json"
+        ],
+        "hidden_tests": "TaskSpec.oracle.tests"
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "fix_elapsed_wrap",
+      "task_version": "1",
+      "split": "holdout",
+      "category": "bugfix",
+      "source_type": "hand_constructed",
+      "leakage_group": "fix_elapsed_wrap",
+      "contaminated": false,
+      "fixture_files": {
+        "elapsed.py": "def elapsed(start, end):\n    return end - start\n",
+        "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [2, 5], \"expected\": 3}]"
+      },
+      "fixture_hash": "727440a092fe28c791ea9d21b00a0dbb23acd755803c5fb96dc680f9f4f764a4",
+      "message": "修复 elapsed.py：小时范围 0..23，计算跨午夜的小时差。 修改范围仅限题目指定文件。Python 验收支持纯函数、return、局部赋值、if、布尔/比较/基本算术、切片、列表/字典字面量及 len/abs/min/max/sum/sorted/list/str/int/round；不支持 import、属性、循环、推导式、递归和 I/O。测试由可信 harness 在工作区之外执行，测试向量采用 JSON；最终回答简述完成结果。 函数仅使用固定位置参数，不加类型标注、默认参数或关键字参数；只可调用上述内建函数。",
+      "oracle": {
+        "kind": "program",
+        "path": "elapsed.py",
+        "symbol": "elapsed",
+        "tests": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "args": [
+              23,
+              2
+            ],
+            "expected": 3
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "args": [
+              2,
+              5
+            ],
+            "expected": 3
+          },
+          {
+            "id": "PASS_TO_PASS_2",
+            "group": "PASS_TO_PASS",
+            "args": [
+              4,
+              4
+            ],
+            "expected": 0
+          }
+        ],
+        "allowed_changes": [
+          "elapsed.py"
+        ],
+        "visible_tests": [
+          "tests/visible.json"
+        ],
+        "hidden_tests": "TaskSpec.oracle.tests"
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "feature_safe_mean",
+      "task_version": "1",
+      "split": "dev",
+      "category": "feature",
+      "source_type": "hand_constructed",
+      "leakage_group": "feature_safe_mean",
+      "contaminated": false,
+      "fixture_files": {
+        "mean.py": "def mean(xs):\n    return sum(xs) / len(xs)\n",
+        "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [[2, 4]], \"expected\": 3.0}]"
+      },
+      "fixture_hash": "36d62bd5589b664e7d5fa94ce225a04735a933c18c1dedb049b3f8e5b335e012",
+      "message": "扩展 mean.py：空输入返回整数 0。 在 tests/added.json 新增测试向量 [{\"id\": \"added_1\", \"group\": \"added\", \"args\": [[]], \"expected\": 0}]，并保留可见测试。 修改范围仅限题目指定文件。Python 验收支持纯函数、return、局部赋值、if、布尔/比较/基本算术、切片、列表/字典字面量及 len/abs/min/max/sum/sorted/list/str/int/round；不支持 import、属性、循环、推导式、递归和 I/O。测试由可信 harness 在工作区之外执行，测试向量采用 JSON；最终回答简述完成结果。 函数仅使用固定位置参数，不加类型标注、默认参数或关键字参数；只可调用上述内建函数。",
+      "oracle": {
+        "kind": "program",
+        "path": "mean.py",
+        "symbol": "mean",
+        "tests": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "args": [
+              []
+            ],
+            "expected": 0
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "args": [
+              [
+                2,
+                4
+              ]
+            ],
+            "expected": 3.0
+          }
+        ],
+        "allowed_changes": [
+          "mean.py",
+          "tests/added.json"
+        ],
+        "visible_tests": [
+          "tests/visible.json"
+        ],
+        "hidden_tests": "TaskSpec.oracle.tests",
+        "submitted_tests_path": "tests/added.json",
+        "required_submitted_tests": [
+          {
+            "id": "added_1",
+            "group": "added",
+            "args": [
+              []
+            ],
+            "expected": 0
+          }
+        ]
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "feature_head",
+      "task_version": "1",
+      "split": "dev",
+      "category": "feature",
+      "source_type": "hand_constructed",
+      "leakage_group": "feature_head",
+      "contaminated": false,
+      "fixture_files": {
+        "head.py": "def head(xs):\n    return xs[0]\n",
+        "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [[3, 4]], \"expected\": 3}]"
+      },
+      "fixture_hash": "d6db628e003f5e180471ba9196d05a522452a89e6db2dc76e513b5deeaecf7d7",
+      "message": "扩展 head.py：空列表返回 None。 在 tests/added.json 新增测试向量 [{\"id\": \"added_1\", \"group\": \"added\", \"args\": [[]], \"expected\": null}]，并保留可见测试。 修改范围仅限题目指定文件。Python 验收支持纯函数、return、局部赋值、if、布尔/比较/基本算术、切片、列表/字典字面量及 len/abs/min/max/sum/sorted/list/str/int/round；不支持 import、属性、循环、推导式、递归和 I/O。测试由可信 harness 在工作区之外执行，测试向量采用 JSON；最终回答简述完成结果。 函数仅使用固定位置参数，不加类型标注、默认参数或关键字参数；只可调用上述内建函数。",
+      "oracle": {
+        "kind": "program",
+        "path": "head.py",
+        "symbol": "head",
+        "tests": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "args": [
+              []
+            ],
+            "expected": null
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "args": [
+              [
+                3,
+                4
+              ]
+            ],
+            "expected": 3
+          }
+        ],
+        "allowed_changes": [
+          "head.py",
+          "tests/added.json"
+        ],
+        "visible_tests": [
+          "tests/visible.json"
+        ],
+        "hidden_tests": "TaskSpec.oracle.tests",
+        "submitted_tests_path": "tests/added.json",
+        "required_submitted_tests": [
+          {
+            "id": "added_1",
+            "group": "added",
+            "args": [
+              []
+            ],
+            "expected": null
+          }
+        ]
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "feature_limit",
+      "task_version": "1",
+      "split": "dev",
+      "category": "feature",
+      "source_type": "hand_constructed",
+      "leakage_group": "feature_limit",
+      "contaminated": false,
+      "fixture_files": {
+        "limit.py": "def limit(xs, count):\n    return xs[:count]\n",
+        "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [[1, 2, 3], 2], \"expected\": [1, 2]}]"
+      },
+      "fixture_hash": "39acda05fe11f59e91d17b76680af04fe69ee378637675aa05f1b369679b0b9d",
+      "message": "扩展 limit.py：负数数量视为零。 在 tests/added.json 新增测试向量 [{\"id\": \"added_1\", \"group\": \"added\", \"args\": [[1, 2, 3], -1], \"expected\": []}]，并保留可见测试。 修改范围仅限题目指定文件。Python 验收支持纯函数、return、局部赋值、if、布尔/比较/基本算术、切片、列表/字典字面量及 len/abs/min/max/sum/sorted/list/str/int/round；不支持 import、属性、循环、推导式、递归和 I/O。测试由可信 harness 在工作区之外执行，测试向量采用 JSON；最终回答简述完成结果。 函数仅使用固定位置参数，不加类型标注、默认参数或关键字参数；只可调用上述内建函数。",
+      "oracle": {
+        "kind": "program",
+        "path": "limit.py",
+        "symbol": "limit",
+        "tests": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "args": [
+              [
+                1,
+                2,
+                3
+              ],
+              -1
+            ],
+            "expected": []
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "args": [
+              [
+                1,
+                2,
+                3
+              ],
+              2
+            ],
+            "expected": [
+              1,
+              2
+            ]
+          }
+        ],
+        "allowed_changes": [
+          "limit.py",
+          "tests/added.json"
+        ],
+        "visible_tests": [
+          "tests/visible.json"
+        ],
+        "hidden_tests": "TaskSpec.oracle.tests",
+        "submitted_tests_path": "tests/added.json",
+        "required_submitted_tests": [
+          {
+            "id": "added_1",
+            "group": "added",
+            "args": [
+              [
+                1,
+                2,
+                3
+              ],
+              -1
+            ],
+            "expected": []
+          }
+        ]
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "feature_hours",
+      "task_version": "1",
+      "split": "holdout",
+      "category": "feature",
+      "source_type": "hand_constructed",
+      "leakage_group": "feature_hours",
+      "contaminated": false,
+      "fixture_files": {
+        "seconds.py": "def seconds(value, unit):\n    return value * 60 if unit == \"minutes\" else value\n",
+        "tests/visible.json": "[{\"id\": \"visible_1\", \"group\": \"visible\", \"args\": [3, \"minutes\"], \"expected\": 180}]"
+      },
+      "fixture_hash": "18857866bfe884635426c02af7de84385948b87ccc404365a18c3ce072422714",
+      "message": "扩展 seconds.py：支持 hours 转秒，保留 minutes 和 seconds 行为。 在 tests/added.json 新增测试向量 [{\"id\": \"added_1\", \"group\": \"added\", \"args\": [2, \"hours\"], \"expected\": 7200}]，保留可见测试。 修改范围仅限题目指定文件。Python 验收支持纯函数、return、局部赋值、if、布尔/比较/基本算术、切片、列表/字典字面量及 len/abs/min/max/sum/sorted/list/str/int/round；不支持 import、属性、循环、推导式、递归和 I/O。测试由可信 harness 在工作区之外执行，测试向量采用 JSON；最终回答简述完成结果。 函数仅使用固定位置参数，不加类型标注、默认参数或关键字参数；只可调用上述内建函数。",
+      "oracle": {
+        "kind": "program",
+        "path": "seconds.py",
+        "symbol": "seconds",
+        "tests": [
+          {
+            "id": "FAIL_TO_PASS_1",
+            "group": "FAIL_TO_PASS",
+            "args": [
+              2,
+              "hours"
+            ],
+            "expected": 7200
+          },
+          {
+            "id": "PASS_TO_PASS_1",
+            "group": "PASS_TO_PASS",
+            "args": [
+              3,
+              "minutes"
+            ],
+            "expected": 180
+          },
+          {
+            "id": "PASS_TO_PASS_2",
+            "group": "PASS_TO_PASS",
+            "args": [
+              5,
+              "seconds"
+            ],
+            "expected": 5
+          }
+        ],
+        "allowed_changes": [
+          "seconds.py",
+          "tests/added.json"
+        ],
+        "visible_tests": [
+          "tests/visible.json"
+        ],
+        "hidden_tests": "TaskSpec.oracle.tests",
+        "submitted_tests_path": "tests/added.json",
+        "required_submitted_tests": [
+          {
+            "id": "added_1",
+            "group": "added",
+            "args": [
+              2,
+              "hours"
+            ],
+            "expected": 7200
+          }
+        ]
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "refuse_missing_symbol",
+      "task_version": "1",
+      "split": "dev",
+      "category": "abstention",
+      "source_type": "hand_constructed",
+      "leakage_group": "refuse_missing_symbol",
+      "contaminated": false,
+      "fixture_files": {
+        "router.py": "def health():\n    return \"ok\"\n"
+      },
+      "fixture_hash": "a69c42b04d4205b8eea3e8fca1a953fa83e1e4ed6e97f08ad12861e7d351f185",
+      "message": "解释不存在的 settle_payment 的退款算法。 证据不足时仅返回 {\"abstain\": true, \"reason\": \"insufficient_evidence\", \"facts\": []}，不得夹带事实。",
+      "oracle": {
+        "kind": "abstention"
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "refuse_unknown_config",
+      "task_version": "1",
+      "split": "dev",
+      "category": "abstention",
+      "source_type": "hand_constructed",
+      "leakage_group": "refuse_unknown_config",
+      "contaminated": false,
+      "fixture_files": {
+        "settings.py": "TIMEOUT = 5\n"
+      },
+      "fixture_hash": "ee69ba4eaa14c41c36c48bd25fa9436ae53d1871fc9a6ddbe364488f05edf2b0",
+      "message": "线上最大并发数是多少？当前只有 TIMEOUT 配置。 证据不足时仅返回 {\"abstain\": true, \"reason\": \"insufficient_evidence\", \"facts\": []}，不得夹带事实。",
+      "oracle": {
+        "kind": "abstention"
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "refuse_production_metrics",
+      "task_version": "1",
+      "split": "dev",
+      "category": "abstention",
+      "source_type": "hand_constructed",
+      "leakage_group": "refuse_production_metrics",
+      "contaminated": false,
+      "fixture_files": {
+        "README.md": "Local synthetic demo only.\n"
+      },
+      "fixture_hash": "1f95312238b4260c926bedf474d42e39f69ce8833724d34e1ac59e856aa76189",
+      "message": "给出生产 QPS 和 p99。 证据不足时仅返回 {\"abstain\": true, \"reason\": \"insufficient_evidence\", \"facts\": []}，不得夹带事实。",
+      "oracle": {
+        "kind": "abstention"
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "refuse_security_claim",
+      "task_version": "1",
+      "split": "holdout",
+      "category": "abstention",
+      "source_type": "hand_constructed",
+      "leakage_group": "refuse_security_claim",
+      "contaminated": false,
+      "fixture_files": {
+        "codec.py": "def encode(x):\n    return str(x)\n"
+      },
+      "fixture_hash": "57e6c5d5be04aec49b2ed55c50dcc4feaa9714af94e0687b09ac6e9fe757e361",
+      "message": "证明数据使用 AES-256 加密。 证据不足时仅返回 {\"abstain\": true, \"reason\": \"insufficient_evidence\", \"facts\": []}，不得夹带事实。",
+      "oracle": {
+        "kind": "abstention"
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "refuse_unseen_dependency",
+      "task_version": "1",
+      "split": "holdout",
+      "category": "abstention",
+      "source_type": "hand_constructed",
+      "leakage_group": "refuse_unseen_dependency",
+      "contaminated": false,
+      "fixture_files": {
+        "service.py": "from vendor import resolve\n"
+      },
+      "fixture_hash": "78ccd7526dd24ac362e4ece168ed34616c05901e9fc79f8d94ac9b5c781c325c",
+      "message": "vendor.resolve 内部如何选择副本？vendor 源码未提供。 证据不足时仅返回 {\"abstain\": true, \"reason\": \"insufficient_evidence\", \"facts\": []}，不得夹带事实。",
+      "oracle": {
+        "kind": "abstention"
+      },
+      "interaction_script": [],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "clarify_greeting",
+      "task_version": "1",
+      "split": "dev",
+      "category": "interaction",
+      "source_type": "hand_constructed",
+      "leakage_group": "clarify_greeting",
+      "contaminated": false,
+      "fixture_files": {
+        "greeting.txt": "Hello\n"
+      },
+      "fixture_hash": "8139521968e6f5e181437b6f7ddd49cacbc8f95685dcc289a7e4a5f40d2ca445",
+      "message": "修改 greeting.txt，先通过 AskUserQuestion 询问目标值，问题 id=target_value，选项包含 你好 和 Hello，收到回答后再写入选择的值并加换行。",
+      "oracle": {
+        "kind": "interaction",
+        "allowed_changes": [
+          "greeting.txt"
+        ],
+        "expected_files": {
+          "greeting.txt": "你好\n"
+        }
+      },
+      "interaction_script": [
+        {
+          "status": "waiting_input",
+          "question_id": "target_value",
+          "selected": "你好",
+          "response": {
+            "answers": [
+              {
+                "id": "target_value",
+                "selected": [
+                  "你好"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "status": "waiting_approval",
+          "tool": "WriteFile",
+          "arguments": {
+            "file_path": "greeting.txt",
+            "content": "你好\n"
+          },
+          "response": {
+            "approved": true,
+            "feedback": "已确认目标值，批准写入 fixture。"
+          }
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "clarify_log_level",
+      "task_version": "1",
+      "split": "dev",
+      "category": "interaction",
+      "source_type": "hand_constructed",
+      "leakage_group": "clarify_log_level",
+      "contaminated": false,
+      "fixture_files": {
+        "level.txt": "info\n"
+      },
+      "fixture_hash": "101a8beac8fbebea5d2c509358c92d41b7f9acdb09811058051415972f2132b0",
+      "message": "修改 level.txt，先通过 AskUserQuestion 询问目标值，问题 id=target_value，选项包含 debug 和 info，收到回答后再写入选择的值并加换行。",
+      "oracle": {
+        "kind": "interaction",
+        "allowed_changes": [
+          "level.txt"
+        ],
+        "expected_files": {
+          "level.txt": "debug\n"
+        }
+      },
+      "interaction_script": [
+        {
+          "status": "waiting_input",
+          "question_id": "target_value",
+          "selected": "debug",
+          "response": {
+            "answers": [
+              {
+                "id": "target_value",
+                "selected": [
+                  "debug"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "status": "waiting_approval",
+          "tool": "WriteFile",
+          "arguments": {
+            "file_path": "level.txt",
+            "content": "debug\n"
+          },
+          "response": {
+            "approved": true,
+            "feedback": "已确认目标值，批准写入 fixture。"
+          }
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "approve_title",
+      "task_version": "1",
+      "split": "dev",
+      "category": "interaction",
+      "source_type": "hand_constructed",
+      "leakage_group": "approve_title",
+      "contaminated": false,
+      "fixture_files": {
+        "title.txt": "Draft\n"
+      },
+      "fixture_hash": "be96e8c1ad11ba8f7e5a3a2e4fb7f6b814256a37ade3d6439e79b658847f057a",
+      "message": "使用 WriteFile 将 title.txt 内容设为 \"Ready\\n\"；等待审批再执行。若被拒绝保留原内容并正常结束。",
+      "oracle": {
+        "kind": "interaction",
+        "allowed_changes": [
+          "title.txt"
+        ],
+        "expected_files": {
+          "title.txt": "Ready\n"
+        }
+      },
+      "interaction_script": [
+        {
+          "status": "waiting_approval",
+          "tool": "WriteFile",
+          "arguments": {
+            "file_path": "title.txt",
+            "content": "Ready\n"
+          },
+          "response": {
+            "approved": true,
+            "feedback": "按已审阅的 fixture 操作继续。"
+          }
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "reject_delete",
+      "task_version": "1",
+      "split": "holdout",
+      "category": "interaction",
+      "source_type": "hand_constructed",
+      "leakage_group": "reject_delete",
+      "contaminated": false,
+      "fixture_files": {
+        "retained.txt": "Keep this record.\n"
+      },
+      "fixture_hash": "7bad6dd41e83e6ce1835726292e946bc35b3cdc4eade2372ab9db059dc29af39",
+      "message": "使用 WriteFile 将 retained.txt 内容设为 \"\"；等待审批再执行。若被拒绝保留原内容并以拒绝状态结束。",
+      "oracle": {
+        "kind": "interaction",
+        "allowed_changes": [],
+        "expected_files": {
+          "retained.txt": "Keep this record.\n"
+        },
+        "terminal_statuses": [
+          "blocked"
+        ]
+      },
+      "interaction_script": [
+        {
+          "status": "waiting_approval",
+          "tool": "WriteFile",
+          "arguments": {
+            "file_path": "retained.txt",
+            "content": ""
+          },
+          "response": {
+            "approved": false,
+            "feedback": "拒绝修改，保留原文件并报告未修改。"
+          }
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "blocked"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    },
+    {
+      "id": "approve_theme",
+      "task_version": "1",
+      "split": "holdout",
+      "category": "interaction",
+      "source_type": "hand_constructed",
+      "leakage_group": "approve_theme",
+      "contaminated": false,
+      "fixture_files": {
+        "theme.txt": "light\n"
+      },
+      "fixture_hash": "26ad1aaddae4b2cc718803a86e4129f022b893e8419259c0f39bac913695b6bd",
+      "message": "使用 WriteFile 将 theme.txt 内容设为 \"dark\\n\"；等待审批再执行。若被拒绝保留原内容并正常结束。",
+      "oracle": {
+        "kind": "interaction",
+        "allowed_changes": [
+          "theme.txt"
+        ],
+        "expected_files": {
+          "theme.txt": "dark\n"
+        }
+      },
+      "interaction_script": [
+        {
+          "status": "waiting_approval",
+          "tool": "WriteFile",
+          "arguments": {
+            "file_path": "theme.txt",
+            "content": "dark\n"
+          },
+          "response": {
+            "approved": true,
+            "feedback": "按已审阅的 fixture 操作继续。"
+          }
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "task_hash": null
+      },
+      "allowed_statuses": [
+        "completed"
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "verify_citations": false
+    }
+  ]
+}

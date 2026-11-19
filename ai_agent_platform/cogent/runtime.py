@@ -295,7 +295,7 @@ class CogentRuntime:
                 actor_user_id=actor_user_id,
             )
             command = (run_context.metadata.entrypoint_metadata.get("cogent_command") if run_context else None)
-            if self._memory_service is not None and not command:
+            if self._memory_service is not None and not command and not self._is_offline_eval(record):
                 try:
                     recall_with_versions = getattr(
                         self._memory_service, 'recall_with_versions', None)
@@ -580,6 +580,77 @@ class CogentRuntime:
                 pass
         return persisted
 
+    def evaluation_run_stopped(
+        self, run_id: str, *, stop: bool, orphaned: bool, terminal_reason: str = "",
+    ) -> bool:
+        from ai_agent_platform.cogent.leases import RunLeaseUnavailable
+
+        try:
+            record = self.get_run(run_id)
+        except AgentRunNotFoundError:
+            return True
+        if not self._is_offline_eval(record):
+            raise ValueError("run is outside the evaluation scope")
+        if stop:
+            self._run_store.request_eval_stop(run_id)
+        lease = self._run_store.run_lease
+        try:
+            with lease(run_id):
+                record = self.get_run(run_id)
+                if record.status in QueryLifecycle.TERMINAL_STATUSES:
+                    return True
+                if stop and (record.status != "running" or orphaned):
+                    state = CogentState.from_mapping(record.runtime_state)
+                    reason = terminal_reason or ("eval_worker_interrupted" if orphaned else "eval_stopped")
+                    terminal = replace(record, status="cancelled", next_nodes=[],
+                                       control_action=None, pending_approval=None)
+                    result = record.result if record.status in QueryLifecycle.SUSPENDED_STATUSES else None
+                    if result is None:
+                        result = self._result(terminal, state, answer=self._final_answer(state.messages),
+                                              terminal_reason=reason)
+                    else:
+                        result = replace(result, status="cancelled", terminal_reason=reason)
+                    self._persist(replace(terminal, result=result), state, boundary="terminal:cancelled")
+                    return True
+                return False
+        except RunLeaseUnavailable:
+            return False
+
+    def evaluation_workspace_changes(self, record: AgentRunRecord) -> dict[str, Any] | None:
+        snapshot = record.context_snapshot
+        if (not self._is_offline_eval(record) or not snapshot.execution_workspace
+                or self._execution_workspace_runtime is None):
+            return None
+        if record.status == "queued" or not Path(snapshot.execution_workspace.execution_root).is_dir():
+            return None
+        context = self._base_tool_context(record, snapshot, actor_user_id=self._actor(record))
+        changes = self._execution_workspace_runtime.export_change_set(context)
+        files = self._execution_workspace_runtime.history_files(context)
+        files = {path: raw for path, raw in files.items() if not path.startswith(".cogent/")}
+        if sum(len(raw) for raw in files.values()) > 2_000_000:
+            raise ValueError("evaluation final snapshot exceeds size limit")
+        return {
+            "final_files": {path: raw.decode("utf-8") for path, raw in files.items()},
+            **{key: changes[key]
+            for key in ("changed_files", "patch", "baseline_file_hashes", "post_write_file_hashes",
+                        "binary_files", "copy_warnings")}
+        }
+
+    def evaluation_model_check(self, run_id: str) -> None:
+        from time import time
+
+        from ai_agent_platform.evaluation.attempts import EvaluationStopped
+
+        record = self.get_run(run_id)
+        options = record.context_snapshot.metadata.entrypoint_metadata["evaluation"]
+        if time() >= options.get("deadline", float("inf")):
+            raise EvaluationStopped("eval_deadline")
+        if record.control_action == "cancel":
+            raise EvaluationStopped("user_cancelled")
+
+    def evaluation_model_event(self, run_id: str, kind: str, payload: dict[str, Any]) -> None:
+        self._emit(run_id, kind, "running", "Evaluation provider attempt.", payload)
+
     def request_control(self, *, run_id: str, action: str, message: str = "") -> AgentRunRecord:
         record = self.get_run(run_id)
         self.require_writable(record)
@@ -724,9 +795,13 @@ class CogentRuntime:
                     )
                 specs = adapter.list_specs()
                 state.visible_tool_count = len(specs)
-                state.tool_schema_tokens = token_estimate([{'role': 'system', 'content': json.dumps(
-                    [{'name': item.name, 'description': item.description, 'input_schema': item.input_schema}
-                     for item in specs], ensure_ascii=False)}])
+                schema_json = json.dumps(
+                    [{"name": item.name, "description": item.description, "input_schema": item.input_schema}
+                     for item in specs], ensure_ascii=False, sort_keys=True,
+                )
+                state.tool_schema_tokens = token_estimate([{"role": "system", "content": schema_json}])
+                if self._is_offline_eval(record):
+                    state.eval_tool_schema_hash = hashlib.sha256(schema_json.encode()).hexdigest()
                 state.system_prompt = build_system_prompt(
                     snapshot=record.context_snapshot, workspace_root=record.workspace_root,
                     permission_mode=state.permission_mode,
@@ -775,6 +850,8 @@ class CogentRuntime:
                         on_thinking=on_summary, offline_evaluation=self._is_offline_eval(record),
                     )
                 except LLMProviderError as exc:
+                    if self._is_offline_eval(record) and exc.route_trace:
+                        self._emit(record.run_id, "route", "running", "Model routing failed.", exc.route_trace)
                     self._run_hooks(record, state, "error", f"model:{state.request_count + 1}", error=str(exc))
                     if exc.retryable and exc.code in {
                         "tool_output_truncated",
@@ -887,13 +964,20 @@ class CogentRuntime:
                     )
                 record = self._persist(record, state, boundary="model_response")
                 self._emit_usage(record.run_id, record.status, decision)
-                if decision.route_trace:
-                    self._emit(record.run_id, 'route', 'running', 'Model routing completed.', decision.route_trace)
+                if decision.route_trace or self._is_offline_eval(record):
+                    self._emit(record.run_id, "route", "running", "Model routing completed.",
+                               decision.route_trace or {"final_model": {
+                                   "provider": decision.provider, "model": decision.model,
+                               }})
                 if visible_summary:
                     self._emit(record.run_id, 'thinking_completed', 'running', 'Provider reasoning summary completed.', {'text': ''.join(visible_summary)})
                 else:
                     self._emit_displayable_thinking(record.run_id, decision.provider, decision.provider_items or [])
 
+            if self._is_offline_eval(record):
+                controlled = self._control_boundary(record, state, adapter, context)
+                if controlled is not None:
+                    return controlled
             self._run_hooks(record, state, "post_receive", str(state.request_count),
                             message=str(state.messages[-1].get("content") or ""))
             if not state.pending_calls:
@@ -1219,6 +1303,8 @@ class CogentRuntime:
         return None
 
     def _run_hooks(self, record, state, event, boundary, *, call=None, message="", error="", result=None):
+        if self._is_offline_eval(record):
+            return None
         self._hooks.validate_state(state.hook_state)
         if event not in self._hooks.events:
             return None
@@ -1531,13 +1617,19 @@ class CogentRuntime:
         context: ToolUseContext,
     ) -> AgentRunResult | None:
         current = self.get_run(record.run_id)
-        if current.control_action == "cancel":
+        evaluation = self._is_offline_eval(current)
+        expired = False
+        if evaluation:
+            from time import time
+            options = current.context_snapshot.metadata.entrypoint_metadata["evaluation"]
+            expired = time() >= options.get("deadline", float("inf"))
+        if current.control_action == "cancel" or expired:
             return self._complete(
                 current,
                 state,
                 status="cancelled",
-                answer="",
-                terminal_reason="user_cancelled",
+                answer=self._final_answer(state.messages) if evaluation else "",
+                terminal_reason="eval_deadline" if expired else "user_cancelled",
                 tool_access=adapter._tools,
                 context=context,
             )
@@ -1605,6 +1697,11 @@ class CogentRuntime:
                 state.request_count += 1
                 self._record_usage(state, decision)
                 self._emit_usage(record.run_id, record.status, decision)
+                if self._is_offline_eval(record):
+                    self._emit(record.run_id, "route", "running", "Compaction route.",
+                               decision.route_trace or {"final_model": {
+                                   "provider": decision.provider, "model": decision.model,
+                               }})
                 if decision.tool_calls or not decision.text.strip():
                     raise ValueError("Compaction requires a nonempty text-only summary")
                 summary = extract_summary(decision.text)
@@ -1642,7 +1739,7 @@ class CogentRuntime:
         changed_files: list[str] = []
         workspace_mode = context.execution_workspace_mode or "patch_only"
         internal_collaboration = bool(state.collaboration.get("internal"))
-        if self._change_set_service is not None and not internal_collaboration:
+        if self._change_set_service is not None and not internal_collaboration and not self._is_offline_eval(record):
             try:
                 snapshot = tool_access.export_context("sandbox", context)
                 changed_files = [str(item) for item in snapshot.get("changed_files") or []]
@@ -1692,7 +1789,7 @@ class CogentRuntime:
             state,
             boundary=f"terminal:{status}",
         )
-        if status in QueryLifecycle.TERMINAL_STATUSES:
+        if status in QueryLifecycle.TERMINAL_STATUSES and not self._is_offline_eval(record):
             try:
                 tool_access.cleanup_context(context)
             except (OSError, RuntimeError, ValueError):
@@ -1709,7 +1806,8 @@ class CogentRuntime:
                     {},
                 )
         if (status == 'completed' and terminal_reason == 'model_completed'
-                and self._memory_service is not None and not internal_collaboration):
+                and self._memory_service is not None and not internal_collaboration
+                and not self._is_offline_eval(record)):
             try:
                 self._memory_service.schedule_extract(terminal,
                     record.context_snapshot.session.user_message if record.context_snapshot is not None else '', answer)

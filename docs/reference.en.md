@@ -1120,19 +1120,18 @@ executed. It also builds a successful-read ledger and reports citation content
 accuracy, answer-path grounding, and fully grounded cases separately. Both run
 on the fake provider, so a passing run is not evidence of answer quality.
 
-The same L1 suite also runs **inside the app against a registered model**, from
-the 评测 page: pick a registered provider/model pair, run it, and the page shows
-lifecycle counts, citation metrics, token/time totals and averages, alerts,
-history, and per-case evidence. The explicit evaluation context excludes real
-real user file memory/history and global knowledge bases, then removes
-temporary sessions, workspace state, and isolated file memory. A real-model run is billed by
-token and only one may run at a time. Baselines are manually pinned and keyed by
-provider + model + suite + evaluator version; legacy rows are not compared with
-evaluator v2. Critical runs require an explicit forced pin. The endpoints
-are `/api/v1/evals/catalogue`, `/api/v1/evals/runs`,
-`/api/v1/evals/runs/{run_id}` and `/api/v1/evals/runs/{run_id}/baseline`;
-the settings are `EVAL_STORE`, `EVAL_FAULT_INJECTION_ENABLED` and
-`EVAL_WORKSPACE_ROOT`.
+The in-app L1 Eval page runs against a registered model. The default locked
+profile disables fallback and verifies observed routes. The resilience profile
+reports fallback separately. Each trial uses an isolated workspace, session
+and synthetic principal. Eval enforces case and suite time budgets and
+confirms Agent termination before cleanup. A pending provider leaves an
+interrupted report with cleanup pending. Historical comparisons keep their
+frozen baseline snapshot, while the current pin is shown separately.
+
+Schema 3 requires migration 0029 for PostgreSQL. Settings are `EVAL_STORE`,
+`EVAL_FAULT_INJECTION_ENABLED` and `EVAL_WORKSPACE_ROOT`.
+Submission, cancellation, artifacts, regrading, comparison and cleanup are
+documented in the [Eval API](../evals/README.md#in-app-eval).
 
 The layered plan is in [evals/DESIGN.md](../evals/DESIGN.md); metric definitions
 and the compatibility boundary for legacy measurements are in

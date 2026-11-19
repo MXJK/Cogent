@@ -105,15 +105,21 @@ class CitationReport:
         return bool(self.scored_count or self.answer_paths)
 
     @property
-    def fully_grounded(self) -> bool:
+    def fully_grounded(self) -> bool | None:
+        if not self.scoreable:
+            return None
         return (
             all(verdict.verified for verdict in self.verdicts if verdict.scored)
             and all(item.grounded for item in self.answer_paths)
         )
 
     @property
-    def passed(self) -> bool:
+    def passed(self) -> bool | None:
         return self.fully_grounded
+
+    @property
+    def measurement_status(self) -> str:
+        return "measured" if self.scoreable else "unmeasured"
 
     @property
     def failures(self) -> tuple[CitationVerdict, ...]:

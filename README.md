@@ -176,7 +176,9 @@ git diff --check
 
 本地维护面试手册时，另运行 `.venv/bin/python INTERVIEW_NOTES/validate.py`；
 该手册由仓库忽略规则排除，不是公开 checkout 的必需文件。
-测试结果与已知失败见[验证记录](docs/verification/readme-2026-11-07.md)。
+前端等检查见[验证记录](docs/verification/readme-2026-11-07.md)。Python 两项历史失败的
+复查见[2026-11-11 记录](docs/verification/evaluation-failures-2026-11-11.md)：HTTP Hook 集成测试
+需要允许本机回环端口监听；符号链接测试已对齐读取层的异常契约并加强无副作用检查。
 
 ## 文档导航
 
@@ -188,5 +190,28 @@ git diff --check
 | [生命周期 Hook](docs/hooks.md) | 条件、动作、执行账本与恢复策略 |
 | [推荐 MCP 配置](docs/reference.zh-CN.md#可选推荐-mcp-profile) | 可选调试工具、安装步骤与权限边界 |
 | [Agent 评测](evals/README.md) | 评测运行与指标解释 |
+| [P0 评测契约](evals/p0/CONTRACT.md) | L0 4 题/L1 8 题的行为与证据回归定位、逐题覆盖、指标边界及 P1 反例；不代表任务成功率 |
+| [GitHub 评测方案调研](docs/research/agent-evaluation-github-2026-11-10.md) | 9 个仓库的评测实践、固定版本源码与适用边界 |
+| [评测分步优化方案](docs/plans/agent-evaluation-optimization-2026-11-10.md) | P0–P2 已实现；P3 首版代码完成、人工审阅待完成；P4 本地配对统计/报告已实现；真实模型试验和外部 PoC 未执行 |
 | [查询完整链路](docs/architecture/query-full-chain.html) / [RAG 架构](docs/architecture/rag-architecture.html) | 可在浏览器打开的架构图 |
 | [前端改版验收](docs/verification/frontend-redesign-2026-11-06.md) | 自动化结果、浏览器验证与已知限制 |
+
+评测当前使用 evaluator 3.1 / `cogent_trajectory_v4`：区分压缩与硬预算终止、成功重试与
+无进展重复；实际触发的注入故障才进入工具进展分母。零证据为未测量，必需证据独立验收，
+RAG 负例检查完整拒答与合法引用，未知开放陈述未评分。各模型共用显式预算 profile；
+步数、Token 和耗时仅作诊断，旧版本基线不与新分数混比。见 [P1 验证记录](docs/verification/evaluation-p1-2026-11-13.md)。
+应用内报告 schema 3 冻结逐题答案、工具结果、路由、attempt 用量和历史基线，可离线追加重评分。
+默认锁定请求模型，逐题隔离 fixture，工作台支持取消并显示未确认停止的中断状态。
+已部署 PostgreSQL Eval store 需先应用 0029；旧报告保留为 legacy。P3 增加独立 `cogent_tasks_v1`（20 dev / 10 holdout）、结构化事实/拒答、受限纯函数修复验收、
+确定性交互、最终文件快照和任务/恢复指标。RAG 消费实际 chunk 与生产 Prompt 截断，保留 oracle 模式。
+新增 [P3 契约与运行说明](evals/p3/README.md)；30 题参考解/反例可离线验证，但
+[人工审阅](evals/p3/REVIEW.md)、Judge 人工校准和真实模型预算执行仍未完成；不能称生产质量验证。见 [API 与运行边界](evals/README.md#in-app-eval) 和
+[P2 验证与迁移回滚](docs/verification/evaluation-p2-2026-11-13.md)。
+
+
+P4 已增加[重复实验与报告](evals/P4.md)：任务均值、pass^k/pass@k、任务级配对区间、
+覆盖率与单变量可比性检查；评测页优先显示质量、安全、错误，并展开冻结答案/diff/验收证据。
+API `GET /api/v1/evals/runs/{id}/report?k=3` 读取报告，`POST .../{id}/compare` 可声明唯一变化变量。
+全部失败 attempt 仍计用量；未知 USD 不填零，较少 Token 不等于综合改善。
+本地两组 20 dev × 3 次 fake 流程试验已运行，评分覆盖不足时拒绝质量比较；
+见 [P4 验证](docs/verification/evaluation-p4-2026-11-14.md)。未调用付费模型，P3 人工审阅与可选外部 adapter 仍待后续。

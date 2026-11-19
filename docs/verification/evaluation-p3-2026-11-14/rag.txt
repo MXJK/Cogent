@@ -1,0 +1,55 @@
+RAG Pilot Eval Report
+Dataset: auroradesk_rag_pilot_v1; snapshot=auroradesk-kb-2026-08-31
+Profile: deterministic; cases=30
+Settings: vector_store=memory; embedding=local/local-hashing; dimensions=128; embedding_device=cpu; chunk=800/120; recall_limit=20; lexical_weight=0.35; rrf_k=60; reranker=none; rerank_default=False
+
+[Dense-only]
+K=1: Recall=0.167; Precision=0.185; CoreMRR=0.148; NDCG=0.169; HitRate=0.185; positive_cases=27
+K=3: Recall=0.222; Precision=0.086; CoreMRR=0.185; NDCG=0.205; HitRate=0.259; positive_cases=27
+K=5: Recall=0.259; Precision=0.059; CoreMRR=0.194; NDCG=0.221; HitRate=0.296; positive_cases=27
+K=10: Recall=0.333; Precision=0.037; CoreMRR=0.207; NDCG=0.248; HitRate=0.370; positive_cases=27
+Hard-negative violation@5: 0.000
+Unanswerable non-empty@5: 1.000 (diagnostic; no abstain contract)
+Conflict preferred@5: 0.000
+Search latency: p50=0.233ms; p95=0.254ms
+
+[Lexical-only]
+K=1: Recall=0.296; Precision=0.333; CoreMRR=0.333; NDCG=0.344; HitRate=0.333; positive_cases=27
+K=3: Recall=0.407; Precision=0.160; CoreMRR=0.370; NDCG=0.384; HitRate=0.407; positive_cases=27
+K=5: Recall=0.407; Precision=0.096; CoreMRR=0.370; NDCG=0.384; HitRate=0.407; positive_cases=27
+K=10: Recall=0.407; Precision=0.048; CoreMRR=0.370; NDCG=0.384; HitRate=0.407; positive_cases=27
+Hard-negative violation@5: 0.250
+Unanswerable non-empty@5: 0.000 (diagnostic; no abstain contract)
+Conflict preferred@5: 0.000
+Search latency: p50=1.790ms; p95=2.001ms
+
+[Hybrid (weighted RRF)]
+K=1: Recall=0.204; Precision=0.222; CoreMRR=0.185; NDCG=0.206; HitRate=0.222; positive_cases=27
+K=3: Recall=0.259; Precision=0.099; CoreMRR=0.222; NDCG=0.242; HitRate=0.296; positive_cases=27
+K=5: Recall=0.259; Precision=0.059; CoreMRR=0.222; NDCG=0.242; HitRate=0.296; positive_cases=27
+K=10: Recall=0.333; Precision=0.037; CoreMRR=0.235; NDCG=0.269; HitRate=0.370; positive_cases=27
+Hard-negative violation@5: 0.250
+Unanswerable non-empty@5: 1.000 (diagnostic; no abstain contract)
+Conflict preferred@5: 0.000
+Search latency: p50=1.992ms; p95=2.071ms
+
+Draft quality gates (Hybrid only): diagnostic only (use --enforce-gates)
+- DIAG exact_retention_code [exact_keyword]: hits=[]; forbidden=[]; top=['integrations/webhooks.md', 'security/retention-legacy.md', 'mobile/offline.md', 'identity/sso-incidents.md', 'billing/cancellation.md']
+- DIAG paraphrase_password [paraphrase_colloquial]: hits=[]; forbidden=[]; top=['reliability/sla-current.md', 'operations/cache-cleanup.md', 'integrations/retry-policy.md', 'policies/refund-current.md', 'data/export.md']
+- DIAG paraphrase_invoice [paraphrase_colloquial]: hits=[]; forbidden=[]; top=['security/data-deletion.md', 'operations/backups.md', 'api/limits.md', 'integrations/retry-policy.md', 'identity/sso-incidents.md']
+- DIAG paraphrase_offline [paraphrase_colloquial]: hits=[]; forbidden=[]; top=['operations/disaster-database.md', 'account/recovery.md', 'policies/refund-legacy.md', 'reliability/sla-current.md', 'policies/refund-current.md']
+- DIAG paraphrase_cancel [paraphrase_colloquial]: hits=[]; forbidden=[]; top=['security/retention-legacy.md', 'reliability/sla-legacy.md', 'policies/refund-legacy.md', 'api/limits.md', 'integrations/retry-policy.md']
+- DIAG paraphrase_export [paraphrase_colloquial]: hits=[]; forbidden=[]; top=['long/sdk-guide.md', 'api/limits.md', 'engineering/refund-events.md', 'billing/invoices.md', 'account/recovery.md']
+- DIAG multi_disaster_recovery [multi_document]: hits=[]; forbidden=[]; top=['api/limits.md', 'reliability/sla-legacy.md', 'policies/refund-legacy.md', 'reliability/sla-current.md', 'policies/refund-current.md']
+- DIAG multi_refund_operations [multi_document]: hits=[]; forbidden=[]; top=['security/retention-current.md', 'operations/backups.md', 'integrations/retry-policy.md', 'long/sdk-guide.md', 'billing/invoices.md']
+- DIAG multi_webhook_failure [multi_document]: hits=[]; forbidden=[]; top=['operations/cache-cleanup.md', 'reliability/sla-legacy.md', 'mobile/offline.md', 'account/recovery.md', 'data/export.md']
+- DIAG long_incident_ack [long_document_multi_chunk]: hits=[]; forbidden=[]; top=['api/limits.md', 'mobile/offline.md', 'engineering/refund-events.md', 'operations/disaster-database.md', 'security/retention-current.md']
+- DIAG long_export_archive [long_document_multi_chunk]: hits=[]; forbidden=[]; top=['api/limits.md', 'account/recovery.md', 'operations/cache-cleanup.md', 'security/data-deletion.md', 'reliability/sla-legacy.md']
+- DIAG long_sla_credit [long_document_multi_chunk]: hits=[]; forbidden=[]; top=['reliability/sla-legacy.md', 'security/retention-current.md', 'long/sdk-guide.md', 'security/retention-legacy.md']
+- DIAG long_legal_hold [long_document_multi_chunk]: hits=[]; forbidden=[]; top=['identity/sso-incidents.md', 'integrations/retry-policy.md', 'policies/refund-current.md', 'billing/cancellation.md', 'account/recovery.md']
+- DIAG negative_refund_logging [hard_negative]: hits=[]; forbidden=[]; top=['billing/invoices.md', 'api/invoice-object.md', 'security/retention-current.md', 'api/limits.md', 'long/sdk-guide.md']
+- DIAG negative_account_deletion [hard_negative]: hits=[]; forbidden=[]; top=['api/limits.md', 'engineering/refund-events.md', 'operations/disaster-database.md', 'integrations/retry-policy.md', 'reliability/sla-current.md']
+- DIAG negative_sso_setup [hard_negative]: hits=[]; forbidden=['identity/sso-incidents.md']; top=['account/recovery.md', 'identity/sso-incidents.md', 'data/export.md', 'reliability/sla-current.md', 'long/sdk-guide.md']
+- DIAG negative_tax_invoice [hard_negative]: hits=[]; forbidden=[]; top=['reliability/sla-legacy.md', 'security/retention-legacy.md', 'identity/sso-incidents.md', 'api/limits.md', 'operations/disaster-database.md']
+- DIAG conflict_retention [conflicting_sources]: hits=[]; forbidden=[]; top=['operations/backups.md', 'long/sdk-guide.md', 'account/recovery.md', 'integrations/retry-policy.md', 'mobile/offline.md']
+- DIAG conflict_refund [conflicting_sources]: hits=[]; forbidden=[]; top=['api/invoice-object.md', 'api/limits.md', 'operations/disaster-database.md', 'integrations/retry-policy.md', 'billing/invoices.md']

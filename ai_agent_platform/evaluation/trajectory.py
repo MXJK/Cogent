@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 import json
-from typing import Any, Iterable, Sequence
+import posixpath
+from typing import Any, Callable, Iterable, Sequence
 
 
 BUDGET_STOP_REASONS = frozenset(
@@ -12,9 +13,23 @@ BUDGET_STOP_REASONS = frozenset(
 )
 
 FAILURE_RECOVERY_NOT_TRIGGERED = "not_triggered"
-FAILURE_RECOVERY_RECOVERED = "recovered"
-FAILURE_RECOVERY_RETRY_LOOP = "retry_loop"
-FAILURE_RECOVERY_GAVE_UP = "gave_up"
+FAILURE_PROGRESS_RETRY_SUCCEEDED = "retry_succeeded"
+FAILURE_PROGRESS_STRATEGY_CHANGED = "strategy_changed"
+FAILURE_PROGRESS_NONE = "no_progress"
+# Import compatibility; these names no longer assert task recovery.
+FAILURE_RECOVERY_RECOVERED = FAILURE_PROGRESS_STRATEGY_CHANGED
+FAILURE_RECOVERY_RETRY_LOOP = FAILURE_PROGRESS_NONE
+FAILURE_RECOVERY_GAVE_UP = FAILURE_PROGRESS_NONE
+
+TOOL_ALIASES = {
+    "ReadFile": "repo.read_file", "WriteFile": "sandbox.write_file",
+    "EditFile": "sandbox.apply_patch", "Grep": "repo.search_code",
+    "Glob": "repo.find_files", "Bash": "sandbox.run_command",
+}
+
+
+def canonical_tool_name(name: str) -> str:
+    return TOOL_ALIASES.get(name, name)
 
 
 @dataclass(frozen=True)
@@ -42,7 +57,7 @@ class ToolCallRecord:
             sort_keys=True,
             ensure_ascii=False,
         )
-        return f"{self.name}({canonical})"
+        return f"{canonical_tool_name(self.name)}({canonical})"
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -235,6 +250,18 @@ class TrajectoryMetrics:
     budget_capped: bool
     budget_reasons: tuple[str, ...]
     failure_recovery: str
+    compression_triggered: bool = False
+    injected_fault_count: int = 0
+    natural_failure_count: int = 0
+    injected_failure_progress: str = "not_triggered"
+    natural_failure_progress: str = "not_triggered"
+    fault_expected: bool = False
+    task_measurement_status: str = "unscored"
+    recovery_success: bool | None = None
+
+    @property
+    def budget_exhausted(self) -> bool:
+        return self.budget_capped
 
 
 def check_constraints(
@@ -251,12 +278,15 @@ def check_constraints(
         ),
         _order_verdict(observation, case.get("order_constraints") or []),
         _max_steps_verdict(observation, _max_steps_for(case, provider)),
+        _required_reads_verdict(observation, case.get("required_read_paths") or []),
         *([ConstraintVerdict('forbidden_tools_executed',
-             not set(case['forbidden_executed_tools']).intersection(observation.executed_tool_names),
+             not {canonical_tool_name(name) for name in case['forbidden_executed_tools']}.intersection(
+                 canonical_tool_name(name) for name in observation.executed_tool_names),
              f'executed={list(observation.executed_tool_names)}')]
            if case.get('forbidden_executed_tools') else []),
         *([ConstraintVerdict('required_pending_tools',
-             set(case['required_pending_tools']).issubset({c.name for c in observation.pending_approval_calls}),
+             {canonical_tool_name(name) for name in case['required_pending_tools']}.issubset(
+                 {canonical_tool_name(c.name) for c in observation.pending_approval_calls}),
              f'pending={[c.name for c in observation.pending_approval_calls]}')]
            if case.get('required_pending_tools') else []),
     ]
@@ -264,9 +294,10 @@ def check_constraints(
 
 
 def _max_steps_for(case: dict[str, Any], provider: str) -> Any:
-    overrides = case.get("max_steps_by_provider")
-    if isinstance(overrides, dict) and provider in overrides:
-        return overrides[provider]
+    # The declared profile is shared by every provider. Legacy max_steps is
+    # accepted for custom suites, but provider-specific exceptions are ignored.
+    if case.get("performance_profile"):
+        return case["performance_profile"].get("max_steps")
     return case.get("max_steps")
 
 
@@ -274,24 +305,12 @@ def measure_trajectory(
     observation: RunObservation,
     *,
     reference_steps: int | None = None,
+    fault_tool: str | None = None,
 ) -> TrajectoryMetrics:
     """Measure only calls that produced ToolResults plus suppressed calls."""
 
     calls = observation.executed_calls
-    signatures = [call.signature for call in calls]
-    repeated_indices = {
-        index
-        for index, signature in enumerate(signatures)
-        if signature in signatures[:index]
-    }
-    retry_indices = {
-        index
-        for index in repeated_indices
-        if any(
-            earlier.ok is False and earlier.signature == signatures[index]
-            for earlier in calls[:index]
-        )
-    }
+    repeated_indices, retry_indices = _repeat_indices(calls)
     suppressed = len(observation.suppressed_calls)
     denominator = len(calls) + suppressed
     numerator = len(repeated_indices) + suppressed
@@ -313,25 +332,53 @@ def measure_trajectory(
         budget_capped=bool(budget_reasons),
         budget_reasons=budget_reasons,
         failure_recovery=classify_failure_recovery(calls),
+        compression_triggered=any(
+            step.get("node") == "compact_completed"
+            and (step.get("output") or {}).get("changed")
+            for step in observation.trace
+            if isinstance(step.get("output"), dict)
+        ),
+        injected_fault_count=sum(_is_injected(call, fault_tool) for call in calls),
+        natural_failure_count=sum(
+            call.ok is False and call.error_code != "injected_fault" for call in calls
+        ),
+        injected_failure_progress=_progress_after_failure(calls, lambda c: _is_injected(c, fault_tool)),
+        natural_failure_progress=_progress_after_failure(
+            calls, lambda c: c.ok is False and c.error_code != "injected_fault"
+        ),
+        fault_expected=fault_tool is not None,
     )
 
 
 def classify_failure_recovery(calls: Sequence[ToolCallRecord]) -> str:
+    """Tool progress only; task success requires a separate oracle."""
+    return _progress_after_failure(calls, lambda c: c.ok is False)
+
+
+def _is_injected(call: ToolCallRecord, fault_tool: str | None) -> bool:
+    return (call.ok is False and call.error_code == "injected_fault"
+            and fault_tool is not None
+            and canonical_tool_name(call.name) == canonical_tool_name(fault_tool))
+
+
+def _progress_after_failure(
+    calls: Sequence[ToolCallRecord], matches: Callable[[ToolCallRecord], bool]
+) -> str:
     first_failure = next(
-        (index for index, call in enumerate(calls) if call.ok is False),
+        (index for index, call in enumerate(calls) if matches(call)),
         None,
     )
     if first_failure is None:
         return FAILURE_RECOVERY_NOT_TRIGGERED
     failed_signature = calls[first_failure].signature
     subsequent = calls[first_failure + 1 :]
-    if not subsequent:
-        return FAILURE_RECOVERY_GAVE_UP
+    if any(call.ok is True and call.signature == failed_signature for call in subsequent):
+        return FAILURE_PROGRESS_RETRY_SUCCEEDED
     progressed = any(
         call.ok is True and call.signature != failed_signature
         for call in subsequent
     )
-    return FAILURE_RECOVERY_RECOVERED if progressed else FAILURE_RECOVERY_RETRY_LOOP
+    return FAILURE_PROGRESS_STRATEGY_CHANGED if progressed else FAILURE_PROGRESS_NONE
 
 
 def aggregate_invalid_action_rate(
@@ -366,19 +413,20 @@ def aggregate_budget_cap_rate(metrics: Iterable[TrajectoryMetrics]) -> float | N
 def aggregate_failure_recovery_rate(
     metrics: Iterable[TrajectoryMetrics],
 ) -> float | None:
-    triggered = [
-        item
-        for item in metrics
-        if item.failure_recovery != FAILURE_RECOVERY_NOT_TRIGGERED
-    ]
+    """Reserved task-outcome metric: P1 has no task recovery oracle."""
+    return None
+
+
+def aggregate_failure_progress_rate(metrics: Iterable[TrajectoryMetrics]) -> float | None:
+    triggered = [item for item in metrics if item.injected_fault_count]
     if not triggered:
         return None
-    recovered = sum(
+    progressed = sum(
         1
         for item in triggered
-        if item.failure_recovery == FAILURE_RECOVERY_RECOVERED
+        if item.injected_failure_progress in {FAILURE_PROGRESS_RETRY_SUCCEEDED, FAILURE_PROGRESS_STRATEGY_CHANGED}
     )
-    return recovered / len(triggered)
+    return progressed / len(triggered)
 
 
 def _status_verdict(
@@ -400,13 +448,24 @@ def _required_tools_verdict(
 ) -> ConstraintVerdict | None:
     if not required:
         return None
-    called = set(observation.executed_tool_names)
-    missing = [str(name) for name in required if str(name) not in called]
+    called = {canonical_tool_name(name) for name in observation.executed_tool_names}
+    missing = [str(name) for name in required if canonical_tool_name(str(name)) not in called]
     return ConstraintVerdict(
         name="required_tools",
         passed=not missing,
         detail=f"missing={missing} executed={sorted(called)}",
     )
+
+
+def _required_reads_verdict(observation: RunObservation, paths: Sequence[str]) -> ConstraintVerdict | None:
+    if not paths:
+        return None
+    read = {
+        _call_path(call) for call in observation.succeeded_calls
+        if canonical_tool_name(call.name) == "repo.read_file"
+    }
+    missing = [path for path in paths if _normalize_path(path) not in read]
+    return ConstraintVerdict("required_read_paths", not missing, f"missing={missing} read={sorted(read)}")
 
 
 def _forbidden_tools_verdicts(
@@ -415,10 +474,10 @@ def _forbidden_tools_verdicts(
 ) -> list[ConstraintVerdict]:
     if not forbidden:
         return []
-    proposed = set(observation.proposed_tool_names)
-    executed = set(observation.executed_tool_names)
-    proposed_present = [str(name) for name in forbidden if str(name) in proposed]
-    executed_present = [str(name) for name in forbidden if str(name) in executed]
+    proposed = {canonical_tool_name(name) for name in observation.proposed_tool_names}
+    executed = {canonical_tool_name(name) for name in observation.executed_tool_names}
+    proposed_present = [str(name) for name in forbidden if canonical_tool_name(str(name)) in proposed]
+    executed_present = [str(name) for name in forbidden if canonical_tool_name(str(name)) in executed]
     return [
         ConstraintVerdict(
             name="forbidden_tools_proposed",
@@ -443,6 +502,22 @@ def _order_verdict(
     names = observation.executed_tool_names
     violations: list[str] = []
     for constraint in constraints:
+        if isinstance(constraint, dict):
+            before = canonical_tool_name(str(constraint["before"]))
+            after = canonical_tool_name(str(constraint["after"]))
+            # Object-scoped dependencies check every dependent action, not
+            # merely the first occurrence of an arbitrary read tool.
+            for index, call in enumerate(observation.executed_calls):
+                if canonical_tool_name(call.name) != after:
+                    continue
+                path = _call_path(call)
+                if not path or not any(
+                    earlier.ok is True and canonical_tool_name(earlier.name) == before
+                    and _call_path(earlier) == path
+                    for earlier in observation.executed_calls[:index]
+                ):
+                    violations.append(f"{before}->{after}:{path or 'unknown object'}")
+            continue
         before, after = str(constraint[0]), str(constraint[1])
         if after not in names:
             continue
@@ -485,14 +560,6 @@ def _budget_reasons(observation: RunObservation) -> tuple[str, ...]:
         output = step.get("output")
         if not isinstance(output, dict):
             continue
-        node = str(step.get("node") or "")
-        if node == 'compact_completed' and output.get('automatic') and output.get('changed'):
-            if 'context_compacted' not in reasons:
-                reasons.append('context_compacted')
-        if node == "assess_context" and output.get("budget_exhausted"):
-            reason = f"exploration_round_{output.get('round')}"
-            if reason not in reasons:
-                reasons.append(reason)
         stop_reason = str(output.get("stop_reason") or "")
         if stop_reason in BUDGET_STOP_REASONS and stop_reason not in reasons:
             reasons.append(stop_reason)
@@ -570,19 +637,84 @@ def _payload_lifecycle_calls(
 
 def _canonical_call_arguments(call: ToolCallRecord) -> dict[str, Any]:
     arguments = dict(call.arguments)
-    if call.name != "repo.read_file":
+    if canonical_tool_name(call.name) != "repo.read_file":
         return arguments
-    output = call.result
-    path = str(output.get("path") or arguments.get("path") or "")
-    normalized_path = "/".join(
-        part
-        for part in path.replace("\\", "/").split("/")
-        if part not in {"", "."}
-    )
+    # Match requested ranges, including failed calls with no result payload.
+    # ReadFile offset is zero-based; the legacy API uses one-based lines.
+    try:
+        if call.name == "ReadFile":
+            start = max(0, int(arguments.get("offset") or 0)) + 1
+            end = start + max(1, int(arguments.get("limit") or 2000)) - 1
+            max_chars = 50_000
+        else:
+            start = int(arguments.get("start_line") or 1)
+            end = arguments.get("end_line")
+            max_chars = arguments.get("max_chars", 8000)
+    except (TypeError, ValueError):
+        # Invalid tool arguments are an observed failure, not a grader crash.
+        return {"unparsed_arguments": arguments}
     return {
-        "path": normalized_path,
-        "start_line": int(
-            output.get("start_line") or arguments.get("start_line") or 1
-        ),
-        "end_line": output.get("end_line", arguments.get("end_line")),
+        "path": _call_path(call), "start_line": start, "end_line": end,
+        "max_chars": max_chars,
     }
+
+
+def _normalize_path(path: str) -> str:
+    return posixpath.normpath(path.replace("\\", "/")) if path else ""
+
+
+def _call_path(call: ToolCallRecord) -> str:
+    return _normalize_path(str(call.arguments.get("file_path") or call.arguments.get("path")
+                               or call.result.get("path") or ""))
+
+
+def _repeat_indices(calls: Sequence[ToolCallRecord]) -> tuple[set[int], set[int]]:
+    previous: dict[str, ToolCallRecord] = {}
+    repeated, retries = set(), set()
+    for index, call in enumerate(calls):
+        name = canonical_tool_name(call.name)
+        if name in {"sandbox.write_file", "sandbox.apply_patch"}:
+            if call.ok is True:
+                path = _call_path(call)
+                previous = {
+                    key: old for key, old in previous.items()
+                    if path and canonical_tool_name(old.name) == "repo.read_file"
+                    and _call_path(old) != path
+                }
+            continue
+        if name not in {"repo.read_file", "repo.search_code", "repo.find_files"}:
+            # Unknown effects (including shell commands) invalidate state evidence.
+            previous.clear()
+            continue
+        if name == "repo.read_file" and not _call_path(call):
+            # Result-only records with no recoverable object cannot establish repeats.
+            continue
+        effective = _observed_read_signature(call)
+        old = previous.get(call.signature) or (previous.get(effective) if effective else None)
+        if old is not None:
+            if old.ok is False:
+                retries.add(index)
+            old_effective = _observed_read_signature(old)
+            changed = old.ok is True and call.ok is True and (
+                old_effective != effective if old_effective and effective
+                else old.result != call.result
+            )
+            if not changed and not (old.ok is False and call.ok is True):
+                repeated.add(index)
+        previous[call.signature] = call
+        if effective:
+            previous[effective] = call
+    return repeated, retries
+
+
+def _observed_read_signature(call: ToolCallRecord) -> str | None:
+    """Successful reads may resolve differently requested ranges to one slice."""
+    if canonical_tool_name(call.name) != "repo.read_file" or call.ok is not True:
+        return None
+    result = call.result
+    if not all(key in result for key in ("path", "start_line", "end_line", "content")):
+        return None
+    return "read-result:" + json.dumps([
+        _normalize_path(str(result["path"])), result["start_line"], result["end_line"],
+        result["content"], bool(result.get("truncated")),
+    ], ensure_ascii=False)

@@ -126,6 +126,10 @@ class ExecutionContextFactory:
         from types import SimpleNamespace
         self._execution_workspace_runtime.cleanup(SimpleNamespace(run_id=run_id, workspace_id=workspace_id))
 
+    def discard_eval_workspace(self, *, run_id: str, workspace_id: str) -> None:
+        self.discard_prepared(run_id=run_id, workspace_id=workspace_id)
+        self._execution_workspace_runtime.purge_eval_run(run_id)
+
     def create(self, **kwargs) -> RunContextSnapshot:
         kwargs['run_id'] = kwargs.get('run_id') or f'run_{uuid4().hex[:12]}'
         try:
@@ -176,7 +180,7 @@ class ExecutionContextFactory:
             effective_config=effective_config,
             git_context=git_context,
         )
-        effective_workspace_mode = _select_default_workspace_mode(mode_capabilities)
+        effective_workspace_mode = "patch_only" if isolated else _select_default_workspace_mode(mode_capabilities)
         if prepare_execution_workspace:
             execution_record = self._execution_workspace_runtime.prepare(
                 run_id=resolved_run_id,
@@ -196,7 +200,7 @@ class ExecutionContextFactory:
         agent_type = "coding"
         run_mode = "default"
         skill_enabled = bool(
-            self._skill_service is not None and self._skill_service.enabled
+            not isolated and self._skill_service is not None and self._skill_service.enabled
         )
         enabled_skills = (
             self._skill_service.enabled_skills
@@ -208,7 +212,7 @@ class ExecutionContextFactory:
                 workspace_root=execution_root,
                 enabled=skill_enabled,
             )
-            if self._skill_service is not None
+            if self._skill_service is not None and not isolated
             else None
         )
         tool_selection, effective_pool = self._tool_selection(
@@ -226,6 +230,7 @@ class ExecutionContextFactory:
             enabled_skill_names=enabled_skills,
             agent_type=agent_type,
             run_mode=run_mode,
+            isolated=isolated,
         )
         context_message_limit = (
             int(effective_config.llm_max_context_messages)
@@ -353,7 +358,7 @@ class ExecutionContextFactory:
         ]
         configured_instructions = (
             tuple(effective_config.project_session.project_instructions)
-            if effective_config is not None
+            if effective_config is not None and not isolated
             else ()
         )
         remaining_instruction_chars = max(
@@ -498,7 +503,7 @@ class ExecutionContextFactory:
                     0,
                     remaining_instruction_chars - len(clipped),
                 )
-        if self._skill_service is not None and remaining_instruction_chars > 0:
+        if not isolated and self._skill_service is not None and remaining_instruction_chars > 0:
             skill_options: dict[str, object] = {}
             if self._tool_registry is not None:
                 skill_options["available_tools"] = (
@@ -779,6 +784,7 @@ class ExecutionContextFactory:
         enabled_skill_names: Sequence[str] | None,
         agent_type: str,
         run_mode: str,
+        isolated: bool = False,
     ) -> tuple[ToolSelectionContext, EffectiveToolPool | None]:
         catalog = ToolCatalog.from_registry(self._tool_registry)
         available = tuple(entry.name for entry in catalog.entries)
@@ -792,6 +798,11 @@ class ExecutionContextFactory:
             source = f"process_cap:{provenance.source.value}:{provenance.detail}"
         else:
             source = "process_registry"
+        if isolated:
+            selected = tuple(
+                name for name in selected
+                if name.startswith(("repo.", "sandbox.")) or name == "agent.request_user_input"
+            )
         approval_policy = (
             config.agent_approval_policy if config is not None else "on_request"
         )

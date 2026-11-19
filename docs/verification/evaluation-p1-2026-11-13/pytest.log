@@ -1,0 +1,65 @@
+........................................................................ [  7%]
+..................................................................... [ 15%]
+.........sssssss...ss.s.s..s............................................ [ 23%]
+.F...................................................................... [ 30%]
+........................................................................ [ 38%]
+.................................. [ 42%]
+................................................................ [ 49%]
+.......................................................................................................................................................................................... [ 69%]
+.................................................... [ 74%]
+........................................................................ [ 82%]
+...................................................................... [ 90%]
+..................................................................... [ 97%]
+.....................                                                 [100%]
+=================================== FAILURES ===================================
+_______________ test_http_action_sends_json_and_rejects_redirect _______________
+
+tmp_path = PosixPath('/private/var/folders/zl/gz33qrfs7h1d1r6lvyvr04r80000gn/T/pytest-of-mxjk/pytest-23/test_http_action_sends_json_an0')
+
+    def test_http_action_sends_json_and_rejects_redirect(tmp_path):
+        requests = []
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                requests.append((self.path, json.loads(self.rfile.read(int(self.headers['Content-Length'])))))
+                self.send_response(302 if self.path == '/redirect' else 200)
+                self.send_header('Location', '/unexpected')
+                self.end_headers()
+                self.wfile.write(b'ok')
+            def log_message(self, *args):
+                pass
+>       server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_cogent_hooks.py:106:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+../../../.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/lib/python3.11/socketserver.py:456: in __init__
+    self.server_bind()
+../../../.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/lib/python3.11/http/server.py:140: in server_bind
+    socketserver.TCPServer.server_bind(self)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <http.server.ThreadingHTTPServer object at 0x111f26590>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+
+        May be overridden.
+
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+../../../.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/lib/python3.11/socketserver.py:472: PermissionError
+=============================== warnings summary ===============================
+.venv/lib/python3.11/site-packages/starlette/testclient.py:53
+  <repo>/.venv/lib/python3.11/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_cogent_hooks.py::test_http_action_sends_json_and_rejects_redirect
+1 failed, 912 passed, 12 skipped, 1 warning, 107 subtests passed in 49.12s

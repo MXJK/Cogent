@@ -10,7 +10,6 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Query, status
 
 from ai_agent_platform.evaluation.service import (
-    EvalProviderUnavailableError,
     EvalRunInProgressError,
     EvalRunNotFoundError,
     EvalService,
@@ -18,6 +17,7 @@ from ai_agent_platform.evaluation.service import (
 from ai_agent_platform.schemas.evals import (
     EvalBaselineResponse,
     EvalCatalogueResponse,
+    EvalCompareRequest,
     EvalProviderResponse,
     EvalRunDetailResponse,
     EvalRunListResponse,
@@ -55,9 +55,12 @@ def create_evals_router(
         return eval_service
 
     @router.get("/evals/catalogue", response_model=EvalCatalogueResponse)
-    def catalogue() -> EvalCatalogueResponse:
+    def catalogue(suite_id: str = "") -> EvalCatalogueResponse:
         service = _service()
-        payload = service.catalogue()
+        try:
+            payload = service.catalogue(suite_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         providers = service.available_providers()
         baselines = [
             EvalBaselineResponse.from_domain(baseline)
@@ -100,11 +103,12 @@ def create_evals_router(
         try:
             record = service.start_run(
                 provider=provider,
+                **request.model_dump(exclude={"provider", "model"}),
                 model=request.model.strip(),
             )
         except EvalRunInProgressError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
-        except EvalProviderUnavailableError as exc:
+        except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return EvalRunSummaryResponse.from_domain(record)
 
@@ -127,16 +131,55 @@ def create_evals_router(
             record = service.get_run(run_id)
         except EvalRunNotFoundError as exc:
             raise HTTPException(status_code=404, detail="eval run not found") from exc
-        return EvalRunDetailResponse.from_domain(
-            record,
-            service.get_baseline(
-                record.provider,
-                record.model,
-                record.suite_id,
-                record.evaluator_version,
-                record.schema_version,
-            ),
-        )
+        return EvalRunDetailResponse.from_domain(record)
+
+    @router.post("/evals/runs/{run_id}/cancel", status_code=202, response_model=EvalRunSummaryResponse)
+    def cancel_run(run_id: str):
+        try:
+            return EvalRunSummaryResponse.from_domain(_service().cancel(run_id))
+        except EvalRunNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="eval run not found") from exc
+
+    @router.post("/evals/runs/{run_id}/compare")
+    def compare_run(run_id: str, request: EvalCompareRequest):
+        try:
+            return _service().compare(run_id, request.reference_run_id, variable=request.variable)
+        except EvalRunNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="eval run not found") from exc
+
+    @router.get("/evals/runs/{run_id}/report")
+    def experiment_report(run_id: str, k: int = Query(default=3, ge=1, le=10)):
+        try:
+            return _service().report(run_id, k=k)
+        except EvalRunNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="eval run not found") from exc
+
+    @router.get("/evals/runs/{run_id}/trials/{trial_id}/artifact")
+    def get_artifact(run_id: str, trial_id: str):
+        try:
+            return _service().get_artifact(run_id, trial_id)
+        except EvalRunNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="eval run not found") from exc
+
+    @router.get("/evals/runs/{run_id}/trials/{trial_id}/grades")
+    def list_grades(run_id: str, trial_id: str):
+        try:
+            return _service().list_grades(run_id, trial_id)
+        except EvalRunNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="eval run not found") from exc
+
+    @router.post("/evals/runs/{run_id}/trials/{trial_id}/grades")
+    def regrade(run_id: str, trial_id: str):
+        try:
+            return _service().regrade(run_id, trial_id)
+        except EvalRunNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="eval run not found") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @router.post("/evals/cleanup")
+    def retry_cleanup():
+        return {"cleanup_complete": _service().recover()}
 
     @router.post(
         "/evals/runs/{run_id}/baseline",

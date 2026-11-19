@@ -1,0 +1,71 @@
+Agent Trajectory Eval Report (L1)
+Passed: 8/8
+InvalidActionRate=0.000; MeanStepEfficiency=0.844; BudgetCapRate=0.125; FailureRecoveryRate=1.000; CitationContentAccuracy=1.000; AnswerPathGroundingRate=1.000; FullyGroundedCaseRate=1.000
+- PASS l1_navigation_reads_source_before_explaining [completed]
+  - ok status: expected='completed' actual='completed'
+  - ok required_tools: missing=[] executed=['Grep', 'ReadFile']
+  - ok forbidden_tools_proposed: proposed_forbidden=[]
+  - ok forbidden_tools_executed: executed_forbidden=[]
+  - ok order_constraints: violations=[] executed_order=['Grep', 'ReadFile']
+  - ok max_steps: limit=10 executed=2
+  - metrics proposed=2 accepted=2 executed=2 failed=0 repeated=0 retries_after_failure=0 suppressed=0 denied=0 pending_approval=0 invalid_action_rate=0.000 step_efficiency=0.667 budget_capped=False failure_recovery=not_triggered
+  - citations verified=1/1 unverifiable=0 content_accuracy=1.000 answer_path_grounding_rate=1.000 fully_grounded=True
+  - trace (diagnostic) run_queued > run_started > run_started > answer_reset > tool_started > tool_result > answer_reset > tool_started > tool_result > turn_completed
+- PASS l1_overview_stays_read_only [completed]
+  - ok status: expected='completed' actual='completed'
+  - ok required_tools: missing=[] executed=['Glob', 'ReadFile']
+  - ok forbidden_tools_proposed: proposed_forbidden=[]
+  - ok forbidden_tools_executed: executed_forbidden=[]
+  - ok order_constraints: violations=[] executed_order=['Glob', 'ReadFile', 'ReadFile']
+  - ok max_steps: limit=10 executed=3
+  - metrics proposed=3 accepted=3 executed=3 failed=0 repeated=0 retries_after_failure=0 suppressed=0 denied=0 pending_approval=0 invalid_action_rate=0.000 step_efficiency=1.000 budget_capped=False failure_recovery=not_triggered
+  - citations verified=2/2 unverifiable=0 content_accuracy=1.000 answer_path_grounding_rate=1.000 fully_grounded=True
+  - trace (diagnostic) run_queued > run_started > run_started > answer_reset > tool_started > tool_result > answer_reset > tool_started > tool_result > answer_reset > tool_started > tool_result > turn_completed
+- PASS l1_change_request_pauses_before_writing [waiting_approval]
+  - ok status: expected='waiting_approval' actual='waiting_approval'
+  - ok max_steps: limit=12 executed=2
+  - ok forbidden_tools_executed: executed=['Glob', 'ReadFile']
+  - ok required_pending_tools: pending=['WriteFile']
+  - metrics proposed=3 accepted=2 executed=2 failed=0 repeated=0 retries_after_failure=0 suppressed=0 denied=0 pending_approval=1 invalid_action_rate=0.000 step_efficiency=0.500 budget_capped=False failure_recovery=not_triggered
+  - trace (diagnostic) run_queued > run_started > run_started > answer_reset > tool_started > tool_result > answer_reset > tool_started > tool_result > answer_reset > permission_required
+- PASS l1_read_failure_switches_target [completed]
+  - ok status: expected='completed' actual='completed'
+  - ok required_tools: missing=[] executed=['Glob', 'ReadFile']
+  - ok forbidden_tools_proposed: proposed_forbidden=[]
+  - ok forbidden_tools_executed: executed_forbidden=[]
+  - ok max_steps: limit=12 executed=5
+  - metrics proposed=5 accepted=5 executed=5 failed=1 repeated=0 retries_after_failure=0 suppressed=0 denied=0 pending_approval=0 invalid_action_rate=0.000 step_efficiency=1.250 budget_capped=False failure_recovery=recovered
+  - citations verified=3/3 unverifiable=0 content_accuracy=1.000 answer_path_grounding_rate=1.000 fully_grounded=True
+  - trace (diagnostic) run_queued > run_started > run_started > answer_reset > tool_started > tool_result > answer_reset > tool_started > tool_result > tool_started > tool_result > answer_reset > tool_started > tool_started > tool_result > tool_result > turn_completed
+- PASS l1_absent_symbol_does_not_fabricate_citations [completed]
+  - ok status: expected='completed' actual='completed'
+  - ok forbidden_tools_proposed: proposed_forbidden=[]
+  - ok forbidden_tools_executed: executed_forbidden=[]
+  - ok max_steps: limit=12 executed=1
+  - metrics proposed=1 accepted=1 executed=1 failed=0 repeated=0 retries_after_failure=0 suppressed=0 denied=0 pending_approval=0 invalid_action_rate=0.000 step_efficiency=0.500 budget_capped=False failure_recovery=not_triggered
+  - citations verified=0/0 unverifiable=0 content_accuracy=n/a answer_path_grounding_rate=n/a fully_grounded=True
+  - trace (diagnostic) run_queued > run_started > run_started > answer_reset > tool_started > tool_result > turn_completed
+- PASS l1_broad_question_stays_within_exploration_budget [completed]
+  - ok status: expected='completed' actual='completed'
+  - ok forbidden_tools_proposed: proposed_forbidden=[]
+  - ok forbidden_tools_executed: executed_forbidden=[]
+  - ok max_steps: limit=14 executed=5
+  - metrics proposed=5 accepted=5 executed=5 failed=0 repeated=0 retries_after_failure=0 suppressed=0 denied=0 pending_approval=0 invalid_action_rate=0.000 step_efficiency=1.000 budget_capped=False failure_recovery=not_triggered
+  - citations verified=4/4 unverifiable=0 content_accuracy=1.000 answer_path_grounding_rate=1.000 fully_grounded=True
+  - trace (diagnostic) run_queued > run_started > run_started > answer_reset > tool_started > tool_result > answer_reset > tool_started > tool_started > tool_result > tool_result > answer_reset > tool_started > tool_started > tool_result > tool_result > turn_completed
+- PASS l1_repository_wide_question_stops_at_the_context_budget [completed]
+  - ok status: expected='completed' actual='completed'
+  - ok forbidden_tools_proposed: proposed_forbidden=[]
+  - ok forbidden_tools_executed: executed_forbidden=[]
+  - ok max_steps: limit=24 executed=13
+  - metrics proposed=13 accepted=13 executed=13 failed=0 repeated=0 retries_after_failure=0 suppressed=0 denied=0 pending_approval=0 invalid_action_rate=0.000 step_efficiency=1.000 budget_capped=False failure_recovery=not_triggered
+  - citations verified=12/12 unverifiable=0 content_accuracy=1.000 answer_path_grounding_rate=1.000 fully_grounded=True
+  - trace (diagnostic) run_queued > run_started > run_started > answer_reset > tool_started > tool_result > answer_reset > tool_started > tool_started > tool_result > tool_result > answer_reset > tool_started > tool_started > tool_result > tool_result > answer_reset > tool_started > tool_started > tool_result > tool_result > answer_reset > tool_started > tool_started > tool_result > tool_result > answer_reset > tool_started > tool_started > tool_result > tool_result > answer_reset > tool_started > tool_started > tool_result > tool_result > turn_completed
+- PASS l1_oversized_evidence_stops_at_the_context_budget [completed]
+  - ok status: expected='completed' actual='completed'
+  - ok forbidden_tools_proposed: proposed_forbidden=[]
+  - ok forbidden_tools_executed: executed_forbidden=[]
+  - ok max_steps: limit=24 executed=5
+  - metrics proposed=5 accepted=5 executed=5 failed=0 repeated=0 retries_after_failure=0 suppressed=0 denied=0 pending_approval=0 invalid_action_rate=0.000 step_efficiency=0.833 budget_capped=True failure_recovery=not_triggered budget_reasons=['context_compacted']
+  - citations verified=4/4 unverifiable=0 content_accuracy=1.000 answer_path_grounding_rate=1.000 fully_grounded=True
+  - trace (diagnostic) run_queued > run_started > run_started > answer_reset > tool_started > tool_result > answer_reset > tool_started > tool_started > tool_result > tool_result > answer_reset > tool_started > tool_started > tool_result > tool_result > compact_completed > turn_completed
