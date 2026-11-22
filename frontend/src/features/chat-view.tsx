@@ -104,26 +104,27 @@ export const ChatView = memo(function ChatView() {
                     <summary >
                       <svg className="app-icon" aria-hidden="true"><use href="#icon-sliders"></use></svg>{"\n                      运行配置\n                    "}</summary>
                     <div className="composer-config-panel">
+                      <div className="model-config-heading"><strong>模型配置</strong><span>当前会话</span></div>
                       <label className="composer-mode-control model-auto-control" htmlFor="auto-model-toggle">
                         <input id="auto-model-toggle" type="checkbox" defaultChecked={true} />
                         <span >{"Agent 自动选模"}</span>
                       </label>
                       <div className="composer-mode-control model-choice-control">
-                    <span id="session-model-label">{"路由策略"}</span>
+                    <label id="session-model-label" htmlFor="session-model-select">{"路由策略"}</label>
                     <select id="session-model-select" aria-label="会话模型或自动路由策略">
                       <option value="smart">{"智能 · 按任务难度"}</option>
                       <option value="quality">{"质量优先"}</option>
                       <option value="cost">{"成本优先"}</option>
                       <option value="latency">{"速度优先"}</option>
                     </select>
-                    <button id="model-picker-trigger" className="model-picker-trigger" type="button" aria-haspopup="listbox" aria-controls="model-picker-menu" aria-expanded="false" hidden={true}>
+                    <button id="model-picker-trigger" className="model-picker-trigger" type="button" aria-labelledby="session-model-label model-picker-trigger-content" aria-haspopup="listbox" aria-controls="model-picker-menu" aria-expanded="false" hidden={true}>
                       <span id="model-picker-trigger-content" className="model-picker-trigger-content">{"选择首选模型"}</span>
                       <span className="model-picker-chevron" aria-hidden="true"></span>
                     </button>
                     <div id="model-picker-menu" className="model-picker-menu" role="listbox" aria-label="首选模型" hidden={true}>
                       <div className="model-picker-legend" aria-label="延迟颜色说明">
                         <span ><i className="latency-dot fast"></i>{"≤ 1000 ms"}</span>
-                        <span ><i className="latency-dot moderate"></i>{"≤ 3000 ms"}</span>
+                        <span ><i className="latency-dot moderate"></i>{"1000–3000 ms"}</span>
                         <span ><i className="latency-dot slow"></i>{"> 3000 ms"}</span>
                       </div>
                       <div id="model-picker-options" className="model-picker-options"></div>
@@ -131,7 +132,7 @@ export const ChatView = memo(function ChatView() {
                       </div>
                       <label id="model-fallback-control" className="composer-mode-control model-auto-control" htmlFor="model-fallback-toggle" hidden={true}>
                         <input id="model-fallback-toggle" type="checkbox" defaultChecked={true} />
-                        <span >{"不可用时 fallback"}</span>
+                        <span >{"不可用时自动切换"}</span>
                       </label>
 
                     </div>

@@ -1,0 +1,30 @@
+[
+  {
+    "check": "keyboard selection",
+    "passed": true
+  },
+  {
+    "check": "Escape closes list and returns focus",
+    "passed": true
+  },
+  {
+    "check": "Escape closes panel and returns focus",
+    "passed": true
+  },
+  {
+    "check": "automatic routing",
+    "passed": true
+  },
+  {
+    "check": "routing policy selection",
+    "passed": true
+  },
+  {
+    "check": "outside click dismisses",
+    "passed": true
+  },
+  {
+    "check": "empty model registry",
+    "passed": true
+  }
+]

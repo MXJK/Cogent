@@ -72,6 +72,41 @@ export function auditEventMatches(event, filter) {
   return false;
 }
 
+export function projectTraceEvents(events, run) {
+  const rows = [];
+  let answerGroups = [];
+  for (const event of events) {
+    if (event.type === "answer_delta") {
+      let group = rows.at(-1);
+      if (group?.type !== "answer_group" || group.cleared) {
+        group = {
+          type: "answer_group",
+          sequence: event.sequence ?? event.step,
+          answerFragments: [],
+        };
+        answerGroups.push(group);
+        rows.push(group);
+      }
+      group.answerFragments.push(event.output?.text ?? "");
+      group.lastSequence = event.sequence ?? event.step;
+      continue;
+    }
+    if (event.type === "answer_reset" && answerGroups.length) {
+      for (const group of answerGroups) group.cleared = true;
+      answerGroups = [];
+      // The summary row carries the reset; raw events still show its exact position.
+      continue;
+    }
+    rows.push(event);
+  }
+  const answer = run?.result?.answer ?? run?.answer;
+  if (run?.status === "completed" && typeof answer === "string" && answerGroups.length === 1) {
+    const group = answerGroups[0];
+    group.finalAnswer = group.answerFragments.join("").trim() === answer.trim();
+  }
+  return rows;
+}
+
 export function auditEventCategory(event) {
   const type = String(event.type || "");
   if (type.includes("error") || type.includes("failed") || event.output?.ok === false) return "error";
@@ -82,6 +117,10 @@ export function auditEventCategory(event) {
 }
 
 export function auditEventTitle(event) {
+  if (event.type === "answer_group") {
+    if (event.cleared) return "临时输出已清空";
+    return event.finalAnswer ? "最终回答" : "回答输出";
+  }
   const output = event.output || {};
   const labels = {
     run_queued: "Run 已进入队列",
@@ -175,6 +214,7 @@ export function buildAuditEvents(run, storedEvents) {
 }
 
 export function auditEventSummary(event) {
+  if (event.type === "answer_group") return `${formatTokenCount(event.answerFragments.length)} 个文本片段`;
   const output = event.output || {};
   if (event.type === "tool_selected") {
     return [output.call_id, output.source].filter(Boolean).join(" · ") || "已记录工具与参数";
@@ -193,13 +233,32 @@ export function auditEventSummary(event) {
 
 export const AUDIT_PAGE_SIZE = 100;
 
+function auditSequenceLabel(event) {
+  return event.lastSequence !== undefined && event.lastSequence !== event.sequence
+    ? `#${event.sequence}–#${event.lastSequence}`
+    : `#${event.sequence}`;
+}
+
+function renderExpandedAuditPayload(item) {
+  const details = item.querySelector("details");
+  if (!details.open || details.dataset.loaded) return;
+  const event = item.auditEvent;
+  details.querySelector("code").textContent = event.answerFragments
+    ? event.answerFragments.join("")
+    : jsonPretty(event.output);
+  details.dataset.loaded = "true";
+}
+
 export function renderAuditTimeline() {
   const list = $("trace-audit-timeline");
-  const visible = state.auditEvents.filter((event) => auditEventMatches(event, state.auditCategory));
+  const rows = state.auditRawEvents
+    ? state.auditStoredEvents
+    : projectTraceEvents(state.auditEvents, state.auditRunBody);
+  const visible = rows.filter((event) => auditEventMatches(event, state.auditCategory));
   const pages = Math.max(1, Math.ceil(visible.length / AUDIT_PAGE_SIZE));
   state.auditPage = Math.min(state.auditPage, pages - 1);
   const start = state.auditPage * AUDIT_PAGE_SIZE;
-  $("trace-audit-visible-count").textContent = `${visible.length} 条`;
+  $("trace-audit-visible-count").textContent = `${visible.length} 条${state.auditRawEvents ? "事件" : "记录"}`;
   $("trace-audit-page-label").textContent = `${state.auditPage + 1} / ${pages} 页`;
   $("trace-audit-prev").disabled = state.auditPage === 0;
   $("trace-audit-next").disabled = state.auditPage >= pages - 1;
@@ -210,8 +269,25 @@ export function renderAuditTimeline() {
     return;
   }
   for (const event of visible.slice(start, start + AUDIT_PAGE_SIZE)) {
-    const key = `${state.auditRunId}:${event.reconstructed ? "reconstructed" : "stored"}:${event.sequence}`;
+    const isAnswerGroup = event.type === "answer_group";
+    const source = isAnswerGroup ? "group" : event.reconstructed ? "reconstructed" : "stored";
+    const key = `${state.auditRunId}:${source}:${event.sequence}`;
     const previous = existing.get(key);
+    if (previous && isAnswerGroup) {
+      const prior = previous.auditEvent;
+      previous.auditEvent = event;
+      if (prior.cleared !== event.cleared || prior.finalAnswer !== event.finalAnswer) {
+        previous.querySelector("h3").textContent = auditEventTitle(event);
+      }
+      if (prior.lastSequence !== event.lastSequence || prior.answerFragments.length !== event.answerFragments.length) {
+        previous.querySelector(".trace-audit-sequence").textContent = auditSequenceLabel(event);
+        previous.querySelector("article > p").textContent = auditEventSummary(event);
+        delete previous.querySelector("details").dataset.loaded;
+        renderExpandedAuditPayload(previous);
+      }
+      items.push(previous);
+      continue;
+    }
     if (previous && (previous.auditEvent === event || (event.reconstructed && jsonPretty(previous.auditEvent) === jsonPretty(event)))) {
       items.push(previous);
       continue;
@@ -222,39 +298,35 @@ export function renderAuditTimeline() {
     item.auditKey = key;
     item.auditEvent = event;
     const payload = event.output || {};
-    const hasPayload = Object.keys(payload).length > 0;
+    const hasPayload = isAnswerGroup || Object.keys(payload).length > 0;
+    const payloadLabel = isAnswerGroup ? "查看合并文本"
+      : event.type === "tool_selected" ? "查看精确参数" : "查看完整事件数据";
     item.innerHTML = `
       <span class="trace-audit-marker" aria-hidden="true"></span>
       <article>
         <header>
           <div>
-            <span class="trace-audit-event-kind">${escapeHtml(auditEventCategoryLabel(event))}</span>
+            <span class="trace-audit-event-kind">${isAnswerGroup ? "模型输出" : escapeHtml(auditEventCategoryLabel(event))}</span>
             <h3>${escapeHtml(auditEventTitle(event))}</h3>
           </div>
-          <span class="trace-audit-sequence">#${escapeHtml(event.sequence)}</span>
+          <span class="trace-audit-sequence">${escapeHtml(auditSequenceLabel(event))}</span>
         </header>
         <p>${escapeHtml(auditEventSummary(event))}</p>
-        <div class="trace-audit-event-meta">
+        ${isAnswerGroup ? "" : `<div class="trace-audit-event-meta">
           <span>${escapeHtml(humanizeStatus(event.status))}</span>
           ${event.node ? `<span>${escapeHtml(event.node)}</span>` : ""}
           ${event.reconstructed ? "<span>由 Run 结果补录</span>" : ""}
-        </div>
+        </div>`}
         ${hasPayload ? `
           <details class="trace-audit-payload">
-            <summary>${event.type === "tool_selected" ? "查看精确参数" : "查看完整事件数据"}</summary>
+            <summary>${payloadLabel}</summary>
             <pre><code></code></pre>
           </details>
         ` : ""}
       </article>
     `;
     const details = item.querySelector("details");
-    if (details) {
-      listen(details, "toggle", () => {
-        if (!details.open || details.dataset.loaded) return;
-        details.querySelector("code").textContent = jsonPretty(payload);
-        details.dataset.loaded = "true";
-      });
-    }
+    if (details) listen(details, "toggle", () => renderExpandedAuditPayload(item));
     items.push(item);
   }
   // Keep unchanged rows attached so polling preserves focus and expanded payloads.
@@ -293,7 +365,7 @@ export function renderAuditDetail() {
   const toolEvents = state.auditEvents.filter((event) => event.type === "tool_selected");
   const approvals = state.auditEvents.filter((event) => event.type.startsWith("approval_"));
   const errors = state.auditEvents.filter((event) => auditEventMatches(event, "error"));
-  $("trace-count-events").textContent = formatTokenCount(state.auditEvents.length);
+  $("trace-count-events").textContent = formatTokenCount(state.auditStoredEvents.length);
   $("trace-count-tools").textContent = formatTokenCount(toolEvents.length);
   $("trace-count-approvals").textContent = formatTokenCount(approvals.length);
   $("trace-count-errors").textContent = formatTokenCount(errors.length);
@@ -383,13 +455,17 @@ export async function loadAuditRun(runId, options = {}) {
   }
 }
 
-export async function loadAuditRuns() {
+export async function loadAuditRuns({ runId } = {}) {
   const button = $("refresh-trace-audit-btn");
   button.disabled = true;
   $("trace-run-list").setAttribute("aria-busy", "true");
   try {
     const body = await fetchJson("/agent/runs?limit=50");
     state.auditRuns = body.runs || [];
+    if (runId) {
+      await loadAuditRun(runId);
+      return;
+    }
     if (!state.auditRuns.some((run) => run.run_id === state.auditRunId)) {
       state.auditRunId = state.auditRuns[0]?.run_id || "";
       state.auditRunBody = null;

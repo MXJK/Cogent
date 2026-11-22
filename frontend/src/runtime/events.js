@@ -80,6 +80,11 @@ export function bindEvents() {
     state.auditPage += 1;
     renderAuditTimeline();
   });
+  listen($("trace-audit-raw-events"), "change", (event) => {
+    state.auditRawEvents = event.target.checked;
+    state.auditPage = 0;
+    renderAuditTimeline();
+  });
   listen($("trace-run-search"), "input", renderAuditRuns);
   listen($("trace-run-status-filter"), "change", renderAuditRuns);
   listen($("trace-run-list"), "click", (event) => {

@@ -1,12 +1,27 @@
 import { useState, useSyncExternalStore } from 'react';
 import { inspector, inspectorSelection } from '../lib/inspector';
 import { humanizeStatus } from '../runtime/feedback.js';
-import { auditEventTitle } from '../runtime/audit.js';
+import { AUDIT_PAGE_SIZE, auditEventSummary, auditEventTitle, projectTraceEvents } from '../runtime/audit.js';
 import { changeSetFileStats, chatContentForRun, handleInlineChangeAction } from '../runtime/checkpoints.js';
 import { openCheckpointHistory } from '../runtime/runs.js';
 import { switchView } from '../runtime/navigation.js';
 
 const tabs = [['changes', '变更'], ['trace', 'Trace'], ['context', '上下文']];
+
+function InspectorTraceRow({ event }: { event: ReturnType<typeof projectTraceEvents>[number] }) {
+  const [expanded, setExpanded] = useState(false);
+  const isAnswerGroup = event.type === 'answer_group';
+  return <li>
+    <details onToggle={toggle => setExpanded(toggle.currentTarget.open)}>
+      <summary>
+        <span>{auditEventTitle(event)}</span>
+        <small>{isAnswerGroup ? auditEventSummary(event) : event.type || event.status || ''}</small>
+      </summary>
+      {expanded && <pre>{isAnswerGroup ? event.answerFragments.join('') : JSON.stringify(event, null, 2)}</pre>}
+    </details>
+  </li>;
+}
+
 export function RunInspector() {
   const data = useSyncExternalStore(inspector.subscribe, inspector.getSnapshot);
   const selection = useSyncExternalStore(inspectorSelection.subscribe, inspectorSelection.getSnapshot);
@@ -20,6 +35,7 @@ export function RunInspector() {
   let visiblePatch = blocks.length > 1 ? blocks.filter(block => block.includes(`b/${path}\n`) || block.includes(`a/${path}\n`)).join('') : patch;
   if (blocks.length === 1 && files.length > 1) visiblePatch = patch.split(/(?=^--- )/m).filter(block => block.includes(`b/${path}\n`) || block.startsWith(`--- a/${path}\n`)).join('');
   const events = data.body?.stream_events?.length ? data.body.stream_events : (data.body?.trace?.length ? data.body.trace : data.body?.result?.trace || []);
+  const traceRows = projectTraceEvents(events, data.body);
   const change = data.changes;
   const live = change && ['direct', 'worktree'].includes(change.apply_mode) && change.status === 'applied' && files.length > 0 && files.every((file: any) => Object.hasOwn(change.validation_summary?.post_write_file_hashes || {}, file.path));
   async function act(action: string) {
@@ -56,8 +72,16 @@ export function RunInspector() {
       {data.run && <button className="button ghost inspector-checkpoints" type="button" onClick={() => void openCheckpointHistory(data.run)}>查看检查点</button>}
     </section>
     <section id="inspector-trace" role="tabpanel" aria-labelledby="inspector-tab-trace" hidden={selection.tab !== 'trace'}>
-      {!data.run ? <p className="inspector-empty">开始任务后显示执行详情</p> : <><p className="inspector-note">当前运行最近 100 条事件；完整记录见审计。</p><ol className="inspector-events">{events.slice(-100).map((event: any, index: number) => <li key={`${data.run}-${event.id || index}`}><details><summary><span>{auditEventTitle(event)}</span><small>{event.type || event.status || ''}</small></summary><pre>{JSON.stringify(event, null, 2)}</pre></details></li>)}</ol>{!events.length && <p className="inspector-empty">等待执行事件。</p>}</>}
-      <button className="button ghost" type="button" onClick={() => switchView('trace-audit')}>打开完整审计</button>
+      {!data.run ? <p className="inspector-empty">开始任务后显示执行详情</p> : <>
+        {traceRows.length > AUDIT_PAGE_SIZE && <p className="inspector-note">显示最近 {AUDIT_PAGE_SIZE} 条执行记录。</p>}
+        <ol className="inspector-events">
+          {traceRows.slice(-AUDIT_PAGE_SIZE).map((event, index) => (
+            <InspectorTraceRow key={`${data.run}-${event.sequence ?? event.step ?? event.id ?? index}`} event={event} />
+          ))}
+        </ol>
+        {!traceRows.length && <p className="inspector-empty">等待执行事件。</p>}
+      </>}
+      <button className="button ghost" type="button" onClick={() => switchView('trace-audit', true, { auditRunId: data.run })}>打开完整审计</button>
     </section>
     <section id="inspector-context" role="tabpanel" aria-labelledby="inspector-tab-context" hidden={selection.tab !== 'context'}><dl className="inspector-context"><div><dt>工作区</dt><dd>{data.workspace || '未选择工作区'}</dd></div><div><dt>模型 / 策略</dt><dd>{data.model || '默认配置'}</dd></div><div><dt>权限模式</dt><dd>{data.permission || '逐次确认'}</dd></div><div><dt>上下文用量</dt><dd>{data.budget || '暂无数据'}</dd></div></dl><p className="inspector-note">配置不等于实际 Prompt。用量沿用服务端计数与已有估算；未提供已注入文件清单。</p></section>
   </div>;

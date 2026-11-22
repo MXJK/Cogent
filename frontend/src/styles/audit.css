@@ -337,6 +337,7 @@
 
 .trace-audit-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -344,6 +345,32 @@
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 12px;
+}
+
+.trace-audit-display-options {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.trace-audit-display-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.trace-audit-display-options input {
+  width: 14px;
+  height: 14px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  cursor: inherit;
 }
 
 .trace-audit-category-filter {

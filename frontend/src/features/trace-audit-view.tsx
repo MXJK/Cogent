@@ -61,7 +61,7 @@ export const AuditView = memo(function AuditView() {
                 </dl>
 
                 <div className="trace-audit-counts" aria-label="Trace 摘要">
-                  <span ><strong id="trace-count-events">{"0"}</strong>{"事件"}</span>
+                  <span ><strong id="trace-count-events">{"0"}</strong>{"已记录事件"}</span>
                   <span ><strong id="trace-count-tools">{"0"}</strong>{"工具"}</span>
                   <span ><strong id="trace-count-approvals">{"0"}</strong>{"审批"}</span>
                   <span ><strong id="trace-count-errors">{"0"}</strong>{"错误"}</span>
@@ -75,7 +75,13 @@ export const AuditView = memo(function AuditView() {
                     <button type="button" data-audit-filter="approval" aria-pressed="false">{"审批"}</button>
                     <button type="button" data-audit-filter="error" aria-pressed="false">{"错误"}</button>
                   </div>
-                  <span id="trace-audit-visible-count">{"0 条"}</span>
+                  <div className="trace-audit-display-options">
+                    <label>
+                      <input id="trace-audit-raw-events" type="checkbox" />
+                      原始事件
+                    </label>
+                    <span id="trace-audit-visible-count">0 条记录</span>
+                  </div>
                 </div>
 
                 <nav className="trace-audit-pagination" aria-label="审计事件分页">

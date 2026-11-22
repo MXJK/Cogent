@@ -1,0 +1,34 @@
+[
+  {
+    "theme": "dark",
+    "width": 1280,
+    "height": 800,
+    "inViewport": true,
+    "fallbackVisible": true,
+    "overflow": false
+  },
+  {
+    "theme": "dark",
+    "width": 375,
+    "height": 812,
+    "inViewport": true,
+    "fallbackVisible": true,
+    "overflow": false
+  },
+  {
+    "theme": "light",
+    "width": 1280,
+    "height": 800,
+    "inViewport": true,
+    "fallbackVisible": true,
+    "overflow": false
+  },
+  {
+    "theme": "light",
+    "width": 375,
+    "height": 812,
+    "inViewport": true,
+    "fallbackVisible": true,
+    "overflow": false
+  }
+]

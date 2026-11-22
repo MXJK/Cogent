@@ -29,6 +29,48 @@ it('clears details for a pending or different session, retains a user-selected t
   expect(inspector.getSnapshot().run).toBe('');
 });
 
+it('keeps tool activity in the inspector before a long streamed answer and opens audit for that Run', async () => {
+  const { container, getByRole, findByText } = render(<Workbench />);
+  const runId = 'run-with-long-answer';
+  const fragments = Array.from({ length: 130 }, (_, index) => ({
+    sequence: index + 2, type: 'answer_delta', output: { text: '片段' },
+  }));
+  const events = [{ sequence: 1, type: 'tool_started', output: { name: 'ReadFile' } }, ...fragments];
+  const run = { run_id: runId, status: 'completed', result: { answer: '片段'.repeat(130) } };
+  const previousAudit = {
+    auditRuns: state.auditRuns, auditRunId: state.auditRunId, auditRunBody: state.auditRunBody,
+    auditCursor: state.auditCursor, auditEvents: state.auditEvents, auditStoredEvents: state.auditStoredEvents,
+  };
+  Object.assign(state, {
+    conversationId: 'trace-session', latestRunConversationId: 'trace-session', latestRunId: runId,
+    latestRunBody: { ...run, stream_events: events }, auditRuns: [], auditRunId: 'other-run',
+  });
+  const request = vi.fn(async (url: string) => {
+    const payload = url.includes('/events?') ? { events }
+      : url.includes('?limit=50') ? { runs: [{ run_id: 'other-run' }] }
+      : run;
+    return new Response(JSON.stringify(payload));
+  });
+  vi.stubGlobal('fetch', request);
+  try {
+    act(() => {
+      setInspectorVisible(true);
+      inspectorSelection.set({ tab: 'trace', path: '' });
+      syncRunInspector();
+    });
+    const rows = container.querySelectorAll('.inspector-events li');
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('开始工具 · ReadFile');
+    expect(rows[1].textContent).toContain('最终回答130 个文本片段');
+    fireEvent.click(getByRole('button', { name: '打开完整审计' }));
+    await findByText(runId, { selector: '#trace-audit-run-id' });
+    expect(request.mock.calls.some(([url]) => url.includes(`/agent/runs/${runId}/events?`))).toBe(true);
+  } finally {
+    Object.assign(state, previousAudit);
+    vi.unstubAllGlobals();
+  }
+});
+
 it('keeps a composer and provider draft mounted across theme and section changes', () => {
   const { container } = render(<Workbench />);
   const input = container.querySelector<HTMLTextAreaElement>('#chat-message-input')!;

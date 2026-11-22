@@ -18,6 +18,7 @@ export const state = {
   auditCursor: 0,
   auditPage: 0,
   auditCategory: "all",
+  auditRawEvents: false,
   auditPollTimer: null,
   auditRequestGeneration: 0,
   latestRunId: "",

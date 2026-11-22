@@ -80,7 +80,7 @@ export function updateMobileMoreState() {
   }
 }
 
-export function switchView(viewName, updateHash = true) {
+export function switchView(viewName, updateHash = true, { auditRunId } = {}) {
   const normalizedView = viewName === "agent"
     ? "chat"
     : (viewName === "mcp" ? "tools" : viewName);
@@ -127,9 +127,10 @@ export function switchView(viewName, updateHash = true) {
     loadEvalDashboard().catch((error) => showToast(humanizeError(error), "error"));
   }
   if (normalizedView === "trace-audit") {
-    const refresh = state.auditRuns.length && state.auditRunId
-      ? loadAuditRun(state.auditRunId, { silent: true })
-      : loadAuditRuns();
+    const runId = auditRunId || state.auditRunId;
+    const refresh = state.auditRuns.length && runId
+      ? loadAuditRun(runId, { silent: !auditRunId })
+      : loadAuditRuns({ runId: auditRunId });
     refresh.catch((error) => showToast(humanizeError(error), "error"));
   }
 }
