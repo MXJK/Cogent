@@ -228,10 +228,10 @@ in the app's own state volume, and the container image carries only
 `ai_agent_platform`, not `evals/`. That is why the analysis modules live in
 `ai_agent_platform/evaluation/` and this directory only holds the CLI.
 
-Open the **评测** page in the UI, pick an enabled provider/model pair, and run.
-The page shows metric direction and denominator hints, token/time totals and
-per-case averages, proposed/executed/suppressed counts, the three citation
-metrics, alerts, history, and per-case call/evidence details.
+Evaluations are backend- and CLI-only and are not exposed as a frontend workbench
+page. Submit an enabled provider/model pair through `/api/v1/evals` and inspect
+run summaries, token/time diagnostics, proposed/executed/suppressed counts,
+citation metrics, alerts, history, and per-trial artifacts via the API.
 
 The API base is `/api/v1/evals`.
 
@@ -285,8 +285,8 @@ See [the P3 contract](p3/README.md) for API selection, metrics, immutable snapsh
 trusted oracle limits, deterministic interactions and diagnostic Judge import.
 `GET /api/v1/evals/catalogue?suite_id=cogent_tasks_v1` exposes 30 tasks;
 `POST /api/v1/evals/runs` accepts that suite and `split=dev|holdout` (dev default).
-No additional database migration is introduced by P3. At P3 delivery the app UI remained
-the L1 workbench; P4 now adds task-dev suite selection to the UI, with holdout still explicit through the API.
+No additional database migration is introduced by P3. Evaluations have no frontend
+page; suites and splits are selected through the backend API or CLI scripts.
 
 ```bash
 .venv/bin/python evals/verify_task_oracles.py
@@ -300,8 +300,8 @@ are pending; real-provider task runs are blocked until exact TaskSpecs are revie
 ## P4 repeated experiments
 
 See [P4.md](P4.md) for report/compare APIs, controlled-variable rules, task-cluster
-intervals, pass^k/pass@k, costs/coverage and the fake dev pilot. The workbench now
-supports suite/repetition selection and task-quality reporting with lazy artifact
-details. `run_repeated_pilot.py --output /tmp/new-p4-pilot` runs two isolated fake
+intervals, pass^k/pass@k, costs/coverage and the fake dev pilot. Suite/repetition
+selection, structured task-quality reports, and trial artifacts are served via
+`/api/v1/evals`. `run_repeated_pilot.py --output /tmp/new-p4-pilot` runs two isolated fake
 20-task dev suites at three repeats through the existing EvalService. It does not
 read reference solutions or invoke paid models. Evidence is saved per trial.

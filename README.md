@@ -12,6 +12,8 @@ Web 工作台与终端客户端连接同一个服务，Python SDK 复用 QuerySe
 
 `v0.2.0` · `Python 3.10+ / FastAPI` · `React / TypeScript / Vite` · `PostgreSQL / Qdrant`
 
+Web 工作台默认使用简体中文。打开侧栏顶部的地球图标菜单，选择 **English** 即可切换为英文。切换会重新加载当前页面，浏览器会记住选择并恢复对话输入框草稿。
+
 ## 页面预览
 
 **对话与执行详情** — 在同一工作台中选择模型和权限，查看任务状态、变更、Trace 与上下文。
@@ -55,7 +57,8 @@ Web 工作台与终端客户端连接同一个服务，Python SDK 复用 QuerySe
 | **工具与扩展** | MCP 工具、项目/用户级 Skill 与 slash command 共用权限链；可配置生命周期 Hook，执行提示注入、命令、HTTP 通知或工具拒绝。 |
 | **上下文与记忆** | 分层项目指令、Markdown 用户/项目记忆、会话恢复及 Token 预算；长期文件记忆与会话记录各有明确边界。 |
 | **独立 RAG** | 文档摄取、混合检索、引用与评测独立于 Coding Agent 上下文，使用单独的知识库管理入口。 |
-| **执行可观测性** | 当前 Run 详情、完整 Trace 审计、用量账本与评测入口，支持从界面回看执行过程。 |
+| **执行可观测性** | 当前 Run 详情、完整 Trace 审计与用量账本，支持从界面回看执行过程；评测通过后端 API 与 CLI 运行。 |
+| **原生多租户与 MaaS** | 可选 `tenant_token` 认证、租户级模型/工作区/会话/Run/记忆隔离，以及基于双副本内部 Go 网关的跨副本 Redis 准入、P2C 调度、健康摘除与幂等计量。 |
 
 ## 快速开始
 
@@ -94,6 +97,20 @@ docker compose -f docker-compose.yml ps
 Compose 将宿主机 `~/.cogent` 挂载到容器，保留用户级记忆、Skills、Agent 定义和团队数据；
 模型凭据加密存储于私有持久卷。完整配置见[技术参考](docs/reference.zh-CN.md)。
 
+### 原生多租户与内部 Go MaaS 推理网关
+
+启用 `AUTH_MODE=tenant_token` 与 `maas` Compose profile 后，平台管理员（`COGENT_ADMIN_TOKEN`）可在 Web 工作台「租户与 MaaS」页面或管理 API 中发布模型实例池、创建 Cogent 租户、分配可用 MaaS 模型与工作区角色、设置每租户限流配额并签发 `cgt_...` 租户凭证（数据库仅存 SHA-256 摘要，吊销即时生效）；各租户的会话、Run/Trace、文件记忆与用量严格隔离。两个 Go 网关副本仅在容器内网暴露 `POST /internal/v1/chat/completions`（通过 `X-Maas-Internal-Secret` 与 `X-Cogent-Tenant-ID` 鉴权，不向宿主机暴露推理端口），共享 Redis 原子执行每租户 RPM、预估 TPM 按实结算与带 TTL 的并发租约（Redis 不可用时推理 fail-closed 返回 `503`），支持默认 P2C（Envoy Least Request）与轮询（`round_robin`）调度、实例级连续失败摘除与单请求半开探测恢复、PostgreSQL 按请求与尝试幂等落账，并由 Cogent 控制面聚合网关健康与 Prometheus 0.0.4 指标。以下命令启动独立 2 内部网关 / 3 可控实例演示环境，运行多租户隔离、工作台计量、跨副本准入/故障回收与现场演示：
+
+```bash
+docker compose -p cogent-maas-demo -f docker-compose.yml -f examples/maas/compose.demo.yml --profile maas up -d --wait
+.venv/bin/python examples/maas/tenant_demo.py
+.venv/bin/python examples/maas/workbench_demo.py
+.venv/bin/python examples/maas/admission_demo.py --compose-project cogent-maas-demo
+.venv/bin/python examples/maas/live_demo.py
+```
+
+在本机 `18000` 端口打开工作台，点击顶栏身份胶囊输入管理员 Token（演示默认 `cogent-demo-admin-token-2026`）或签发的 `cgt_...` 租户凭证即可切换身份并查看实时配额与推理池状态。完整操作说明见[租户与 MaaS 指南](examples/maas/README.md)，本机协议夹具条件下的 RR vs P2C 对照压测、摘除恢复与原始数据见[调度与故障验收报告](docs/verification/maas-gateway-2026-12-02.md)。
+
 ## 终端使用
 
 CLI 是同一后端的 HTTP/SSE 客户端，可使用 TUI、REPL 或单次输出模式。
@@ -107,7 +124,7 @@ uv run cogent --workspace-id <workspace-id> --print "解释这个项目的入口
 ```
 
 将 `<workspace-id>` 替换为已登记的工作区 ID。默认 API 地址为
-`http://127.0.0.1:8000/api/v1`，可通过 `COGENT_API_URL` 或 `--api-url` 修改。
+`http://127.0.0.1:8000/api/v1`，可通过 `COGENT_API_URL` 或 `--api-url` 修改；当服务端启用 `AUTH_MODE=tenant_token` 时，可通过 `COGENT_API_KEY` 或 `--api-key` 传入租户 `cgt_...` 凭证或管理员 Token。
 
 在 TUI 或 `uv run cogent repl` 中使用 `/models` 管理选模，使用 `/permissions` 切换下一次
 Run 的权限模式；TUI 也支持 Shift+Tab。Provider API Key 统一在网页模型管理中录入。
@@ -120,11 +137,15 @@ flowchart LR
     Web[React 工作台] --> API[FastAPI · HTTP / SSE]
     CLI[终端 TUI / REPL] --> API
     API --> Query[QueryService]
-    SDK[Python SDK] --> Query
+    SDK[嵌入式 Agent SDK] --> Query
+    Models -->|已发布 MaaS 模型| Go[内部 Go MaaS 数据面 · 双副本]
+    Go --> Upstream[Chat Completions 实例池]
+    Go --> Redis[(Redis · 租户准入 / 租约)]
+    Go --> State
     Query --> Agent[CogentRuntime]
     Agent --> Tools[工作区工具 / MCP / Skills]
     Agent --> Models[模型路由 / Provider]
-    Query --> State[(PostgreSQL · Run / Event / Session)]
+    Query --> State[(PostgreSQL · 租户 / Run / Session)]
     API --> RAG[独立 RAG 服务]
     RAG --> Vector[(Qdrant · 文档向量)]
 ```
@@ -136,15 +157,16 @@ PostgreSQL 保存结构化状态、Qdrant 保存知识库向量，后台任务�
 | 目录 | 职责 |
 | --- | --- |
 | [`frontend/`](frontend/) | React 页面、组件、主题与领域控制器 |
-| [`ai_agent_platform/`](ai_agent_platform/) | API、QueryService、Cogent 内核、模型/工具/RAG 集成 |
+| [`ai_agent_platform/`](ai_agent_platform/) | API、QueryService、Cogent 内核、原生多租户管理与模型/工具/RAG 集成 |
+| [`maas-gateway/`](maas-gateway/) | 内部 Go MaaS 推理数据面（跨副本准入、P2C/RR 调度、健康摘除、计量与 Prometheus 指标） |
 | [`tests/`](tests/) / [`evals/`](evals/) | 自动化测试与 Agent 评测 |
 | [`migrations/`](migrations/) | 数据库版本与迁移 |
 | [`docs/`](docs/) | 技术参考、架构、操作与验收记录 |
 
 ### 当前边界
 
-- **单用户、单实例自托管。** 官方 Compose 仅发布宿主机 loopback；`single_user` 不提供公网认证，代码工具用于用户信任的仓库。
-- **前端渐进迁移。** React 管理页面骨架、导航、主要列表和 Run 详情；聊天、审批、记忆、评测与审计仍包含 JavaScript 领域控制器。
+- **默认单用户自托管，可选原生租户凭证模式。** 官方 Compose 仅发布宿主机 loopback（Go 网关仅在容器内网可达）；默认 `single_user` 面向本机单用户，启用 `AUTH_MODE=tenant_token` 后按租户 Token 隔离模型、工作区、会话、Run 与记忆，但不包含 TLS/OIDC 公网网关。
+- **前端渐进迁移。** React 管理页面骨架、导航、主要列表和 Run 详情；聊天、审批、记忆与审计仍包含 JavaScript 领域控制器。
 - **协作在单进程内运行。** 团队执行器不启动 tmux/iTerm2；worktree 用于子任务隔离，当前 Run 的执行根目录不在中途切换。
 - **Trace 默认折叠连续的回答片段。** 右侧详情先折叠再取最近 100 条，完整审计先折叠再分页。
   审计可切换「原始事件」，按序查看持久化记录。首次打开仍获取完整历史，同一 Run 后续使用
@@ -170,6 +192,7 @@ Vite 将 `/api` 代理至后端。构建写入 `ai_agent_platform/static/`，静
 工具页的 Skill / MCP 列表通过文字状态标签显示状态，移除了会遮挡行首文字的旧卡片竖线。
 
 ```bash
+(cd maas-gateway && go test -race ./...)
 .venv/bin/python -m pytest -q
 .venv/bin/python -m compileall ai_agent_platform tests evals
 npm --prefix frontend run build
@@ -200,13 +223,14 @@ git diff --check
 | [评测分步优化方案](docs/plans/agent-evaluation-optimization-2026-11-10.md) | P0–P2 已实现；P3 首版代码完成、人工审阅待完成；P4 本地配对统计/报告已实现；真实模型试验和外部 PoC 未执行 |
 | [查询完整链路](docs/architecture/query-full-chain.html) / [RAG 架构](docs/architecture/rag-architecture.html) | 可在浏览器打开的架构图 |
 | [前端改版验收](docs/verification/frontend-redesign-2026-11-06.md) | 自动化结果、浏览器验证与已知限制 |
+| [MaaS 网关调度与故障验收](docs/verification/maas-gateway-2026-12-02.md) | 本机协议夹具条件下的 RR vs P2C 压测、实例摘除恢复、断流/取消与原始数据 |
 
 评测当前使用 evaluator 3.1 / `cogent_trajectory_v4`：区分压缩与硬预算终止、成功重试与
 无进展重复；实际触发的注入故障才进入工具进展分母。零证据为未测量，必需证据独立验收，
 RAG 负例检查完整拒答与合法引用，未知开放陈述未评分。各模型共用显式预算 profile；
 步数、Token 和耗时仅作诊断，旧版本基线不与新分数混比。见 [P1 验证记录](docs/verification/evaluation-p1-2026-11-13.md)。
 应用内报告 schema 3 冻结逐题答案、工具结果、路由、attempt 用量和历史基线，可离线追加重评分。
-默认锁定请求模型，逐题隔离 fixture，工作台支持取消并显示未确认停止的中断状态。
+默认锁定请求模型，逐题隔离 fixture，API 支持取消并返回未确认停止的中断状态。
 已部署 PostgreSQL Eval store 需先应用 0029；旧报告保留为 legacy。P3 增加独立 `cogent_tasks_v1`（20 dev / 10 holdout）、结构化事实/拒答、受限纯函数修复验收、
 确定性交互、最终文件快照和任务/恢复指标。RAG 消费实际 chunk 与生产 Prompt 截断，保留 oracle 模式。
 新增 [P3 契约与运行说明](evals/p3/README.md)；30 题参考解/反例可离线验证，但
@@ -215,7 +239,7 @@ RAG 负例检查完整拒答与合法引用，未知开放陈述未评分。各�
 
 
 P4 已增加[重复实验与报告](evals/P4.md)：任务均值、pass^k/pass@k、任务级配对区间、
-覆盖率与单变量可比性检查；评测页优先显示质量、安全、错误，并展开冻结答案/diff/验收证据。
+覆盖率与单变量可比性检查；评测仅通过后端接口与 CLI 运行，报告优先呈现质量、安全、错误，并提供冻结答案/diff/验收证据查询。
 API `GET /api/v1/evals/runs/{id}/report?k=3` 读取报告，`POST .../{id}/compare` 可声明唯一变化变量。
 全部失败 attempt 仍计用量；未知 USD 不填零，较少 Token 不等于综合改善。
 本地两组 20 dev × 3 次 fake 流程试验已运行，评分覆盖不足时拒绝质量比较；

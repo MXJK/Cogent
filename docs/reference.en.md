@@ -12,11 +12,9 @@ This task has not released the project or migrated the existing user database.
 
 ## Single-node Docker start
 
-The only supported product path is single-user, single-instance Docker Compose
-self-hosting. The persistent services are the FastAPI/Web UI App, PostgreSQL, and
+The default workbench runs in a single-user, single-instance Docker Compose deployment. The persistent services are the FastAPI/Web UI App, PostgreSQL, and
 Qdrant; a one-shot `migrate` service applies the existing Alembic chain. Agent work
-uses the in-process bounded queue, so no Go gateway, Redis, Celery Worker, or
-Adminer is started.
+uses the in-process bounded queue. The optional `maas` profile starts two internal-only Go inference gateway replicas, a shared Redis instance, and a protocol fixture on the Compose network for cross-replica per-tenant RPM/TPM/concurrency admission, lease recovery, P2C/round-robin scheduling, per-instance failure ejection with half-open probing, idempotent PostgreSQL metering, and Prometheus metrics aggregated by Cogent. Set `MAAS_GATEWAY_URL` (comma-separated replica URLs supported) and `MAAS_INTERNAL_SECRET` to route published Cogent models through the internal Go plane (`POST /internal/v1/chat/completions`) and correlate session token usage with the tenant ledger. [Tenants & MaaS guide](../examples/maas/README.md) · [Benchmark & fault report](verification/maas-gateway-2026-12-02.md)
 The App image installs `requirements.self-hosted.txt`. The legacy Celery/Redis,
 Chroma, and OS-keyring dependencies have been removed. SentenceTransformer/Torch
 remain for the default BGE-M3 document embeddings.
@@ -28,7 +26,7 @@ docker compose -f docker-compose.yml up -d --build
 docker compose -f docker-compose.yml ps
 ```
 
-Open `http://127.0.0.1:8000`. Only the App is published to host loopback;
+Open `http://127.0.0.1:8000`. By default only the App is published to host loopback;
 PostgreSQL and Qdrant remain private to the Compose network. Set
 `WORKSPACE_HOST_PATH` to one trusted host directory, mounted as `/workspaces`; the
 existing web directory browser registers projects below that root without trying
@@ -41,10 +39,7 @@ PostgreSQL stores only opaque references. Its model catalog starts empty; regist
 enable a Provider connection and a tool-capable model in the UI before sending a task.
 
 `AUTH_MODE=single_user` ignores caller-controlled identities and assigns every
-request to `SINGLE_USER_ID=owner`, who may administer models and MCP. It is not
-public-network authentication: do not publish this port on LAN or Internet
-interfaces. Commands execute inside the App container and the MVP supports only
-repositories the owner already trusts. The code Agent edits the registered source
+request to `SINGLE_USER_ID=owner`, who may administer models and MCP. For multi-tenant isolation and MaaS quota governance, set `AUTH_MODE=tenant_token` with a `COGENT_ADMIN_TOKEN` (16+ characters): the platform admin issues SHA-256 hashed `cgt_...` tenant tokens, and each tenant sees only its granted MaaS models, granted workspaces, and its own sessions, Runs, file memories, and usage records. Compose still performs no TLS termination on its own: do not expose plain HTTP directly to untrusted networks. Commands execute inside the App container and the code Agent edits the registered source
 root directly by default and no longer asks the user to choose an execution location.
 
 When a persistent installation moves from a legacy local or trusted-gateway
@@ -66,7 +61,7 @@ docker compose -f docker-compose.yml run --rm migrate
 docker compose -f docker-compose.yml up -d app
 ```
 
-Migration must reach `20260903_0028`; health alone does not verify schema compatibility.
+Alembic head `20261203_0032` covers native Cogent `tenants`, SHA-256 `tenant_tokens`, tenant-scoped resource indexes, MaaS publications/grants, and the idempotent `maas_requests` / `maas_request_attempts` metering ledger.
 Open http://127.0.0.1:8000, add a Provider connection and register/enable a tool-capable model,
 register your mounted project under `/workspaces`, create a session and select that workspace.
 Persistent model catalogs start empty; Fake bootstrap is limited to memory tests.
@@ -149,7 +144,7 @@ uv run cogent --workspace-id project --print "Explain the entrypoints"
 ```
 
 The default endpoint is `http://127.0.0.1:8000/api/v1`; set `COGENT_API_URL` or
-pass `--api-url` when it differs. The CLI automatically selects a sole/default
+pass `--api-url` when it differs, and set `COGENT_API_KEY` or pass `--api-key` when `AUTH_MODE=tenant_token` is enabled. The CLI automatically selects a sole/default
 Workspace or a unique Workspace matching the current directory; otherwise pass
 `--workspace-id`. `/models` shows the server model and credential status;
 `/models register <provider> <model>` registers an enabled model under an existing
@@ -1120,7 +1115,7 @@ executed. It also builds a successful-read ledger and reports citation content
 accuracy, answer-path grounding, and fully grounded cases separately. Both run
 on the fake provider, so a passing run is not evidence of answer quality.
 
-The in-app L1 Eval page runs against a registered model. The default locked
+The in-app L1 Eval API (`/api/v1/evals`, backend-only without a frontend page) runs against a registered model. The default locked
 profile disables fallback and verifies observed routes. The resilience profile
 reports fallback separately. Each trial uses an isolated workspace, session
 and synthetic principal. Eval enforces case and suite time budgets and

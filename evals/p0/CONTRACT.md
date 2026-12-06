@@ -140,8 +140,7 @@ E01–E06、E08 的原始离线观察及其他问题的源码证据见
 | A09 / E13 | 允许修改的诊断输入：ReadFile(a.py) → EditFile(a.py) 成功 → 同参数 ReadFile(a.py) | 精确重复 1，invalid=1/3 | 有写入状态变化证据，不计无进展重复 | 不是让只读 suite 放行写入 |
 | A12 / E12 | 已有 baseline，但任一侧指标缺失导致 delta=null/undefined | formatEvalDelta 显示与基线持平（完全无 baseline 时已有“无基线可比”分支） | 显示“不可比较/未测量”，不显示持平；失败 run 展示实际错误 | P4 加完整 coverage |
 
-A12 的本地展示探针见 [test_eval_p0_ui.mjs](../../tests/test_eval_p0_ui.mjs)，
-运行 `node tests/test_eval_p0_ui.mjs`；P1 同样需要替换旧误判断言。
+前端评测页及对应的本地 UI 探针已随“评测仅保留后端/CLI”下线；后端 API 报告继续对缺失指标保持 `null`，不伪造零差值。
 
 补充边界也属于 P1 验收：同文件 ReadFile 与 repo.read_file 等价参数规范化；不同读取
 范围不算精确重复；无失败/写入/范围变化的真正无进展重复仍应命中；显式 hard budget

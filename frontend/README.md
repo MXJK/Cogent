@@ -20,7 +20,9 @@ the Python wheel includes `static/assets/*`. Do not edit generated assets by han
 
 ## Ownership and migration boundary
 
-- `app/Workbench.tsx` and `features/*-view.tsx` define the nine React page shells.
+- `app/Workbench.tsx` and `features/*-view.tsx` define the nine React page shells
+  (chat, RAG, memory, models, Tenants & MaaS, tools, sessions, trace audit, and
+  activity; evaluations remain backend/CLI-only).
   `ViewPanel` subscribes to typed navigation state and keeps panels mounted to
   preserve form drafts and conversation nodes.
 - `features/registry-lists.tsx`, `knowledge-lists.tsx`, and `session-lists.tsx`
@@ -34,7 +36,7 @@ the Python wheel includes `static/assets/*`. Do not edit generated assets by han
   delegated and React handlers for the same action.
 - `runtime/` contains the extracted JavaScript controllers, grouped by domain.
   Chat streaming, approval/question cards, ChangeSet/checkpoint details, memory,
-  evaluation and audit rendering still include imperative DOM code. Their DOM
+  and audit rendering still include imperative DOM code. Their DOM
   islands are mounted once by the React shell. This is an incremental migration,
   **not a claim that all state and rendering have become typed React components**.
 - `lib/api.ts` handles JSON/multipart identity headers, errors, cancellation and

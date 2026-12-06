@@ -30,9 +30,9 @@ MCP 管理和独立 RAG 保留。内部 Python 包仍是 `ai_agent_platform`。
 
 ## Docker 单实例启动
 
-当前唯一公开支持的产品运行路径是单用户、单实例 Docker Compose 自托管。常驻服务只有
+默认工作台使用单用户、单实例 Docker Compose。常驻服务为
 FastAPI/Web UI、PostgreSQL 和 Qdrant；Alembic 迁移由一次性 `migrate` 服务执行。后台
-Agent 任务复用进程内有界队列，不启动 Go 网关、Redis、Celery Worker 或 Adminer。
+Agent 任务复用进程内有界队列。可选 `maas` profile 在容器内网启动两个 Go 推理网关副本、共享 Redis 和协议夹具，配合 `AUTH_MODE=tenant_token` 原生租户系统提供跨副本每租户 RPM/TPM/并发准入、租约回收、P2C/轮询调度、实例级故障摘除与半开探测恢复、PostgreSQL 幂等计量及由 Cogent 控制面聚合的 Prometheus 指标（Go 网关仅暴露内部接口 `POST /internal/v1/chat/completions`，不向宿主机暴露端口）。配置 `MAAS_GATEWAY_URL`（支持逗号分隔多副本地址）与 `MAAS_INTERNAL_SECRET` 后，已发布模型自动经由内部 Go 数据面转发并与会话用量账本单次关联。详见[租户与 MaaS 指南](../examples/maas/README.md)与[调度压测及故障报告](verification/maas-gateway-2026-12-02.md)。
 App 镜像使用 `requirements.self-hosted.txt`；旧 Celery/Redis、Chroma 和 OS keyring
 依赖已从项目移除。镜像仍安装 Sentence Transformers/Torch，因为官方 Compose 的默认
 文档 embedding 是 `BAAI/bge-m3`。
@@ -44,7 +44,7 @@ docker compose -f docker-compose.yml up -d --build
 docker compose -f docker-compose.yml ps
 ```
 
-浏览器入口是 <http://127.0.0.1:8000>。Compose 只把 App 发布到宿主机 loopback；
+浏览器入口是 <http://127.0.0.1:8000>。默认配置只把 App 发布到宿主机 loopback；
 PostgreSQL 和 Qdrant 只在私有 Compose 网络可达。`WORKSPACE_HOST_PATH` 指向用户信任的
 宿主机目录，并统一挂载到容器 `/workspaces`；页面复用现有网页目录浏览器登记项目，
 不会尝试从容器打开 macOS Finder。
@@ -55,9 +55,7 @@ PostgreSQL 和 Qdrant 只在私有 Compose 网络可达。`WORKSPACE_HOST_PATH` 
 持久化模型目录首次启动为空：请在模型管理页保存 Provider 连接，注册并启用支持工具调用的模型。Fake 仅用于内存测试。
 
 `AUTH_MODE=single_user` 忽略请求体与 Header 中的用户声明，所有请求都归属固定
-`SINGLE_USER_ID=owner`，并允许 owner 管理模型和 MCP。该模式没有公网认证能力；不得把
-App 端口改为 `0.0.0.0`、局域网或公网地址。Sandbox 命令在 App 容器内执行，当前产品只
-支持用户自己信任的仓库；代码 Agent 默认直接修改登记的源码根，不再让用户选择执行位置。
+`SINGLE_USER_ID=owner`，并允许 owner 管理模型和 MCP。需要多租户资源与配额隔离时，可将 `AUTH_MODE` 设为 `tenant_token` 并配置至少 16 字符的 `COGENT_ADMIN_TOKEN`：平台管理员签发 `cgt_...` 租户凭证（数据库仅存 SHA-256 哈希），各租户仅能访问获授模型与获授工作区，会话、Run、文件记忆与 Token 用量按租户隔离。单机 Compose 默认仍无 TLS 终止；不得在未加反向代理 TLS 的情况下直接暴露至公网。Sandbox 命令在 App 容器内执行，代码 Agent 默认直接修改登记的源码根。
 
 持久化安装从旧本地/可信网关身份切换到 `single_user` 时，启动过程会为固定 owner 补齐
 所有既有工作区（包括软移除记录）的管理员关系，同时保留旧成员和项目数据。旧记录若
@@ -76,7 +74,7 @@ docker compose -f docker-compose.yml up -d app
 docker compose -f docker-compose.yml logs --tail=80 app
 ```
 
-`migrate` 必须成功到 `20260903_0028`；只看到健康接口成功并不代表数据库已升级。
+当前 Alembic head 为 `20261203_0032`，涵盖原生 Cogent 租户（`tenants`）、SHA-256 租户凭证（`tenant_tokens`）、资源级 `tenant_id` 索引、MaaS 模型发布与授权，以及 `maas_requests` / `maas_request_attempts` 幂等计量账本。
 启动命令显式指定基础 Compose 文件，避免本机开发 override 的旧镜像或热重载设置干扰。
 首次安装也会自动等待迁移成功。保留数据时停止用 `docker compose -f docker-compose.yml down`，不要加 `-v`。
 
@@ -148,7 +146,7 @@ uv run cogent --workspace-id project --print "解释入口结构"
 ```
 
 默认连接 `http://127.0.0.1:8000/api/v1` 并启动 Textual TUI；端口变化时设置
-`COGENT_API_URL` 或传 `--api-url`。若网页端只有一个 Workspace、已有默认 Workspace，或当前
+`COGENT_API_URL` 或传 `--api-url`；服务端启用 `AUTH_MODE=tenant_token` 时设置 `COGENT_API_KEY` 或传 `--api-key <cgt_...|admin_token>`。若网页端只有一个 Workspace、已有默认 Workspace，或当前
 目录名能唯一匹配服务端 Workspace，CLI 会自动选择；否则使用 `--workspace-id` 明确选择。
 `/models` 查看服务端模型与凭据配置状态；`/models register <provider> <model>` 在已有
 Provider 连接下注册启用模型，`/models use <model-id|provider/model>` 把当前会话锁定到指定模型
@@ -1080,7 +1078,7 @@ succeeded / failed / suppressed / denied / pending approval 分层；只有能�
 holdout；其分数只能作为当前检索设置的起始基线。离线 Agent 套件使用 fake provider，
 通过率不能当作最终答案质量证据。
 
-应用内 L1 可在“评测”页选择已注册的模型。默认 locked profile 禁用 fallback 并校验实际路由，
+应用内 L1 通过后端 `/api/v1/evals` 接口调用已注册的模型（前端不展示评测页面）。默认 locked profile 禁用 fallback 并校验实际路由，
 resilience profile 单独报告。每个 trial 使用隔离工作区、会话及临时身份。用例与套件有时间预算，
 取消后按底层 Agent 终止确认清理，未确认时显示 interrupted/cleanup_pending。历史报告
 保留冻结的基线，当前 pin 与主动比较通过独立字段或接口读取。Token/耗时为诊断指标。

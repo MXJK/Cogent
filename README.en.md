@@ -13,6 +13,8 @@ RAG service handles document ingestion, retrieval, and citations.
 
 `v0.2.0` · `Python 3.10+ / FastAPI` · `React / TypeScript / Vite` · `PostgreSQL / Qdrant`
 
+Open the globe menu at the top of the sidebar to switch between Simplified Chinese (default) and English. Switching reloads the current view. The browser remembers the language and restores the chat draft.
+
 ## Preview
 
 **Conversation and execution details** — Select models and permissions, follow task status,
@@ -60,7 +62,8 @@ Organize documents by knowledge base, inspect indexing status and chunks, and op
 | **Tools and extensions** | MCP tools, project/user Skills, and slash commands share a permission chain; lifecycle Hooks support prompt injection, commands, HTTP notifications, and tool denial. |
 | **Context and memory** | Layered project instructions, Markdown user/project memory, session recovery, and Token budgets with distinct persistence boundaries. |
 | **Independent RAG** | Document ingestion, hybrid retrieval, citations, and evaluation through a separate knowledge-base service. |
-| **Execution visibility** | Current Run details, full Trace audit, usage ledgers, and evaluation views. |
+| **Execution visibility** | Current Run details, full Trace audit, and usage ledgers; evaluations run via backend APIs and CLI scripts. |
+| **Native tenants and MaaS** | Optional `tenant_token` auth (`cgt_...`), per-tenant model/workspace/session/Run/memory isolation, and an internal dual-replica Go MaaS data plane with Redis admission, P2C scheduling, ejection, and metering. |
 
 ## Quickstart
 
@@ -99,6 +102,18 @@ Compose mounts host `~/.cogent` to preserve user memory, Skills, Agent definitio
 Model credentials are encrypted in a private persistent volume. See the [technical reference](docs/reference.en.md)
 for the complete configuration.
 
+### Native multi-tenancy and internal Go MaaS data plane
+
+Enable `AUTH_MODE=tenant_token` and the `maas` Compose profile to manage Cogent tenants (`cgt_...` SHA-256 hashed tokens, model & workspace grants, isolated sessions/Runs/memory/usage) through the **Tenants & MaaS** workbench view or admin API (`COGENT_ADMIN_TOKEN`). Two internal-only Go gateway replicas (`POST /internal/v1/chat/completions`, authenticated via `X-Maas-Internal-Secret` + `X-Cogent-Tenant-ID`, with no host ports exposed) share a Redis instance for atomic per-tenant RPM, reserved/settled TPM, and TTL concurrency leases (failing closed with `503` on inference if Redis is unavailable), P2C (Envoy Least Request, default) and round-robin scheduling, per-instance failure ejection with single-request half-open probing and recovery, idempotent PostgreSQL request/attempt metering, and Prometheus 0.0.4 `/metrics` aggregated by Cogent. [Tenants & MaaS guide](examples/maas/README.md) · [Benchmark & fault report (local fixtures)](docs/verification/maas-gateway-2026-12-02.md)
+
+```bash
+docker compose -p cogent-maas-demo -f docker-compose.yml -f examples/maas/compose.demo.yml --profile maas up -d --wait
+.venv/bin/python examples/maas/tenant_demo.py
+.venv/bin/python examples/maas/workbench_demo.py
+.venv/bin/python examples/maas/admission_demo.py --compose-project cogent-maas-demo
+.venv/bin/python examples/maas/live_demo.py
+```
+
 ## Terminal client
 
 The CLI uses the same HTTP/SSE backend through a TUI, REPL, or single-response mode.
@@ -112,7 +127,7 @@ uv run cogent --workspace-id <workspace-id> --print "Explain this project's entr
 ```
 
 Replace `<workspace-id>` with a registered workspace ID. The default API URL is
-`http://127.0.0.1:8000/api/v1`; override it with `COGENT_API_URL` or `--api-url`.
+`http://127.0.0.1:8000/api/v1`; override it with `COGENT_API_URL` or `--api-url`. When `AUTH_MODE=tenant_token` is enabled, pass a tenant `cgt_...` token or admin token via `COGENT_API_KEY` or `--api-key`.
 
 Use `/models` to select models and `/permissions` to set the next Run's permission mode
 inside the TUI or `uv run cogent repl`. Shift+Tab also cycles TUI permission modes.
@@ -127,10 +142,14 @@ flowchart LR
     CLI[Terminal TUI / REPL] --> API
     API --> Query[QueryService]
     SDK[Python SDK] --> Query
+    Models -->|published MaaS models| Go[Internal Go MaaS plane · 2 replicas]
+    Go --> Upstream[Chat Completions pool]
+    Go --> Redis[(Redis · tenant admission / leases)]
+    Go --> State
     Query --> Agent[CogentRuntime]
     Agent --> Tools[Workspace tools / MCP / Skills]
     Agent --> Models[Model routing / Providers]
-    Query --> State[(PostgreSQL · Run / Event / Session)]
+    Query --> State[(PostgreSQL · Tenants / Run / Session)]
     API --> RAG[Independent RAG service]
     RAG --> Vector[(Qdrant · Document vectors)]
 ```
@@ -143,15 +162,16 @@ available for local development.
 | Directory | Responsibility |
 | --- | --- |
 | [`frontend/`](frontend/) | React pages, components, themes, and domain controllers |
-| [`ai_agent_platform/`](ai_agent_platform/) | API, QueryService, Cogent runtime, model/tool/RAG integrations |
+| [`ai_agent_platform/`](ai_agent_platform/) | API, QueryService, Cogent runtime, native tenant management, and model/tool/RAG integrations |
+| [`maas-gateway/`](maas-gateway/) | Internal Go MaaS data plane (admission, P2C/RR scheduling, health ejection, metering, Prometheus `/metrics`) |
 | [`tests/`](tests/) / [`evals/`](evals/) | Automated tests and Agent evaluations |
 | [`migrations/`](migrations/) | Database versions and migrations |
 | [`docs/`](docs/) | Reference, architecture, operations, and verification records |
 
 ### Current boundaries
 
-- **Single-user, single-instance self-hosting.** Compose publishes only on host loopback. `single_user` provides no public-network authentication; code tools target trusted repositories.
-- **Incremental frontend migration.** React owns page shells, navigation, major lists, and the Run inspector. Chat, approvals, memory, evaluations, and audit still include JavaScript domain controllers.
+- **Single-user loopback by default, optional native tenant tokens.** Compose publishes only the Cogent app on host loopback (Go MaaS gateways stay private on the internal Compose network). `single_user` targets a single local user; `AUTH_MODE=tenant_token` isolates models, workspaces, sessions, Runs, and memory per tenant without providing public TLS/OIDC termination.
+- **Incremental frontend migration.** React owns page shells, navigation, major lists, and the Run inspector. Chat, approvals, memory, and audit still include JavaScript domain controllers.
 - **In-process collaboration.** Team execution does not start tmux/iTerm2 panes. Worktrees isolate child tasks; a Run's execution root never changes halfway through execution.
 - **The 100-event Trace limit is a display boundary.** Initial history loading is still complete; subsequent refreshes for the same Run use the `after` cursor.
 - **Verification is scoped.** Offline and fake-provider checks do not establish real-model quality, production capacity, or multi-instance failover.
@@ -175,6 +195,7 @@ maintained alongside source. See [runtime configuration](docs/reference.en.md) a
 [frontend development](frontend/README.md) for setup and DOM ownership boundaries.
 
 ```bash
+(cd maas-gateway && go test -race ./...)
 .venv/bin/python -m pytest -q
 .venv/bin/python -m compileall ai_agent_platform tests evals
 npm --prefix frontend run build
@@ -200,3 +221,4 @@ See [verification results](docs/verification/readme-2026-11-07.md) for the curre
 | [Agent evaluations](evals/README.md) | Evaluation runs and metric interpretation |
 | [Query flow](docs/architecture/query-full-chain.html) / [RAG architecture](docs/architecture/rag-architecture.html) | Architecture diagrams to open in a browser |
 | [Frontend acceptance record](docs/verification/frontend-redesign-2026-11-06.md) | Automated checks, browser coverage, and known limitations |
+| [MaaS gateway benchmark & fault report](docs/verification/maas-gateway-2026-12-02.md) | Local-fixture RR vs P2C comparison, ejection/half-open recovery, stream drop/cancel, and raw data |
