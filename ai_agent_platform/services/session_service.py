@@ -32,6 +32,7 @@ from ai_agent_platform.usage_ledger import (
     TokenBudgetStatus,
     UsageLedgerService,
     model_usage_scope,
+    resolve_actor_tenant,
 )
 from ai_agent_platform.token_counting import (
     CONVERSATION_TOKEN_OVERHEAD,
@@ -672,6 +673,10 @@ class SessionService:
 
         compressor = self._compressor
         assert compressor is not None
+        session_owner = self._repository.get_session(session_id)
+        comp_tid, comp_is_admin = resolve_actor_tenant(
+            session_owner.user_id if session_owner is not None else None
+        )
         workspace_id = self._latest_workspace_id(session_id)
         with model_usage_scope(
             session_id=session_id,
@@ -681,6 +686,8 @@ class SessionService:
                 trigger_message_id
                 or f"{session_id}:summary:{(current.version if current else 0) + 1}"
             ),
+            tenant_id=comp_tid,
+            is_admin=comp_is_admin,
         ):
             content = compressor.compress(
                 previous_summary=current.content if current is not None else None,
@@ -742,6 +749,7 @@ class SessionService:
         requested_model: str | None = None,
         input_count_method: str = "provider_usage",
         budget_decision: str = "allowed",
+        maas_request_id: str | None = None,
     ) -> TokenUsageRecord:
         if self._usage_ledger is not None:
             from ai_agent_platform.usage_ledger import UsageContext
@@ -757,6 +765,7 @@ class SessionService:
                 input_count_method=input_count_method,
                 budget_decision=budget_decision,
                 record_id=record_id,
+                maas_request_id=maas_request_id,
                 context=UsageContext(
                     session_id=session_id,
                     workspace_id=workspace_id,
@@ -764,6 +773,7 @@ class SessionService:
                     resource_id=resource_id,
                 ),
             )
+        extra = {"maas_request_id": maas_request_id} if maas_request_id is not None else {}
         return self._repository.add_token_usage(
             session_id=session_id,
             provider=provider,
@@ -779,10 +789,17 @@ class SessionService:
             requested_model=requested_model,
             input_count_method=input_count_method,
             budget_decision=budget_decision,
+            **extra,
         )
 
     def list_token_usage(self, session_id: str) -> list[TokenUsageRecord]:
         return self._repository.list_token_usage(session_id=session_id)
+
+    def list_session_maas_requests(self, session_id: str) -> list[dict]:
+        list_maas = getattr(self._repository, "list_session_maas_requests", None)
+        if callable(list_maas):
+            return list_maas(session_id)
+        return []
 
     def list_workspace_token_usage(
         self, workspace_id: str

@@ -11,6 +11,7 @@ from threading import Event, Lock, Thread, current_thread
 from time import perf_counter
 from typing import Any, Callable, Iterable, NoReturn
 
+from ai_agent_platform.integrations.maas_transport import Publication, load_publications
 from ai_agent_platform.integrations.model_router import (
     MODEL_OUTPUT_TOKEN_CEILING,
     ModelCapabilities,
@@ -68,7 +69,10 @@ class ModelRegistryService:
         *,
         initial_models: Iterable[ModelConfig],
         model_discovery: ModelDiscovery | None = None,
+        maas_database_url: str | None = None,
     ) -> None:
+        self._maas_database_url = maas_database_url
+        self._tenant_maas_service: Any | None = None
         self._repository = repository
         self._secret_store = secret_store
         self._router: ModelRouter | None = None
@@ -96,6 +100,33 @@ class ModelRegistryService:
         self._test_connection = test_connection
         self._notify_catalog_changed()
 
+    def bind_tenant_maas_service(self, service: Any) -> None:
+        self._tenant_maas_service = service
+
+    def get_model_domain(self, model_id: str) -> RegisteredModel | None:
+        return self._repository.get_model(model_id)
+
+    def is_model_granted_for_tenant(
+        self,
+        provider: str,
+        model: str,
+        tenant_id: str | None,
+        *,
+        is_admin: bool = False,
+    ) -> bool:
+        if is_admin or self._tenant_maas_service is None:
+            return True
+        if not tenant_id:
+            return False
+        registered = self._repository.get_model_by_key(provider, model)
+        if registered is None:
+            return False
+        granted_ids = self._tenant_maas_service.granted_model_ids(
+            tenant_id,
+            is_admin=False,
+        )
+        return granted_ids is None or registered.id in granted_ids
+
     def list_connections(self) -> list[dict[str, Any]]:
         models = self._repository.list_models()
         by_provider: dict[str, list[RegisteredModel]] = {}
@@ -107,13 +138,50 @@ class ModelRegistryService:
             if connection.provider in SUPPORTED_PROVIDERS
         ]
 
-    def list_models(self) -> list[dict[str, Any]]:
-        return [self._model_view(model) for model in self._repository.list_models()]
+    def list_models(
+        self,
+        *,
+        tenant_id: str | None = None,
+        is_admin: bool = True,
+    ) -> list[dict[str, Any]]:
+        publications = self.maas_publications(tenant_id, is_admin=is_admin)
+        models = self._repository.list_models()
+        if not is_admin:
+            if self._tenant_maas_service is None or not tenant_id:
+                models = []
+            else:
+                granted_ids = self._tenant_maas_service.granted_model_ids(
+                    tenant_id,
+                    is_admin=False,
+                )
+                if granted_ids is not None:
+                    models = [
+                        item
+                        for item in models
+                        if item.id in granted_ids and item.enabled
+                    ]
+        return [self._model_view(model, publications) for model in models]
 
-    def registry_view(self) -> dict[str, Any]:
+    def registry_view(self, *, principal: Any | None = None) -> dict[str, Any]:
+        is_admin = True if principal is None else bool(principal.is_admin)
+        tenant_id = None if principal is None else str(principal.tenant_id)
+        models = self.list_models(tenant_id=tenant_id, is_admin=is_admin)
+        if is_admin:
+            connections = self.list_connections()
+        else:
+            allowed_providers = {item["provider"] for item in models}
+            connections = [
+                {
+                    **conn,
+                    "credential_configured": True,
+                    "credential_error": None,
+                }
+                for conn in self.list_connections()
+                if conn["provider"] in allowed_providers
+            ]
         return {
-            "connections": self.list_connections(),
-            "models": self.list_models(),
+            "connections": connections,
+            "models": models,
             "routing_policies": ["smart", "quality", "cost", "latency"],
             "probe_policy": {
                 "periodic_enabled": self.periodic_probes_running,
@@ -340,6 +408,11 @@ class ModelRegistryService:
         if self._repository.get_model(model_id) is None:
             raise ModelRegistryNotFoundError(model_id)
         self._repository.delete_model(model_id)
+        if self._tenant_maas_service is not None:
+            repo = getattr(self._tenant_maas_service, "_repository", None)
+            clean_pubs = getattr(repo, "delete_publications_for_model", None)
+            if callable(clean_pubs):
+                clean_pubs(model_id)
         self._notify_catalog_changed()
 
     def get_preference(self, session_id: str) -> SessionModelPreference:
@@ -432,6 +505,28 @@ class ModelRegistryService:
             preferred_provider=model.provider if model else None,
             preferred_model=model.model if model else None,
             fallback_enabled=preference.fallback_enabled,
+        )
+
+    def maas_publications(
+        self,
+        tenant_id: str | None = None,
+        *,
+        is_admin: bool = True,
+    ) -> dict[tuple[str, str], Publication]:
+        resolved_tenant = (tenant_id or "owner").strip() or "owner"
+        if self._tenant_maas_service is not None and (
+            self._maas_database_url or self._tenant_maas_service.list_publications()
+        ):
+            return self._tenant_maas_service.publications_for_tenant(
+                resolved_tenant,
+                is_admin=is_admin,
+            )
+        if not self._maas_database_url:
+            return {}
+        return load_publications(
+            self._maas_database_url,
+            resolved_tenant,
+            is_admin=is_admin,
         )
 
     def credential_for_provider(self, provider: str) -> str | None:
@@ -568,7 +663,10 @@ class ModelRegistryService:
                 self._fail_probe(model, started_at, "provider connection not found")
             if not connection.enabled:
                 self._fail_probe(model, started_at, "provider connection is disabled")
-            if model.provider in REAL_PROVIDERS:
+            published = self.maas_publications().get((model.provider, model.model))
+            if published and not published.granted:
+                self._fail_probe(model, started_at, "workbench tenant has no model grant")
+            if not published and model.provider in REAL_PROVIDERS:
                 try:
                     credential = self.credential_for_provider(model.provider)
                 except SecretStoreError as exc:
@@ -862,7 +960,7 @@ class ModelRegistryService:
             "updated_at": connection.updated_at,
         }
 
-    def _model_view(self, model: RegisteredModel) -> dict[str, Any]:
+    def _model_view(self, model: RegisteredModel, publications=None) -> dict[str, Any]:
         stats = self._repository.get_runtime_stats(model.id) or ModelRuntimeStats(
             model_id=model.id
         )
@@ -881,8 +979,13 @@ class ModelRegistryService:
             else None
         )
         profile = build_registration_profile(model.provider, model.model)
+        if publications is None:
+            publications = self.maas_publications()
+        published = publications.get((model.provider, model.model))
         credential_configured = False
-        if connection is not None:
+        if published:
+            credential_configured = published.granted
+        elif connection is not None:
             credential_configured, _ = self._credential_status(connection)
         if not model.enabled or not connection or not connection.enabled:
             status = "disabled"
@@ -920,6 +1023,7 @@ class ModelRegistryService:
             "quality_score": model.quality_score,
             "configured_latency_ms": model.configured_latency_ms,
             "routing_metadata": {
+                **({"workbench_transport": "maas", "alias": published.alias, "granted": published.granted} if published else {}),
                 "quality_tier": profile.quality_tier,
                 "cost_tier": profile.cost_tier,
                 "metadata_source": profile.metadata_source,

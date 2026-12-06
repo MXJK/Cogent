@@ -25,6 +25,7 @@ from ai_agent_platform.integrations.llm import (
 class NativeStreamAccumulator:
     def __init__(self, provider: str, on_delta: Callable[[str], None]) -> None:
         self.provider = provider
+        self.chat_completions = provider == "maas" or provider in CHAT_COMPLETIONS_PROVIDERS
         self.on_delta = on_delta
         self.body: dict[str, Any] = {}
         self.blocks: dict[int, dict[str, Any]] = {}
@@ -54,7 +55,7 @@ class NativeStreamAccumulator:
             self._openai(kind, payload)
         elif self.provider == "anthropic":
             self._anthropic(kind, payload)
-        elif self.provider in CHAT_COMPLETIONS_PROVIDERS:
+        elif self.chat_completions:
             self._chat_completions(payload)
         # The HTTP SSE transport owns framing; this accumulator owns completion.
         return ()
@@ -173,7 +174,7 @@ class NativeStreamAccumulator:
                 text = delta.get(field)
                 if isinstance(text, str):
                     message[field] = message.get(field, "") + text
-                    if field == 'reasoning_content':
+                    if field == 'reasoning_content' and self.provider != 'maas':
                         from .public_reasoning import publish_summary
                         publish_summary(self.provider, text)
                     if field == "content":
@@ -253,7 +254,7 @@ class NativeStreamAccumulator:
                     self.body.get("usage"),
                     provider=self.provider,
                 )
-                if self.provider in CHAT_COMPLETIONS_PROVIDERS
+                if self.chat_completions
                 else (
                     _anthropic_usage_from_mapping(self.body.get("usage"))
                     if self.provider == "anthropic"
@@ -277,7 +278,7 @@ class NativeStreamAccumulator:
             self.body["content"] = [
                 self.blocks[index] for index in sorted(self.blocks)
             ]
-        elif self.provider in CHAT_COMPLETIONS_PROVIDERS:
+        elif self.chat_completions:
             message = self.body.pop("message", {})
             if self.blocks:
                 message["tool_calls"] = [

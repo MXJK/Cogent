@@ -5,6 +5,7 @@ from fastapi import (
     HTTPException,
     Path,
     Query,
+    Request,
     Response,
     UploadFile,
     status,
@@ -55,6 +56,7 @@ from ai_agent_platform.services import (
     WorkspaceNotFoundError,
     WorkspaceService,
 )
+from ai_agent_platform.core import Settings, request_principal, require_local_capability
 from ai_agent_platform.repositories import SessionNotFoundError
 from ai_agent_platform.usage_ledger import model_usage_scope
 from ai_agent_platform.model_registry import ModelRegistryService, model_selection_scope
@@ -76,8 +78,17 @@ def create_knowledge_bases_router(
     session_service: SessionService | None = None,
     workspace_service: WorkspaceService | None = None,
     model_registry: ModelRegistryService | None = None,
+    settings: Settings | None = None,
 ) -> APIRouter:
     router = APIRouter()
+
+    def _require_kb_admin(http_request: Request) -> None:
+        if settings is not None and settings.auth_mode == "tenant_token":
+            require_local_capability(
+                http_request,
+                settings,
+                detail="knowledge base administration requires platform administrator privileges",
+            )
 
     @router.get("/rag/capabilities", response_model=RAGCapabilitiesResponse)
     def get_rag_capabilities() -> RAGCapabilitiesResponse:
@@ -94,7 +105,9 @@ def create_knowledge_bases_router(
     )
     def create_knowledge_base(
         request: KnowledgeBaseCreateRequest,
+        http_request: Request,
     ) -> KnowledgeBaseResponse:
+        _require_kb_admin(http_request)
         try:
             knowledge_base = knowledge_base_service.create(
                 knowledge_base_id=request.id,
@@ -511,8 +524,14 @@ def create_knowledge_bases_router(
     )
     def ask_knowledge_base(
         request: RAGAskRequest,
+        http_request: Request,
         knowledge_base_id: str = KNOWLEDGE_BASE_ID,
     ) -> RAGAskResponse:
+        principal = (
+            request_principal(http_request, settings)
+            if settings is not None and settings.auth_mode != "disabled"
+            else None
+        )
         try:
             if request.conversation_id and session_service is not None:
                 session_service.get_session(request.conversation_id)
@@ -529,6 +548,8 @@ def create_knowledge_bases_router(
                 workspace_id=request.workspace_id,
                 operation="rag_ask",
                 resource_id=request_id,
+                tenant_id=principal.tenant_id if principal is not None else None,
+                is_admin=principal.is_admin if principal is not None else True,
             ), model_selection_scope(selection):
                 answer = knowledge_base_service.answer_question(
                     knowledge_base_id=knowledge_base_id,

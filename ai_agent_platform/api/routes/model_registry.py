@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 
-from ai_agent_platform.core import Settings, require_local_capability
+from ai_agent_platform.core import Settings, request_principal, require_local_capability
 from ai_agent_platform.model_registry import (
     ModelConnectionTestError,
     ModelDiscoveryError,
@@ -35,8 +35,15 @@ def create_model_registry_router(
     router = APIRouter()
 
     @router.get("/model-registry", response_model=ModelRegistryResponse)
-    def get_registry() -> ModelRegistryResponse:
-        return ModelRegistryResponse.model_validate(model_registry.registry_view())
+    def get_registry(http_request: Request) -> ModelRegistryResponse:
+        principal = (
+            request_principal(http_request, settings)
+            if settings.auth_mode != "disabled"
+            else None
+        )
+        return ModelRegistryResponse.model_validate(
+            model_registry.registry_view(principal=principal)
+        )
 
     @router.put(
         "/model-registry/connections/{provider}",
@@ -184,8 +191,11 @@ def create_model_registry_router(
         "/sessions/{session_id}/model-preference",
         response_model=SessionModelPreferenceResponse,
     )
-    def get_session_preference(session_id: str) -> SessionModelPreferenceResponse:
-        _require_session(session_service, session_id)
+    def get_session_preference(
+        session_id: str,
+        http_request: Request,
+    ) -> SessionModelPreferenceResponse:
+        _require_session(session_service, session_id, http_request, settings)
         return SessionModelPreferenceResponse.model_validate(
             model_registry.get_preference(session_id),
             from_attributes=True,
@@ -198,8 +208,31 @@ def create_model_registry_router(
     def update_session_preference(
         session_id: str,
         request: SessionModelPreferenceRequest,
+        http_request: Request,
     ) -> SessionModelPreferenceResponse:
-        session = _require_session(session_service, session_id)
+        session, principal = _require_session(
+            session_service,
+            session_id,
+            http_request,
+            settings,
+        )
+        if (
+            principal is not None
+            and not principal.is_admin
+            and request.mode == "manual"
+            and request.preferred_model_id
+        ):
+            target_model = model_registry.get_model_domain(request.preferred_model_id)
+            if target_model is not None and not model_registry.is_model_granted_for_tenant(
+                target_model.provider,
+                target_model.model,
+                principal.tenant_id,
+                is_admin=False,
+            ):
+                raise HTTPException(
+                    status_code=403,
+                    detail="model is not granted to this tenant",
+                )
         try:
             preference = model_registry.set_preference(
                 session_id=session_id,
@@ -240,8 +273,21 @@ def _require_local_admin(request: Request, settings: Settings) -> None:
     )
 
 
-def _require_session(session_service: SessionService, session_id: str):
+def _require_session(
+    session_service: SessionService,
+    session_id: str,
+    http_request: Request,
+    settings: Settings,
+):
+    principal = (
+        request_principal(http_request, settings)
+        if settings.auth_mode != "disabled"
+        else None
+    )
     try:
-        return session_service.get_session(session_id=session_id)
+        session = session_service.get_session(session_id=session_id)
     except SessionNotFoundError as exc:
         raise HTTPException(status_code=404, detail="session not found") from exc
+    if principal is not None and session.user_id != principal.actor_user_id:
+        raise HTTPException(status_code=403, detail="session access denied")
+    return session, principal

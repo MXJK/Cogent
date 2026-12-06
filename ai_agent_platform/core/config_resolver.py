@@ -208,6 +208,8 @@ PROCESS_SECURITY_FIELDS = frozenset(
         "eval_workspace_root",
         "workspace_store",
         "workspace_allowed_roots",
+        "maas_gateway_url",
+        "maas_internal_secret",
         "model_registry_store",
         "model_secret_backend",
         "rag_vector_store",
@@ -237,6 +239,7 @@ PROCESS_SECURITY_FIELDS = frozenset(
         "change_set_branch_prefix",
         "auth_mode",
         "single_user_id",
+        "cogent_admin_token",
         "native_directory_picker_mode",
         "gateway_trust_secret",
     }
@@ -282,6 +285,8 @@ _SECRET_FIELDS = frozenset(
     {
         "qdrant_api_key",
         "gateway_trust_secret",
+        "cogent_admin_token",
+        "maas_internal_secret",
     }
 )
 _CONNECTION_FIELDS = frozenset({"database_url", "qdrant_url"})

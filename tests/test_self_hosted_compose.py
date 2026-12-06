@@ -16,10 +16,31 @@ def test_compose_exposes_only_the_single_node_product_topology() -> None:
         "migrate",
         "postgres",
         "qdrant",
+        "maas-redis",
+        "maas-gateway",
+        "maas-gateway-2",
+        "maas-fixture",
         "mcp-playwright",
         "mcp-postgres",
         "mcp-qdrant",
     }
+    assert (
+        services["maas-redis"]["profiles"]
+        == services["maas-gateway"]["profiles"]
+        == services["maas-gateway-2"]["profiles"]
+        == services["maas-fixture"]["profiles"]
+        == ["maas"]
+    )
+    assert "ports" not in services["maas-gateway"]
+    assert "ports" not in services["maas-gateway-2"]
+    for gw in (services["maas-gateway"], services["maas-gateway-2"]):
+        assert gw["environment"]["MAAS_LB_POLICY"] == "${MAAS_LB_POLICY:-p2c}"
+        assert gw["environment"]["MAAS_EJECT_CONSECUTIVE_FAILURES"] == "${MAAS_EJECT_CONSECUTIVE_FAILURES:-3}"
+        assert gw["environment"]["MAAS_EJECT_DURATION"] == "${MAAS_EJECT_DURATION:-10s}"
+        assert gw["environment"]["MAAS_HALF_OPEN_SUCCESSES"] == "${MAAS_HALF_OPEN_SUCCESSES:-1}"
+        assert gw["environment"]["MAAS_INTERNAL_SECRET"] == "${MAAS_INTERNAL_SECRET:-local-maas-internal-secret-change-me}"
+    assert "ports" not in services["maas-redis"]
+    assert "ports" not in services["maas-fixture"]
     assert "ports" not in services["postgres"]
     assert "ports" not in services["qdrant"]
     assert services["app"]["ports"] == [
@@ -92,7 +113,9 @@ def test_compose_locks_reused_single_process_backends_and_workspace_boundary() -
     assert "PROJECT_MEMORY_STORE" not in environment
     assert "PROJECT_MEMORY_VECTOR_STORE" not in environment
     assert "TASK_QUEUE_BACKEND" not in environment
-    assert environment["AUTH_MODE"] == "single_user"
+    assert environment["AUTH_MODE"] == "${AUTH_MODE:-single_user}"
+    assert environment["COGENT_ADMIN_TOKEN"] == "${COGENT_ADMIN_TOKEN:-}"
+    assert environment["MAAS_INTERNAL_SECRET"] == "${MAAS_INTERNAL_SECRET:-local-maas-internal-secret-change-me}"
     assert environment["NATIVE_DIRECTORY_PICKER_MODE"] == "disabled"
     assert environment["WORKSPACE_ALLOWED_ROOTS"] == "/workspaces"
     assert environment["SANDBOX_MODE"] == "local"

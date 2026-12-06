@@ -376,6 +376,7 @@ class SQLiteSessionRepository:
         requested_model: str | None = None,
         input_count_method: str = "provider_usage",
         budget_decision: str = "allowed",
+        maas_request_id: str | None = None,
     ) -> TokenUsageRecord:
         usage_id = record_id or f"usage_{uuid4().hex[:12]}"
         with self.database.transaction(immediate=True) as conn:
@@ -404,6 +405,7 @@ class SQLiteSessionRepository:
                 requested_model=requested_model,
                 input_count_method=input_count_method,
                 budget_decision=budget_decision,
+                maas_request_id=maas_request_id,
             )
             conn.execute(
                 """

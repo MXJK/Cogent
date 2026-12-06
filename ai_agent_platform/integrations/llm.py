@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -21,6 +22,12 @@ import httpx
 from jsonschema import Draft202012Validator
 
 from ai_agent_platform.core import Settings, parse_llm_retry_policy_json
+from ai_agent_platform.integrations.maas_transport import (
+    GatewaySession,
+    current_gateway_session,
+    gateway_for,
+    workbench_session,
+)
 from ai_agent_platform.integrations.model_router import (
     MODEL_OUTPUT_TOKEN_CEILING,
     ModelCapabilities,
@@ -154,6 +161,7 @@ class LLMToolDecision:
     provider_items: list[dict[str, Any]] | None = None
     answer_delta_count: int = 0
     route_trace: dict[str, Any] | None = None
+    maas_request_id: str | None = None
 
 
 @dataclass
@@ -534,6 +542,9 @@ class LLMClient:
         )
         self._sleep(delay)
 
+    def workbench_transport(self, run=None):
+        return workbench_session(self._settings, self._model_observer, run)
+
     def set_model_registry(self, registry: Any) -> None:
         self._credential_resolver = registry.credential_for_provider
         self._model_access_resolver = registry.is_model_available
@@ -546,13 +557,17 @@ class LLMClient:
         started_at = time.perf_counter()
         token = _SUPPRESS_MODEL_TELEMETRY.set(True)
         try:
-            events = list(
-                self.stream_chat(
-                    [{"role": "user", "content": "Reply with OK only."}],
-                    provider=provider,
-                    model=model,
-                )
-            )
+            with self.workbench_transport():
+                gateway = gateway_for(provider, model)
+                if gateway:
+                    publication = gateway.publications[provider, model]
+                    payload = {"messages": [{"role": "user", "content": "Reply with OK only."}], "max_tokens": 8}
+                    asyncio.run(gateway.completion(publication, payload, lambda _: None))
+                    events = []
+                else:
+                    events = list(self.stream_chat(
+                        [{"role": "user", "content": "Reply with OK only."}], provider=provider, model=model,
+                    ))
         finally:
             _SUPPRESS_MODEL_TELEMETRY.reset(token)
         selected = next((event for event in events if event.type == "route"), None)
@@ -745,6 +760,30 @@ class LLMClient:
                             if first_delta_at is not None else None
                         ),
                     )
+                    if decision.maas_request_id:
+                        if decision.usage is not None:
+                            usage = decision.usage
+                            self._record_request_usage(
+                                request_plan,
+                                usage,
+                                record_id=f"maas_{decision.maas_request_id}",
+                                maas_request_id=decision.maas_request_id,
+                                input_count_method="maas_gateway_usage",
+                            )
+                            accumulator = _LLM_USAGE_ACCUMULATOR.get()
+                            if accumulator is not None:
+                                accumulator.add(
+                                    usage,
+                                    provider=candidate.provider,
+                                    model=candidate.model,
+                                )
+                        self._model_router.record_success(trace, candidate)
+                        return replace(
+                            decision,
+                            provider=candidate.provider,
+                            model=candidate.model,
+                            route_trace=trace.to_dict(),
+                        )
                     usage = decision.usage or LLMUsage(
                         input_tokens=request_plan.input_tokens,
                         output_tokens=0,
@@ -778,6 +817,10 @@ class LLMClient:
                         error=str(exc),
                     )
                     candidate_error = exc
+                    if gateway_for(candidate.provider, candidate.model):
+                        # Go owns failover, including streams with only tool or role deltas.
+                        exc.retryable = False
+                        break
                     if stream_started:
                         # Never silently replay or switch models after public text.
                         exc.retryable = False
@@ -820,7 +863,7 @@ class LLMClient:
                 # same small budget on every fallback candidate first.
                 candidate_error.route_trace = trace.to_dict()
                 raise candidate_error
-            if stream_started:
+            if stream_started or gateway_for(candidate.provider, candidate.model):
                 candidate_error.route_trace = trace.to_dict()
                 raise candidate_error
             if candidate_error.code == "context_overflow":
@@ -1385,6 +1428,13 @@ class LLMClient:
         disable_tool_calls: bool = False,
         on_delta: Callable[[str], None] | None = None,
     ) -> LLMToolDecision:
+        gateway = gateway_for(candidate.provider, candidate.model)
+        if gateway:
+            return self._decide_chat_completions_tools(
+                candidate.provider, messages, tools, aliases, candidate.model,
+                max_output_tokens=max_output_tokens, disable_tool_calls=disable_tool_calls,
+                on_delta=on_delta, gateway=gateway,
+            )
         adapter = self._provider_adapters.get(candidate.provider)
         if adapter is not None:
             # Adapters have no tool-choice channel, so a text-only turn keeps
@@ -1717,12 +1767,8 @@ class LLMClient:
         max_output_tokens: int,
         disable_tool_calls: bool = False,
         on_delta: Callable[[str], None] | None = None,
+        gateway: GatewaySession | None = None,
     ) -> LLMToolDecision:
-        api_key = self._api_key(provider)
-        if not api_key:
-            raise LLMProviderError(
-                f"{provider} credential is not configured in model management"
-            )
         reverse_aliases = {
             registry_name: alias for alias, registry_name in aliases.items()
         }
@@ -1731,19 +1777,19 @@ class LLMClient:
             "messages": _deepseek_tool_messages(
                 messages,
                 reverse_aliases,
-                provider=provider,
+                provider="maas" if gateway else provider,
             ),
             "max_tokens": max_output_tokens,
             "stream": False,
         }
-        if provider == "minimax":
+        if not gateway and provider == "minimax":
             # MiniMax otherwise embeds private thinking in the public content
             # field. Its split format keeps reasoning out of answer deltas and
             # makes the complete assistant message replayable on tool turns.
             payload["reasoning_split"] = True
         request_tools = (
             tools
-            if not disable_tool_calls or provider == "deepseek"
+            if not disable_tool_calls or (not gateway and provider == "deepseek")
             else []
         )
         if request_tools:
@@ -1763,16 +1809,27 @@ class LLMClient:
                     "tool_choice": "none" if disable_tool_calls else "auto",
                 }
             )
-        body = self._native_tool_response(
-            provider,
-            OPENAI_CHAT_COMPLETION_ENDPOINTS[provider],
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-            },
-            payload=payload,
-            on_delta=on_delta,
-        )
+        maas_request_id: str | None = None
+        if gateway:
+            publication = gateway.publications[provider, model]
+            body = asyncio.run(gateway.completion(publication, payload, on_delta or (lambda _: None)))
+            maas_request_id = body.pop("_maas_request_id", None)
+        else:
+            api_key = self._api_key(provider)
+            if not api_key:
+                raise LLMProviderError(
+                    f"{provider} credential is not configured in model management"
+                )
+            body = self._native_tool_response(
+                provider,
+                OPENAI_CHAT_COMPLETION_ENDPOINTS[provider],
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                payload=payload,
+                on_delta=on_delta,
+            )
         choices = body.get("choices")
         first = choices[0] if isinstance(choices, list) and choices else {}
         message = first.get("message") if isinstance(first, dict) else {}
@@ -1782,6 +1839,13 @@ class LLMClient:
         )
         usage = _chat_usage_from_mapping(body.get("usage"), provider=provider)
         calls: list[ToolCall] = []
+        if gateway:
+            items = message.get("tool_calls") or []
+            if bool(items) != (finish_reason == "tool_calls") or any(
+                not item.get("id") or not (item.get("function") or {}).get("name")
+                for item in items
+            ) or len({item["id"] for item in items}) != len(items):
+                raise LLMProviderError("incomplete MaaS tool call", code="maas_invalid_response")
         for item in message.get("tool_calls") or []:
             if not isinstance(item, dict):
                 continue
@@ -1797,12 +1861,12 @@ class LLMClient:
                         finish_reason=finish_reason,
                         usage=usage,
                     ),
-                    source=f"{provider}_native",
+                    source="maas_native" if gateway else f"{provider}_native",
                 )
             )
         content_text = str(message.get("content") or "").strip()
-        provider_items = [message] if message else []
-        if not calls and provider == "deepseek":
+        provider_items = [message] if message and not gateway else []
+        if not gateway and not calls and provider == "deepseek":
             dsh = _parse_dsh_tool_calls(
                 content_text,
                 aliases,
@@ -1825,6 +1889,7 @@ class LLMClient:
             stop_reason=finish_reason,
             usage=usage,
             provider_items=provider_items,
+            maas_request_id=maas_request_id,
         )
 
     def _decide_google_tools(
@@ -2001,40 +2066,46 @@ class LLMClient:
         )
         original_first = route_plan.candidates[0] if route_plan.candidates else None
         original_reason = route_plan.trace.selection_reason
-        allowed: list[ModelConfig] = []
+        usage_ctx = current_model_usage_context()
+        active_session = current_gateway_session()
+        is_granted_fn = getattr(
+            self._model_observer,
+            "is_model_granted_for_tenant",
+            None,
+        )
+        eligible_keys = set()
         for candidate_trace in route_plan.trace.candidates:
+            if not candidate_trace.eligible:
+                continue
             config = candidate_trace.config
-            if (
-                candidate_trace.eligible
-                and not self._is_model_available(
+            gateway = gateway_for(config.provider, config.model)
+            if not self._is_model_available(config.provider, config.model):
+                reason = "model_unavailable"
+            elif gateway and not gateway.publications[config.provider, config.model].granted:
+                reason = "maas_model_not_granted"
+            elif active_session is not None and not active_session.is_admin and gateway is None:
+                reason = "maas_model_not_granted"
+            elif (
+                not usage_ctx.is_admin
+                and callable(is_granted_fn)
+                and not is_granted_fn(
                     config.provider,
                     config.model,
+                    usage_ctx.tenant_id,
+                    is_admin=False,
                 )
             ):
-                candidate_trace.eligible = False
-                candidate_trace.rejection_reasons.append("model_unavailable")
-                candidate_trace.rank = None
-            if (
-                candidate_trace.eligible
-                and config.provider in _CREDENTIAL_GATED_PROVIDERS
-                and config.provider not in self._provider_adapters
-                and not self._api_key(config.provider)
-            ):
-                candidate_trace.eligible = False
-                candidate_trace.rejection_reasons.append(
-                    "provider_credentials_unavailable"
-                )
-                candidate_trace.rank = None
-        for config in route_plan.candidates:
-            if (
-                self._is_model_available(config.provider, config.model)
-                and (
-                    config.provider not in _CREDENTIAL_GATED_PROVIDERS
-                    or config.provider in self._provider_adapters
-                    or bool(self._api_key(config.provider))
-                )
-            ):
-                allowed.append(config)
+                reason = "maas_model_not_granted"
+            elif (not gateway and config.provider in _CREDENTIAL_GATED_PROVIDERS
+                  and config.provider not in self._provider_adapters and not self._api_key(config.provider)):
+                reason = "provider_credentials_unavailable"
+            else:
+                eligible_keys.add(config.key)
+                continue
+            candidate_trace.eligible = False
+            candidate_trace.rejection_reasons.append(reason)
+            candidate_trace.rank = None
+        allowed = [config for config in route_plan.candidates if config.key in eligible_keys]
         for index, config in enumerate(allowed, start=1):
             item = next(
                 trace_item
@@ -2337,6 +2408,12 @@ class LLMClient:
         reverse_aliases = {
             registry_name: alias for alias, registry_name in aliases.items()
         }
+        if gateway_for(provider, model):
+            serialized = json.dumps({"messages": messages, "tools": [
+                {"name": spec.name, "description": spec.description, "parameters": spec.input_schema}
+                for spec in tools
+            ]}, ensure_ascii=False, default=str)
+            return _estimate_tokens(serialized), "maas_preflight_estimate"
         if provider in self._provider_adapters:
             serialized = _join_any_message_text(messages) + json.dumps(
                 [spec.input_schema for spec in tools],
@@ -2705,9 +2782,18 @@ class LLMClient:
         self,
         plan: LLMRequestPlan,
         usage: LLMUsage,
+        *,
+        record_id: str | None = None,
+        maas_request_id: str | None = None,
+        input_count_method: str | None = None,
     ) -> None:
         if self._usage_ledger is None:
             return
+        extra = {}
+        if record_id is not None:
+            extra["record_id"] = record_id
+        if maas_request_id is not None:
+            extra["maas_request_id"] = maas_request_id
         self._usage_ledger.record(
             provider=plan.provider,
             model=plan.model,
@@ -2717,9 +2803,10 @@ class LLMClient:
             total_tokens=usage.total_tokens,
             requested_provider=plan.requested_provider,
             requested_model=plan.requested_model,
-            input_count_method=plan.input_count_method,
+            input_count_method=input_count_method or plan.input_count_method,
             budget_decision=plan.budget_decision,
             context=plan.usage_context,
+            **extra,
         )
 
     def _record_failed_tool_usage(
@@ -4108,15 +4195,13 @@ def _deepseek_tool_messages(
     for message in messages:
         role = str(message.get("role") or "")
         if role == "tool":
+            content = message.get("content")
             converted.append(
                 {
                     "role": "tool",
                     "tool_call_id": str(message.get("call_id") or ""),
-                    "content": json.dumps(
-                        message.get("content"),
-                        ensure_ascii=False,
-                        default=str,
-                    ),
+                    "content": content if provider == "maas" and isinstance(content, str) else
+                        json.dumps(content, ensure_ascii=False, default=str),
                 }
             )
             continue

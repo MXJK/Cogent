@@ -46,6 +46,13 @@ from .workspace_access import (
     WorkspaceAccessService,
     WorkspaceAccessValidationError,
 )
+from .tenant_maas_service import (
+    IssuedTenantToken,
+    TenantMaasService,
+    TenantMaasValidationError,
+    parse_prometheus_samples,
+    tenant_actor_id,
+)
 from .conversation_compression import (
     ConversationCompressor,
     LLMConversationCompressor,
@@ -93,6 +100,11 @@ __all__ = [
     "WorkspaceAccessDeniedError",
     "WorkspaceAccessService",
     "WorkspaceAccessValidationError",
+    "IssuedTenantToken",
+    "TenantMaasService",
+    "TenantMaasValidationError",
+    "parse_prometheus_samples",
+    "tenant_actor_id",
     "ConversationCompressor",
     "LLMConversationCompressor",
     "RuleBasedConversationCompressor",

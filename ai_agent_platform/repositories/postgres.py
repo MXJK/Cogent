@@ -515,6 +515,7 @@ class PostgresSessionRepository:
         requested_model: str | None = None,
         input_count_method: str = "provider_usage",
         budget_decision: str = "allowed",
+        maas_request_id: str | None = None,
     ) -> TokenUsageRecord:
         if session_id is not None:
             self.get_session(session_id)
@@ -539,6 +540,7 @@ class PostgresSessionRepository:
             requested_model=requested_model,
             input_count_method=input_count_method,
             budget_decision=budget_decision,
+            maas_request_id=maas_request_id,
         )
         with self._connect() as conn:
             conn.execute(
@@ -559,11 +561,12 @@ class PostgresSessionRepository:
                     requested_model,
                     input_count_method,
                     budget_decision,
-                    created_at
+                    created_at,
+                    maas_request_id
                 )
                 VALUES (
                     %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                    %s, %s, %s, %s, %s, %s, %s
+                    %s, %s, %s, %s, %s, %s, %s, %s
                 )
                 ON CONFLICT (id) DO UPDATE SET
                     session_id = EXCLUDED.session_id,
@@ -579,7 +582,8 @@ class PostgresSessionRepository:
                     requested_provider = EXCLUDED.requested_provider,
                     requested_model = EXCLUDED.requested_model,
                     input_count_method = EXCLUDED.input_count_method,
-                    budget_decision = EXCLUDED.budget_decision
+                    budget_decision = EXCLUDED.budget_decision,
+                    maas_request_id = COALESCE(EXCLUDED.maas_request_id, token_usage_records.maas_request_id)
                 """,
                 (
                     record.id,
@@ -598,6 +602,7 @@ class PostgresSessionRepository:
                     record.input_count_method,
                     record.budget_decision,
                     record.created_at,
+                    record.maas_request_id,
                 ),
             )
         return record
@@ -608,25 +613,27 @@ class PostgresSessionRepository:
             rows = conn.execute(
                 """
                 SELECT
-                    id,
-                    session_id,
-                    workspace_id,
-                    provider,
-                    model,
-                    input_tokens,
-                    output_tokens,
-                    thoughts_tokens,
-                    total_tokens,
-                    operation,
-                    resource_id,
-                    requested_provider,
-                    requested_model,
-                    input_count_method,
-                    budget_decision,
-                    created_at
-                FROM token_usage_records
-                WHERE session_id = %s
-                ORDER BY created_at ASC, id ASC
+                    t.id,
+                    t.session_id,
+                    t.workspace_id,
+                    t.provider,
+                    t.model,
+                    CASE WHEN mr.usage_status = 'known' AND mr.prompt_tokens IS NOT NULL THEN mr.prompt_tokens ELSE t.input_tokens END,
+                    CASE WHEN mr.usage_status = 'known' AND mr.completion_tokens IS NOT NULL THEN mr.completion_tokens ELSE t.output_tokens END,
+                    t.thoughts_tokens,
+                    CASE WHEN mr.usage_status = 'known' AND mr.total_tokens IS NOT NULL THEN mr.total_tokens ELSE t.total_tokens END,
+                    t.operation,
+                    t.resource_id,
+                    t.requested_provider,
+                    t.requested_model,
+                    t.input_count_method,
+                    t.budget_decision,
+                    t.created_at,
+                    t.maas_request_id
+                FROM token_usage_records t
+                LEFT JOIN maas_requests mr ON mr.request_id = t.maas_request_id
+                WHERE t.session_id = %s
+                ORDER BY t.created_at ASC, t.id ASC
                 """,
                 (session_id,),
             ).fetchall()
@@ -639,25 +646,27 @@ class PostgresSessionRepository:
             rows = conn.execute(
                 """
                 SELECT
-                    id,
-                    session_id,
-                    workspace_id,
-                    provider,
-                    model,
-                    input_tokens,
-                    output_tokens,
-                    thoughts_tokens,
-                    total_tokens,
-                    operation,
-                    resource_id,
-                    requested_provider,
-                    requested_model,
-                    input_count_method,
-                    budget_decision,
-                    created_at
-                FROM token_usage_records
-                WHERE workspace_id = %s
-                ORDER BY created_at ASC, id ASC
+                    t.id,
+                    t.session_id,
+                    t.workspace_id,
+                    t.provider,
+                    t.model,
+                    CASE WHEN mr.usage_status = 'known' AND mr.prompt_tokens IS NOT NULL THEN mr.prompt_tokens ELSE t.input_tokens END,
+                    CASE WHEN mr.usage_status = 'known' AND mr.completion_tokens IS NOT NULL THEN mr.completion_tokens ELSE t.output_tokens END,
+                    t.thoughts_tokens,
+                    CASE WHEN mr.usage_status = 'known' AND mr.total_tokens IS NOT NULL THEN mr.total_tokens ELSE t.total_tokens END,
+                    t.operation,
+                    t.resource_id,
+                    t.requested_provider,
+                    t.requested_model,
+                    t.input_count_method,
+                    t.budget_decision,
+                    t.created_at,
+                    t.maas_request_id
+                FROM token_usage_records t
+                LEFT JOIN maas_requests mr ON mr.request_id = t.maas_request_id
+                WHERE t.workspace_id = %s
+                ORDER BY t.created_at ASC, t.id ASC
                 """,
                 (workspace_id,),
             ).fetchall()
@@ -668,27 +677,106 @@ class PostgresSessionRepository:
             rows = conn.execute(
                 """
                 SELECT
-                    id,
-                    session_id,
-                    workspace_id,
-                    provider,
-                    model,
-                    input_tokens,
-                    output_tokens,
-                    thoughts_tokens,
-                    total_tokens,
-                    operation,
-                    resource_id,
-                    requested_provider,
-                    requested_model,
-                    input_count_method,
-                    budget_decision,
-                    created_at
-                FROM token_usage_records
-                ORDER BY created_at ASC, id ASC
+                    t.id,
+                    t.session_id,
+                    t.workspace_id,
+                    t.provider,
+                    t.model,
+                    CASE WHEN mr.usage_status = 'known' AND mr.prompt_tokens IS NOT NULL THEN mr.prompt_tokens ELSE t.input_tokens END,
+                    CASE WHEN mr.usage_status = 'known' AND mr.completion_tokens IS NOT NULL THEN mr.completion_tokens ELSE t.output_tokens END,
+                    t.thoughts_tokens,
+                    CASE WHEN mr.usage_status = 'known' AND mr.total_tokens IS NOT NULL THEN mr.total_tokens ELSE t.total_tokens END,
+                    t.operation,
+                    t.resource_id,
+                    t.requested_provider,
+                    t.requested_model,
+                    t.input_count_method,
+                    t.budget_decision,
+                    t.created_at,
+                    t.maas_request_id
+                FROM token_usage_records t
+                LEFT JOIN maas_requests mr ON mr.request_id = t.maas_request_id
+                ORDER BY t.created_at ASC, t.id ASC
                 """
             ).fetchall()
         return [_token_usage_from_row(row) for row in rows]
+
+    def list_session_maas_requests(self, session_id: str) -> list[dict[str, Any]]:
+        self.get_session(session_id)
+        with self._connect() as conn:
+            req_rows = conn.execute(
+                """
+                SELECT
+                    request_id, tenant_id, alias, model_id, provider, upstream_model,
+                    revision, gateway_id, stream, run_id, session_id, workspace_id,
+                    status, http_status, error_code, usage_status,
+                    estimated_input_tokens, reserved_tokens,
+                    prompt_tokens, completion_tokens, total_tokens,
+                    created_at, completed_at
+                FROM maas_requests
+                WHERE session_id = %s
+                ORDER BY created_at ASC, request_id ASC
+                """,
+                (session_id,),
+            ).fetchall()
+            if not req_rows:
+                return []
+            request_ids = [str(row[0]) for row in req_rows]
+            attempt_rows = conn.execute(
+                """
+                SELECT
+                    request_id, attempt, instance_index, instance_id, upstream_host,
+                    status, http_status, error_code, started_at, completed_at
+                FROM maas_request_attempts
+                WHERE request_id = ANY(%s)
+                ORDER BY request_id ASC, attempt ASC
+                """,
+                (request_ids,),
+            ).fetchall()
+        attempts_by_request: dict[str, list[dict[str, Any]]] = {}
+        for row in attempt_rows:
+            attempts_by_request.setdefault(str(row[0]), []).append(
+                {
+                    "attempt": int(row[1]),
+                    "instance_index": int(row[2]),
+                    "instance_id": str(row[3]),
+                    "upstream_host": str(row[4]),
+                    "status": str(row[5]),
+                    "http_status": int(row[6]) if row[6] is not None else None,
+                    "error_code": str(row[7]) if row[7] is not None else None,
+                    "started_at": row[8],
+                    "completed_at": row[9],
+                }
+            )
+        return [
+            {
+                "request_id": str(row[0]),
+                "tenant_id": str(row[1]),
+                "alias": str(row[2]),
+                "model_id": str(row[3]) if row[3] is not None else None,
+                "provider": str(row[4]) if row[4] is not None else None,
+                "upstream_model": str(row[5]),
+                "revision": int(row[6]),
+                "gateway_id": str(row[7]),
+                "stream": bool(row[8]),
+                "run_id": str(row[9]) if row[9] is not None else None,
+                "session_id": str(row[10]) if row[10] is not None else None,
+                "workspace_id": str(row[11]) if row[11] is not None else None,
+                "status": str(row[12]),
+                "http_status": int(row[13]) if row[13] is not None else None,
+                "error_code": str(row[14]) if row[14] is not None else None,
+                "usage_status": str(row[15]),
+                "estimated_input_tokens": int(row[16]),
+                "reserved_tokens": int(row[17]),
+                "prompt_tokens": int(row[18]) if row[18] is not None else None,
+                "completion_tokens": int(row[19]) if row[19] is not None else None,
+                "total_tokens": int(row[20]) if row[20] is not None else None,
+                "created_at": row[21],
+                "completed_at": row[22],
+                "attempts": attempts_by_request.get(str(row[0]), []),
+            }
+            for row in req_rows
+        ]
 
     def _connect(self):
         psycopg = _require_psycopg()
@@ -2153,6 +2241,7 @@ def _token_usage_from_row(row: tuple[Any, ...]) -> TokenUsageRecord:
         input_count_method=str(row[13]),
         budget_decision=str(row[14]),
         created_at=row[15],
+        maas_request_id=str(row[16]) if len(row) > 16 and row[16] is not None else None,
     )
 
 

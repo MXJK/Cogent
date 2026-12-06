@@ -109,6 +109,7 @@ class TokenUsageRecord:
     requested_model: Optional[str] = None
     input_count_method: str = "provider_usage"
     budget_decision: str = "allowed"
+    maas_request_id: Optional[str] = None
 
 
 @dataclass(frozen=True)

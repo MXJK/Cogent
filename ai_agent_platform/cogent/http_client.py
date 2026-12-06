@@ -41,15 +41,25 @@ class CogentHTTPClient:
         api_url: str | None = None,
         *,
         user_id: str = "cli-user",
+        api_key: str | None = None,
         timeout: float = 30.0,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.api_url = normalize_api_url(api_url or default_api_url())
         self.user_id = user_id
+        resolved_key = (
+            api_key
+            if api_key is not None
+            else os.environ.get("COGENT_API_KEY") or ""
+        ).strip()
+        self.api_key = resolved_key or None
+        headers = {"X-User-ID": user_id}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
         self._event_encoder = AgentEventEncoder()
         self._client = httpx.AsyncClient(
             base_url=self.api_url,
-            headers={"X-User-ID": user_id},
+            headers=headers,
             timeout=httpx.Timeout(timeout, read=None),
             transport=transport,
         )

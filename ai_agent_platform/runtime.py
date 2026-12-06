@@ -54,6 +54,7 @@ from ai_agent_platform.repositories import (
     InMemoryEvalRepository,
     InMemoryKnowledgeBaseRepository,
     InMemorySessionRepository,
+    InMemoryTenantMaasRepository,
     InMemoryWorkspaceAccessRepository,
     InMemoryWorkspaceRepository,
     PostgresAgentRunRepository,
@@ -62,6 +63,7 @@ from ai_agent_platform.repositories import (
     PostgresDocumentRepository,
     PostgresKnowledgeBaseRepository,
     PostgresSessionRepository,
+    PostgresTenantMaasRepository,
     PostgresWorkspaceAccessRepository,
     PostgresWorkspaceRepository,
     SQLiteAgentRunRepository,
@@ -75,6 +77,7 @@ from ai_agent_platform.services import (
     KnowledgeBaseService,
     QueryService,
     SessionService,
+    TenantMaasService,
     UsageLedgerService,
     WorkspaceService,
     ExecutionContextFactory,
@@ -139,6 +142,7 @@ class RuntimeContainer:
     secret_store: Any = field(default=None, repr=False)
     workspace_service: WorkspaceService | None = None
     workspace_access_service: WorkspaceAccessService | None = None
+    tenant_maas_service: TenantMaasService | None = None
     file_memory_service: Any = None
     permission_resolver: PermissionResolver | None = None
     change_set_service: ChangeSetService | None = None
@@ -334,6 +338,19 @@ class ApplicationFactory:
                     "ensured fixed single-user ownership for persisted workspaces",
                     extra={"workspace_count": recovered_workspace_count},
                 )
+            container.tenant_maas_service = self.create_tenant_maas_service(
+                settings,
+                model_registry=container.model_registry,
+                workspace_service=container.workspace_service,
+                workspace_access_service=container.workspace_access_service,
+            )
+            bind_tenant_maas = getattr(
+                container.model_registry,
+                "bind_tenant_maas_service",
+                None,
+            )
+            if callable(bind_tenant_maas):
+                bind_tenant_maas(container.tenant_maas_service)
             container.permission_resolver = PermissionResolver()
             container.execution_workspace_runtime = ExecutionWorkspaceRuntime(
                 runtime_parent=settings.sandbox_workspace_parent,
@@ -730,7 +747,7 @@ class ApplicationFactory:
             workspace_root=_eval_workspace_root(settings),
             actor_user_id=(
                 settings.single_user_id.strip()
-                if settings.auth_mode == "single_user"
+                if settings.auth_mode in {"single_user", "tenant_token"}
                 else ""
             ),
             fault_controller=fault_controller,
@@ -833,6 +850,7 @@ class ApplicationFactory:
             repository,
             secret_store,
             initial_models=initial_models,
+            maas_database_url=settings.database_url if settings.maas_gateway_url else None,
         )
         set_model_registry = getattr(llm_client, "set_model_registry", None)
         if callable(set_model_registry):
@@ -881,6 +899,32 @@ class ApplicationFactory:
             repository = InMemoryWorkspaceAccessRepository()
         return WorkspaceAccessService(repository=repository,
                                       workspace_service=workspace_service)
+
+    def create_tenant_maas_service(
+        self,
+        settings: Settings,
+        *,
+        model_registry: Any,
+        workspace_service: WorkspaceService,
+        workspace_access_service: WorkspaceAccessService,
+    ) -> TenantMaasService:
+        if settings.model_registry_store == "postgres":
+            repository: Any = PostgresTenantMaasRepository(
+                database_url=settings.database_url
+            )
+        else:
+            repository = InMemoryTenantMaasRepository()
+        service = TenantMaasService(
+            repository=repository,
+            model_registry=model_registry,
+            workspace_service=workspace_service,
+            workspace_access_service=workspace_access_service,
+            gateway_urls=settings.maas_gateway_urls,
+            owner_id=settings.single_user_id.strip() or "owner",
+        )
+        if settings.model_registry_store != "postgres":
+            service.ensure_owner()
+        return service
 
     def create_rag_service(
         self,
@@ -1041,7 +1085,13 @@ class ApplicationFactory:
 
 
 def _eval_secret_values(settings: Settings, registry: Any) -> tuple[str, ...]:
-    values = [settings.gateway_trust_secret, settings.qdrant_api_key, settings.database_url]
+    values = [
+        settings.gateway_trust_secret,
+        settings.cogent_admin_token,
+        settings.maas_internal_secret,
+        settings.qdrant_api_key,
+        settings.database_url,
+    ]
     if registry is not None:
         from ai_agent_platform.model_registry import REAL_PROVIDERS
 
@@ -1113,8 +1163,8 @@ def _recover_single_user_workspace_ownership(
     workspace_service: WorkspaceService,
     workspace_access_service: Any,
 ) -> int:
-    """Make the fixed local owner authoritative over persisted workspaces."""
-    if settings.auth_mode != "single_user":
+    """Make the fixed platform owner authoritative over persisted workspaces."""
+    if settings.auth_mode not in {"single_user", "tenant_token"}:
         return 0
     workspaces = workspace_service.list_including_removed()
     for workspace in workspaces:

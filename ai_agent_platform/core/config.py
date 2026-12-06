@@ -6,6 +6,7 @@ import math
 import os
 from pathlib import Path
 import re
+from urllib.parse import urlsplit
 
 
 RUNTIME_PROFILE_DEFAULTS: dict[str, dict[str, object]] = {
@@ -114,6 +115,8 @@ class Settings:
     workspace_allowed_roots: tuple[str, ...] = field(
         default_factory=lambda: (str(Path.home().resolve()),)
     )
+    maas_gateway_url: str | None = None
+    maas_internal_secret: str | None = field(default=None, repr=False)
     llm_timeout_seconds: float = 30.0
     llm_max_retries: int = 2
     llm_retry_policy_json: str | None = None
@@ -257,10 +260,42 @@ class Settings:
     change_set_branch_prefix: str = "codex/"
     auth_mode: str = "disabled"
     single_user_id: str = "owner"
+    cogent_admin_token: str | None = field(default=None, repr=False)
     native_directory_picker_mode: str = "loopback"
     gateway_trust_secret: str | None = field(default=None, repr=False)
 
+    @property
+    def maas_gateway_urls(self) -> tuple[str, ...]:
+        if not self.maas_gateway_url:
+            return ()
+        return tuple(
+            part.strip()
+            for part in self.maas_gateway_url.split(",")
+            if part.strip()
+        )
+
     def __post_init__(self) -> None:
+        if self.maas_gateway_url:
+            urls = self.maas_gateway_urls
+            if not urls:
+                raise ValueError("MAAS_GATEWAY_URL must not be blank")
+            for item in urls:
+                url = urlsplit(item)
+                if (
+                    url.scheme not in {"http", "https"}
+                    or not url.hostname
+                    or url.username is not None
+                    or url.password is not None
+                    or url.query
+                    or url.fragment
+                ):
+                    raise ValueError(
+                        "MAAS_GATEWAY_URL requires HTTP(S) base URL(s) without credentials, query or fragment"
+                    )
+            if self.model_registry_store != "postgres":
+                raise ValueError("MAAS_GATEWAY_URL requires a PostgreSQL model registry")
+            if not self.maas_internal_secret or not self.maas_internal_secret.strip():
+                raise ValueError("MAAS_INTERNAL_SECRET is required when MAAS_GATEWAY_URL is set")
         _require_choice(
             "runtime_profile",
             self.runtime_profile,
@@ -407,7 +442,7 @@ class Settings:
         _require_choice(
             "auth_mode",
             self.auth_mode,
-            {"disabled", "single_user", "trusted_header"},
+            {"disabled", "single_user", "tenant_token", "trusted_header"},
         )
         if not self.single_user_id.strip() or len(self.single_user_id) > 256:
             raise ValueError("single_user_id must contain 1-256 non-blank characters")
@@ -731,6 +766,12 @@ class Settings:
             raise ValueError(
                 "gateway_trust_secret is required when auth_mode=trusted_header"
             )
+        if self.auth_mode == "tenant_token" and (
+            not self.cogent_admin_token or len(self.cogent_admin_token.strip()) < 16
+        ):
+            raise ValueError(
+                "cogent_admin_token of at least 16 characters is required when auth_mode=tenant_token"
+            )
         if self.live_workspace_writes_enabled and self.auth_mode == "disabled":
             raise ValueError(
                 "live_workspace_writes_enabled requires auth_mode=trusted_header"
@@ -880,6 +921,8 @@ class Settings:
                 (str(Path.home().resolve()),),
                 dotenv,
             ),
+            maas_gateway_url=_env("MAAS_GATEWAY_URL", None, dotenv) or None,
+            maas_internal_secret=_env("MAAS_INTERNAL_SECRET", None, dotenv) or None,
             llm_timeout_seconds=_float_env(
                 "LLM_TIMEOUT_SECONDS", cls.llm_timeout_seconds, dotenv
             ),
@@ -1277,6 +1320,7 @@ class Settings:
             ),
             auth_mode=_env("AUTH_MODE", cls.auth_mode, dotenv),
             single_user_id=_env("SINGLE_USER_ID", cls.single_user_id, dotenv),
+            cogent_admin_token=_env("COGENT_ADMIN_TOKEN", None, dotenv) or None,
             native_directory_picker_mode=_env(
                 "NATIVE_DIRECTORY_PICKER_MODE",
                 cls.native_directory_picker_mode,

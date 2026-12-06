@@ -81,6 +81,7 @@ def create_app(
         app.state.workspace_service = runtime.workspace_service
         app.state.knowledge_base_service = runtime.knowledge_base_service
         app.state.workspace_access_service = runtime.workspace_access_service
+        app.state.tenant_maas_service = runtime.tenant_maas_service
         app.state.file_memory_service = runtime.file_memory_service
         app.state.task_queue = runtime.task_queue
         app.state.model_registry = runtime.model_registry
@@ -105,6 +106,7 @@ def create_app(
                 skill_registry=runtime.skill_registry,
                 mcp_connection_manager=runtime.mcp_connection_manager,
                 eval_service=runtime.eval_service,
+                tenant_maas_service=runtime.tenant_maas_service,
             ),
             prefix=settings.api_prefix,
         )

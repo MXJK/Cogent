@@ -17,7 +17,7 @@ from uuid import uuid4
 from ai_agent_platform.agents.coding.models import AgentRunEvent
 from ai_agent_platform.integrations.tools import ToolSpec
 from ai_agent_platform.model_registry.selection import ModelSelection, model_selection_scope
-from ai_agent_platform.usage_ledger import model_usage_scope
+from ai_agent_platform.usage_ledger import model_usage_scope, resolve_actor_tenant
 from ..managed_files import ManagedFiles
 from ..permissions.rules import RuleEngine, evaluate_rules
 from ..state import RUNTIME_ENGINE, RUNTIME_STATE_VERSION
@@ -453,12 +453,21 @@ class MemoryService:
                 return {}
 
     def _decide(self, parent, operation, resource_id, messages, tools, *, timeout_seconds=None):
+        snap = getattr(parent, 'context_snapshot', None)
+        ident = getattr(snap, 'identity', None)
+        mem_tid, mem_is_admin = resolve_actor_tenant(
+            getattr(ident, 'actor_user_id', None),
+            explicit_tenant_id=getattr(ident, 'tenant_id', None),
+            auth_mode=getattr(ident, 'auth_mode', ''),
+        )
         def invoke():
             with model_selection_scope(self._parent_model_selection(parent)):
                 with model_usage_scope(session_id=self._usage_session_id(parent),
                         workspace_id=parent.workspace_id,
                         operation='cogent_memory_' + operation,
-                        resource_id=resource_id):
+                        resource_id=resource_id,
+                        tenant_id=mem_tid,
+                        is_admin=mem_is_admin):
                     return self.client.decide_tools(messages, tools, alias_tools=[],
                         disable_tool_calls=not tools, model_output_tokens_cap=8192,
                         on_delta=lambda text: None)

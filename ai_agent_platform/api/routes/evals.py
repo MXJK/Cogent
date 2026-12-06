@@ -7,8 +7,9 @@ detail while it is in progress.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
+from ai_agent_platform.core import Settings, require_local_capability
 from ai_agent_platform.evaluation.service import (
     EvalRunInProgressError,
     EvalRunNotFoundError,
@@ -43,8 +44,18 @@ SUPPORTED_PROVIDERS = frozenset(
 def create_evals_router(
     eval_service: EvalService | None,
     model_registry: object | None = None,
+    *,
+    settings: Settings | None = None,
 ) -> APIRouter:
-    router = APIRouter()
+    def _eval_guard(request: Request) -> None:
+        if settings is not None and settings.auth_mode == "tenant_token":
+            require_local_capability(
+                request,
+                settings,
+                detail="evaluation runs require platform administrator privileges",
+            )
+
+    router = APIRouter(dependencies=[Depends(_eval_guard)])
 
     def _service() -> EvalService:
         if eval_service is None:

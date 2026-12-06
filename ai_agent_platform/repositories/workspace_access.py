@@ -54,6 +54,38 @@ class InMemoryWorkspaceAccessRepository:
         with self._lock:
             return self._members.get((workspace_id, user_id))
 
+    def set_member(
+        self, *, workspace_id: str, user_id: str, role: str
+    ) -> WorkspaceMember:
+        with self._lock:
+            key = (workspace_id, user_id)
+            now = _now()
+            existing = self._members.get(key)
+            if existing is not None:
+                updated = replace(existing, role=role, updated_at=now)
+                self._members[key] = updated
+                return updated
+            member = WorkspaceMember(
+                workspace_id=workspace_id,
+                user_id=user_id,
+                role=role,
+                created_at=now,
+                updated_at=now,
+            )
+            self._members[key] = member
+            return member
+
+    def remove_member(self, *, workspace_id: str, user_id: str) -> None:
+        with self._lock:
+            self._members.pop((workspace_id, user_id), None)
+
+    def list_members_for_user(self, *, user_id: str) -> list[WorkspaceMember]:
+        with self._lock:
+            return sorted(
+                (m for m in self._members.values() if m.user_id == user_id),
+                key=lambda item: item.workspace_id,
+            )
+
 
 class PostgresWorkspaceAccessRepository:
     def __init__(self, *, database_url: str) -> None:
@@ -124,6 +156,45 @@ class PostgresWorkspaceAccessRepository:
             ).fetchone()
         return _postgres_member(row) if row is not None else None
 
+    def set_member(
+        self, *, workspace_id: str, user_id: str, role: str
+    ) -> WorkspaceMember:
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                INSERT INTO workspace_members (
+                    workspace_id, user_id, role, created_at, updated_at
+                )
+                VALUES (%s, %s, %s, NOW(), NOW())
+                ON CONFLICT (workspace_id, user_id) DO UPDATE SET
+                    role = EXCLUDED.role,
+                    updated_at = NOW()
+                RETURNING workspace_id, user_id, role, created_at, updated_at
+                """,
+                (workspace_id, user_id, role),
+            ).fetchone()
+        return _postgres_member(row)
+
+    def remove_member(self, *, workspace_id: str, user_id: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "DELETE FROM workspace_members WHERE workspace_id = %s AND user_id = %s",
+                (workspace_id, user_id),
+            )
+
+    def list_members_for_user(self, *, user_id: str) -> list[WorkspaceMember]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT workspace_id, user_id, role, created_at, updated_at
+                FROM workspace_members
+                WHERE user_id = %s
+                ORDER BY workspace_id ASC
+                """,
+                (user_id,),
+            ).fetchall()
+        return [_postgres_member(row) for row in rows]
+
     def _connect(self):
         psycopg = _require_psycopg()
         return psycopg.connect(self._database_url)
@@ -181,6 +252,50 @@ class SQLiteWorkspaceAccessRepository:
                 (workspace_id, user_id),
             ).fetchone()
         return _sqlite_member(row) if row is not None else None
+
+    def set_member(
+        self, *, workspace_id: str, user_id: str, role: str
+    ) -> WorkspaceMember:
+        with self.database.transaction(immediate=True) as conn:
+            row = conn.execute(
+                "SELECT * FROM workspace_members "
+                "WHERE workspace_id = ? AND user_id = ?",
+                (workspace_id, user_id),
+            ).fetchone()
+            now = _now()
+            if row is None:
+                conn.execute(
+                    "INSERT INTO workspace_members VALUES (?, ?, ?, ?, ?)",
+                    (workspace_id, user_id, role, _iso(now), _iso(now)),
+                )
+                return WorkspaceMember(workspace_id, user_id, role, now, now)
+            conn.execute(
+                "UPDATE workspace_members SET role = ?, updated_at = ? "
+                "WHERE workspace_id = ? AND user_id = ?",
+                (role, _iso(now), workspace_id, user_id),
+            )
+            return WorkspaceMember(
+                workspace_id,
+                user_id,
+                role,
+                _dt(row["created_at"]),
+                now,
+            )
+
+    def remove_member(self, *, workspace_id: str, user_id: str) -> None:
+        with self.database.transaction(immediate=True) as conn:
+            conn.execute(
+                "DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?",
+                (workspace_id, user_id),
+            )
+
+    def list_members_for_user(self, *, user_id: str) -> list[WorkspaceMember]:
+        with self.database.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM workspace_members WHERE user_id = ? ORDER BY workspace_id ASC",
+                (user_id,),
+            ).fetchall()
+        return [_sqlite_member(row) for row in rows]
 
 
 def _now() -> datetime:

@@ -19,7 +19,7 @@ from ai_agent_platform.usage_ledger import (
 
 
 class CreateSessionRequest(BaseModel):
-    user_id: str = Field(min_length=1, max_length=128)
+    user_id: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class SessionResponse(BaseModel):
@@ -180,6 +180,7 @@ class TokenUsageResponse(BaseModel):
     requested_model: str | None
     input_count_method: str
     budget_decision: str
+    maas_request_id: str | None = None
 
     @classmethod
     def from_domain(cls, usage: TokenUsageRecord) -> "TokenUsageResponse":
@@ -275,6 +276,45 @@ class TokenBudgetStatusResponse(BaseModel):
         )
 
 
+class SessionMaasAttemptResponse(BaseModel):
+    attempt: int
+    instance_index: int
+    instance_id: str
+    upstream_host: str
+    status: str
+    http_status: int | None = None
+    error_code: str | None = None
+    started_at: datetime
+    completed_at: datetime | None = None
+
+
+class SessionMaasRequestResponse(BaseModel):
+    request_id: str
+    tenant_id: str
+    alias: str
+    model_id: str | None = None
+    provider: str | None = None
+    upstream_model: str
+    revision: int
+    gateway_id: str
+    stream: bool
+    run_id: str | None = None
+    session_id: str | None = None
+    workspace_id: str | None = None
+    status: str
+    http_status: int | None = None
+    error_code: str | None = None
+    usage_status: str
+    estimated_input_tokens: int
+    reserved_tokens: int
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    total_tokens: int | None = None
+    created_at: datetime
+    completed_at: datetime | None = None
+    attempts: list[SessionMaasAttemptResponse] = Field(default_factory=list)
+
+
 class TokenUsagesResponse(BaseModel):
     session_id: str
     input_tokens: int
@@ -287,3 +327,4 @@ class TokenUsagesResponse(BaseModel):
     operations: list[TokenUsageOperationResponse]
     budget: TokenBudgetStatusResponse | None
     records: list[TokenUsageResponse]
+    maas_requests: list[SessionMaasRequestResponse] = Field(default_factory=list)

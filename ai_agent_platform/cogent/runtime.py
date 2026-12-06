@@ -45,6 +45,7 @@ from ai_agent_platform.cogent.state import (
     RUNTIME_STATE_VERSION,
     CogentState,
 )
+from ai_agent_platform.integrations.maas_transport import GatewayRun, GatewayRunCancelled
 from ai_agent_platform.integrations.model_router import (
     MAX_MODEL_OUTPUT_RECOVERIES,
     MAX_MODEL_OUTPUT_RETRIES,
@@ -840,7 +841,7 @@ class CogentRuntime:
                 from ai_agent_platform.integrations.llm import LLMProviderError
                 try:
                     decision = self._decide(
-                        list(state.messages), specs, alias_tools=specs,
+                        list(state.messages), specs, alias_tools=specs, gateway_run=self._gateway_run(record.run_id),
                         max_output_tokens=(
                             MODEL_OUTPUT_TOKEN_CEILING
                             if state.recovery_count > 0
@@ -849,6 +850,9 @@ class CogentRuntime:
                         model_output_tokens_cap=MODEL_OUTPUT_TOKEN_CEILING, on_delta=on_delta,
                         on_thinking=on_summary, offline_evaluation=self._is_offline_eval(record),
                     )
+                except GatewayRunCancelled:
+                    # Re-enter the durable control boundary before accepting any tool calls.
+                    continue
                 except LLMProviderError as exc:
                     if self._is_offline_eval(record) and exc.route_trace:
                         self._emit(record.run_id, "route", "running", "Model routing failed.", exc.route_trace)
@@ -1049,6 +1053,12 @@ class CogentRuntime:
     def _is_offline_eval(record):
         metadata = record.context_snapshot.metadata.entrypoint_metadata if record.context_snapshot else {}
         return bool((metadata.get('evaluation') or {}).get('isolated'))
+
+    def _gateway_run(self, run_id: str) -> GatewayRun:
+        return GatewayRun(
+            run_id, lambda: self._run_store.get(run_id).control_action == "cancel",
+            lambda trace: self._emit(run_id, "maas_request", "running", "MaaS gateway request.", trace),
+        )
 
     def _decide(self, messages, specs, *, on_delta=None, on_thinking=None, **kwargs):
         import asyncio
@@ -1691,7 +1701,7 @@ class CogentRuntime:
                 decision = self._decide(
                     [{"role": "system", "content": COMPACTION_PROMPT},
                      {"role": "user", "content": transcript + "\n\nSummary focus: " + boundary["instruction"]}],
-                    [], alias_tools=[], disable_tool_calls=True,
+                    [], alias_tools=[], disable_tool_calls=True, gateway_run=self._gateway_run(record.run_id),
                     model_output_tokens_cap=20_000, offline_evaluation=self._is_offline_eval(record),
                 )
                 state.request_count += 1

@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+from contextlib import nullcontext
 from typing import Any
 
 from ai_agent_platform.integrations.llm import LLMClient, LLMToolDecision
+from ai_agent_platform.integrations.maas_transport import gateway_for
 from ai_agent_platform.integrations.tools import ToolSpec
 from .tools.base import TextDelta, ThinkingDelta, StreamEnd, ToolCallComplete
 
@@ -14,13 +16,20 @@ class RegistryClient:
         self.client = client
 
     def resolve_context_budget(self, **kwargs):
-        return self.client.resolve_context_budget(**kwargs)
+        scope = getattr(self.client, "workbench_transport", None)
+        with scope() if callable(scope) else nullcontext():
+            return self.client.resolve_context_budget(**kwargs)
 
-    def decide_tools(self, messages, tools, **kwargs):
+    def decide_tools(self, messages, tools, *, gateway_run=None, **kwargs):
+        scope = getattr(self.client, "workbench_transport", None)
+        with scope(gateway_run) if callable(scope) else nullcontext():
+            return self._decide_tools(messages, tools, **kwargs)
+
+    def _decide_tools(self, messages, tools, **kwargs):
         offline_evaluation = kwargs.pop('offline_evaluation', False)
         resolver = getattr(self.client, 'resolve_context_budget', None)
         budget = resolver() if callable(resolver) else None
-        if budget is None or budget.provider != 'fake':
+        if budget is None or budget.provider != 'fake' or gateway_for('fake', budget.model):
             return self.client.decide_tools(messages, tools, **kwargs)
         if offline_evaluation:
             from ai_agent_platform.evaluation.offline_model import decide

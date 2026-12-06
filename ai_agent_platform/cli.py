@@ -678,6 +678,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--session-id", help="Reuse an existing conversation.")
     parser.add_argument("--user", default="cli-user", help="Session owner ID.")
     parser.add_argument(
+        "--api-key",
+        default=None,
+        help="Cogent tenant or admin Bearer token (default: COGENT_API_KEY).",
+    )
+    parser.add_argument(
         "--permission-mode",
         choices=_PERMISSION_MODES,
         default="default",
@@ -719,6 +724,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             workspace_id=args.workspace_id,
             session_id=args.session_id,
             user_id=args.user,
+            api_key=args.api_key,
             cwd=Path.cwd(),
             permission_mode=args.permission_mode,
         )
@@ -754,6 +760,7 @@ class RemoteCliApplication:
         session_id: str | None,
         user_id: str,
         cwd: Path,
+        api_key: str | None = None,
         input_stream: TextIO = sys.stdin,
         output_stream: TextIO = sys.stdout,
         error_stream: TextIO = sys.stderr,
@@ -761,7 +768,7 @@ class RemoteCliApplication:
     ) -> None:
         from ai_agent_platform.cogent.http_client import CogentHTTPClient
 
-        self.client = CogentHTTPClient(api_url, user_id=user_id)
+        self.client = CogentHTTPClient(api_url, user_id=user_id, api_key=api_key)
         self.requested_workspace_id = workspace_id
         self.session_id = session_id
         self.user_id = user_id

@@ -370,3 +370,35 @@ def test_http_client_accepts_async_resume_and_compact_controls():
         "/api/v1/agent/runs/run-1/compact",
         {"instruction": "retain recent tool pairs"},
     ) in requests
+
+
+def test_http_client_attaches_bearer_token_from_argument_or_env(monkeypatch):
+    seen_auth: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_auth.append(request.headers.get("Authorization"))
+        return httpx.Response(200, json={"status": "ok"})
+
+    async def scenario():
+        monkeypatch.setenv("COGENT_API_KEY", "cgt_env_token_123")
+        env_client = CogentHTTPClient(
+            "http://cogent.test",
+            transport=httpx.MockTransport(handler),
+        )
+        explicit_client = CogentHTTPClient(
+            "http://cogent.test",
+            api_key="cgt_explicit_token_456",
+            transport=httpx.MockTransport(handler),
+        )
+        try:
+            await env_client._request("GET", "/health")
+            await explicit_client._request("GET", "/health")
+        finally:
+            await env_client.close()
+            await explicit_client.close()
+
+    asyncio.run(scenario())
+    assert seen_auth == [
+        "Bearer cgt_env_token_123",
+        "Bearer cgt_explicit_token_456",
+    ]

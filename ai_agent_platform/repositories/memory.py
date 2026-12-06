@@ -240,6 +240,7 @@ class InMemorySessionRepository:
         requested_model: str | None = None,
         input_count_method: str = "provider_usage",
         budget_decision: str = "allowed",
+        maas_request_id: str | None = None,
     ) -> TokenUsageRecord:
         with self._lock:
             if session_id is not None and session_id not in self._sessions:
@@ -268,6 +269,7 @@ class InMemorySessionRepository:
                 requested_model=requested_model,
                 input_count_method=input_count_method,
                 budget_decision=budget_decision,
+                maas_request_id=maas_request_id,
             )
             self._token_usage[usage_id] = record
             return record

@@ -60,6 +60,57 @@ class WorkspaceAccessService:
         )
         return member.role if member is not None else None
 
+    def set_user_workspaces(
+        self, *, actor_user_id: str, grants: list[tuple[str, str]]
+    ) -> list[dict[str, str]]:
+        validated: dict[str, str] = {}
+        for workspace_id, role in grants:
+            if role not in WORKSPACE_ROLE_RANK:
+                raise WorkspaceAccessValidationError(
+                    f"unsupported workspace role: {role}"
+                )
+            validated[workspace_id] = role
+        list_for_user = getattr(self._repository, "list_members_for_user", None)
+        set_member = getattr(self._repository, "set_member", None)
+        remove_member = getattr(self._repository, "remove_member", None)
+        if callable(list_for_user) and callable(remove_member):
+            for existing in list_for_user(user_id=actor_user_id):
+                if existing.workspace_id not in validated:
+                    remove_member(
+                        workspace_id=existing.workspace_id,
+                        user_id=actor_user_id,
+                    )
+        if callable(set_member):
+            for workspace_id, role in sorted(validated.items()):
+                set_member(
+                    workspace_id=workspace_id,
+                    user_id=actor_user_id,
+                    role=role,
+                )
+        return [
+            {"workspace_id": wid, "role": role}
+            for wid, role in sorted(validated.items())
+        ]
+
+    def list_user_workspaces(self, *, actor_user_id: str) -> list[dict[str, str]]:
+        list_for_user = getattr(self._repository, "list_members_for_user", None)
+        if not callable(list_for_user):
+            return []
+        return [
+            {"workspace_id": item.workspace_id, "role": item.role}
+            for item in list_for_user(user_id=actor_user_id)
+        ]
+
+    def delete_user_access(self, *, actor_user_id: str) -> None:
+        list_for_user = getattr(self._repository, "list_members_for_user", None)
+        remove_member = getattr(self._repository, "remove_member", None)
+        if callable(list_for_user) and callable(remove_member):
+            for item in list_for_user(user_id=actor_user_id):
+                remove_member(
+                    workspace_id=item.workspace_id,
+                    user_id=actor_user_id,
+                )
+
     def delete_workspace_state(self, *, workspace_id: str) -> None:
         delete_access = getattr(self._repository, "delete_workspace_access", None)
         if callable(delete_access):

@@ -70,7 +70,7 @@ from ai_agent_platform.integrations.tool_pool import (
     ToolPoolBuilder,
     ToolPoolRestoreError,
 )
-from ai_agent_platform.usage_ledger import model_usage_scope
+from ai_agent_platform.usage_ledger import model_usage_scope, resolve_actor_tenant
 
 
 logger = logging.getLogger(__name__)
@@ -1326,6 +1326,12 @@ class QueryService:
                     )
                     if _is_evaluation_record(record) else nullcontext()
                 )
+                snap_ident = getattr(context_snapshot, "identity", None)
+                run_tid, run_is_admin = resolve_actor_tenant(
+                    getattr(snap_ident, "actor_user_id", None) if snap_ident is not None else actor_user_id,
+                    explicit_tenant_id=getattr(snap_ident, "tenant_id", None),
+                    auth_mode=getattr(snap_ident, "auth_mode", ""),
+                )
                 with eval_scope, model_selection_scope(
                     ModelSelection(**model_selection) if model_selection else None
                 ):
@@ -1334,6 +1340,8 @@ class QueryService:
                         workspace_id=record.workspace_id,
                         operation="agent",
                         resource_id=run_id,
+                        tenant_id=run_tid,
+                        is_admin=run_is_admin,
                     ):
                         if recovery:
                             result = self._runtime.recover(run_id)
@@ -1424,6 +1432,12 @@ class QueryService:
                     if record.context_snapshot is not None
                     else None
                 )
+                restore_ident = getattr(record.context_snapshot, "identity", None)
+                restore_tid, restore_is_admin = resolve_actor_tenant(
+                    getattr(restore_ident, "actor_user_id", None) if restore_ident is not None else actor_user_id,
+                    explicit_tenant_id=getattr(restore_ident, "tenant_id", None),
+                    auth_mode=getattr(restore_ident, "auth_mode", ""),
+                )
                 with model_selection_scope(
                     ModelSelection(**snapshot_selection)
                     if snapshot_selection
@@ -1434,6 +1448,8 @@ class QueryService:
                         workspace_id=record.workspace_id,
                         operation="agent",
                         resource_id=run_id,
+                        tenant_id=restore_tid,
+                        is_admin=restore_is_admin,
                     ):
                         result = self._runtime.run_from_checkpoint(run_id)
             except ToolPoolRestoreError:
@@ -1545,6 +1561,12 @@ class QueryService:
                     if record.context_snapshot is not None
                     else model_selection
                 )
+                resume_ident = getattr(record.context_snapshot, "identity", None)
+                resume_tid, resume_is_admin = resolve_actor_tenant(
+                    getattr(resume_ident, "actor_user_id", None) if resume_ident is not None else actor_user_id,
+                    explicit_tenant_id=getattr(resume_ident, "tenant_id", None),
+                    auth_mode=getattr(resume_ident, "auth_mode", ""),
+                )
                 with model_selection_scope(
                     ModelSelection(**snapshot_selection)
                     if snapshot_selection
@@ -1555,6 +1577,8 @@ class QueryService:
                         workspace_id=record.workspace_id,
                         operation="agent",
                         resource_id=run_id,
+                        tenant_id=resume_tid,
+                        is_admin=resume_is_admin,
                     ):
                         if recovery:
                             result = self._runtime.recover(run_id)

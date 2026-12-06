@@ -67,6 +67,18 @@ class IdentityContext:
     actor_user_id: str
     auth_mode: str
     workspace_role: str
+    tenant_id: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.tenant_id:
+            actor = self.actor_user_id.strip()
+            if actor.startswith("tenant:") and len(actor) > 7:
+                resolved = actor[7:]
+            elif actor:
+                resolved = actor
+            else:
+                resolved = "owner"
+            object.__setattr__(self, "tenant_id", resolved)
 
 
 @dataclass(frozen=True)
@@ -223,6 +235,7 @@ class RunContextSnapshot:
                 "actor_user_id": self.identity.actor_user_id,
                 "auth_mode": self.identity.auth_mode,
                 "workspace_role": self.identity.workspace_role,
+                "tenant_id": self.identity.tenant_id,
             },
             "session": {
                 "conversation_id": self.session.conversation_id,
@@ -469,6 +482,7 @@ class RunContextSnapshot:
                 actor_user_id=str(identity_value.get("actor_user_id") or ""),
                 auth_mode=str(identity_value.get("auth_mode") or ""),
                 workspace_role=str(identity_value.get("workspace_role") or ""),
+                tenant_id=str(identity_value.get("tenant_id") or ""),
             ),
             session=SessionContext(
                 conversation_id=str(session_value.get("conversation_id") or ""),

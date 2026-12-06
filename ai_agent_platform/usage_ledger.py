@@ -16,6 +16,27 @@ class UsageContext:
     workspace_id: str | None = None
     operation: str = "llm"
     resource_id: str | None = None
+    tenant_id: str | None = None
+    is_admin: bool = True
+
+
+def resolve_actor_tenant(
+    actor_user_id: str | None,
+    *,
+    explicit_tenant_id: str | None = None,
+    auth_mode: str = "",
+) -> tuple[str, bool]:
+    """Derive (tenant_id, is_admin) from persisted or live identity metadata."""
+    actor = (actor_user_id or "").strip()
+    if actor.startswith("tenant:") and len(actor) > 7:
+        return (explicit_tenant_id or actor[7:]), False
+    if explicit_tenant_id:
+        is_admin = auth_mode not in {"trusted_header", "tenant_token"} or actor in {"", "owner"}
+        return explicit_tenant_id, is_admin
+    if actor:
+        is_admin = auth_mode != "trusted_header" and not actor.startswith("tenant:")
+        return actor, is_admin
+    return "owner", True
 
 
 @dataclass(frozen=True)
@@ -68,6 +89,8 @@ def model_usage_scope(
     workspace_id: str | None | object = _INHERIT,
     operation: str | object = _INHERIT,
     resource_id: str | None | object = _INHERIT,
+    tenant_id: str | None | object = _INHERIT,
+    is_admin: bool | object = _INHERIT,
 ) -> Iterator[UsageContext]:
     current = _USAGE_CONTEXT.get()
     scoped = UsageContext(
@@ -82,6 +105,12 @@ def model_usage_scope(
         ),
         resource_id=(
             current.resource_id if resource_id is _INHERIT else resource_id
+        ),
+        tenant_id=(
+            current.tenant_id if tenant_id is _INHERIT else tenant_id
+        ),
+        is_admin=(
+            current.is_admin if is_admin is _INHERIT else bool(is_admin)
         ),
     )
     token = _USAGE_CONTEXT.set(scoped)
@@ -181,9 +210,11 @@ class UsageLedgerService:
         input_count_method: str = "provider_usage",
         budget_decision: str = "allowed",
         record_id: str | None = None,
+        maas_request_id: str | None = None,
         context: UsageContext | None = None,
     ) -> TokenUsageRecord:
         scope = context or current_model_usage_context()
+        extra = {"maas_request_id": maas_request_id} if maas_request_id is not None else {}
         return self._repository.add_token_usage(
             session_id=scope.session_id,
             workspace_id=scope.workspace_id,
@@ -202,6 +233,7 @@ class UsageLedgerService:
             requested_model=requested_model,
             input_count_method=input_count_method,
             budget_decision=budget_decision,
+            **extra,
         )
 
     def list_session(self, session_id: str) -> list[TokenUsageRecord]:
@@ -278,4 +310,5 @@ __all__ = [
     "UsageLedgerService",
     "current_model_usage_context",
     "model_usage_scope",
+    "resolve_actor_tenant",
 ]

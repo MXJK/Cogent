@@ -95,7 +95,13 @@ def create_workspaces_router(
         http_request: Request,
         path: str | None = Query(default=None, min_length=1, max_length=2000),
     ) -> WorkspaceDirectoryBrowseResponse:
-        if settings.auth_mode != "disabled":
+        if settings.auth_mode == "tenant_token":
+            require_local_capability(
+                http_request,
+                settings,
+                detail="workspace directory browsing requires administrator privileges",
+            )
+        elif settings.auth_mode != "disabled":
             request_user_id(http_request, settings)
         try:
             current_path, parent_path, directories = (
@@ -125,6 +131,12 @@ def create_workspaces_router(
             pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
         ),
     ) -> WorkspaceResponse:
+        if settings.auth_mode == "tenant_token":
+            require_local_capability(
+                http_request,
+                settings,
+                detail="workspace registration requires administrator privileges",
+            )
         if settings.auth_mode != "disabled" and memory_service is not None:
             if workspace_service.get_including_removed(workspace_id) is not None:
                 try:
@@ -170,6 +182,12 @@ def create_workspaces_router(
             pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
         ),
     ) -> None:
+        if settings.auth_mode == "tenant_token":
+            require_local_capability(
+                http_request,
+                settings,
+                detail="workspace removal requires administrator privileges",
+            )
         try:
             workspace_service.get(workspace_id)
         except WorkspaceNotFoundError as exc:

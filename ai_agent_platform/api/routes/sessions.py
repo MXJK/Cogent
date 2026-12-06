@@ -404,6 +404,7 @@ def create_sessions_router(
                 TokenUsageResponse.from_domain(record)
                 for record in records
             ],
+            maas_requests=session_service.list_session_maas_requests(session_id),
         )
 
     def _owned_session(session_id: str, http_request: Request):

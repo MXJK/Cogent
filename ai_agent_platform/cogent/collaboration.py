@@ -30,7 +30,7 @@ from ai_agent_platform.domain import (
 )
 from ai_agent_platform.integrations.permissions import ToolExecutionContext
 from ai_agent_platform.model_registry.selection import ModelSelection, model_selection_scope
-from ai_agent_platform.usage_ledger import model_usage_scope
+from ai_agent_platform.usage_ledger import model_usage_scope, resolve_actor_tenant
 
 
 FORK_MARKER = "<cogent-subagent>"
@@ -744,6 +744,11 @@ class CollaborationManager:
         task.status = "running"
         runtime = self._require_runtime()
         child_record = runtime.get_run(task.child_run_id)
+        child_tid, child_is_admin = resolve_actor_tenant(
+            prepared.context.identity.actor_user_id,
+            explicit_tenant_id=prepared.context.identity.tenant_id,
+            auth_mode=prepared.context.identity.auth_mode,
+        )
         try:
             with model_selection_scope(prepared.model_selection):
                 with model_usage_scope(
@@ -751,6 +756,8 @@ class CollaborationManager:
                     workspace_id=prepared.context.project.workspace_id,
                     operation="subagent",
                     resource_id=task.child_run_id,
+                    tenant_id=child_tid,
+                    is_admin=child_is_admin,
                 ):
                     result = runtime.run(
                         run_id=task.child_run_id,
@@ -912,6 +919,11 @@ class CollaborationManager:
             if snapshot is not None
             else None
         )
+        resume_tid, resume_is_admin = resolve_actor_tenant(
+            snapshot.identity.actor_user_id if snapshot is not None else approved_by,
+            explicit_tenant_id=snapshot.identity.tenant_id if snapshot is not None else None,
+            auth_mode=snapshot.identity.auth_mode if snapshot is not None else "",
+        )
         try:
             with model_selection_scope(selection):
                 with model_usage_scope(
@@ -919,6 +931,8 @@ class CollaborationManager:
                     workspace_id=record.workspace_id,
                     operation="subagent",
                     resource_id=task.child_run_id,
+                    tenant_id=resume_tid,
+                    is_admin=resume_is_admin,
                 ):
                     result = runtime.resume(
                         run_id=task.child_run_id,

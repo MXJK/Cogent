@@ -33,6 +33,15 @@ from .workspace_access import (
     PostgresWorkspaceAccessRepository,
     SQLiteWorkspaceAccessRepository,
 )
+from .tenant_maas import (
+    InMemoryTenantMaasRepository,
+    MaasPublicationRecord,
+    PostgresTenantMaasRepository,
+    TenantMaasConflictError,
+    TenantMaasNotFoundError,
+    TenantRecord,
+    TenantTokenRecord,
+)
 from .query import (
     InMemoryQueryUnitOfWork,
     PostgresQueryUnitOfWork,
@@ -50,6 +59,13 @@ __all__ = [
     "InMemoryKnowledgeBaseRepository",
     "InMemoryWorkspaceRepository",
     "InMemoryWorkspaceAccessRepository",
+    "InMemoryTenantMaasRepository",
+    "MaasPublicationRecord",
+    "PostgresTenantMaasRepository",
+    "TenantMaasConflictError",
+    "TenantMaasNotFoundError",
+    "TenantRecord",
+    "TenantTokenRecord",
     "PostgresAgentRunRepository",
     "PostgresChangeSetRepository",
     "PostgresEvalRepository",

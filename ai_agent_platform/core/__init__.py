@@ -18,8 +18,11 @@ from .config_resolver import (
 )
 from .metrics import MetricsRegistry
 from .auth import (
+    Principal,
     is_loopback_request,
+    request_principal,
     request_user_id,
+    require_admin_capability,
     require_local_capability,
     validate_bind_host,
 )
@@ -40,8 +43,11 @@ __all__ = [
     "ConfigSecurityError",
     "ConfigSource",
     "MetricsRegistry",
+    "Principal",
     "is_loopback_request",
+    "request_principal",
     "request_user_id",
+    "require_admin_capability",
     "require_local_capability",
     "validate_bind_host",
     "InProcessTaskQueue",
