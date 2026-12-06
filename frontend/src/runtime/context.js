@@ -1,3 +1,4 @@
+import { sessionTitle, t } from '../lib/locale';
 import { syncRunInspector } from '../lib/inspector';
 import { listen } from '../lib/resources';
 import { runtimeRefs } from './config.js';
@@ -12,10 +13,10 @@ import { renderWorkspaceCatalog, renderWorkspaceManager, workspaceName } from '.
 export function updateComposerScopeSummary() {
   const workspace = currentWorkspace();
   const ready = workspaceIsReady(workspace);
-  const workspaceLabel = workspace ? workspaceName(workspace) : "未选择工作区";
+  const workspaceLabel = workspace ? workspaceName(workspace) : t("未选择工作区");
   const workspaceRole = workspace
-    ? `${workspaceRoleLabel(workspace.role)}${ready ? "" : " · 不可用"}`
-    : "选择";
+    ? `${workspaceRoleLabel(workspace.role)}${ready ? "" : (" " + t("· 不可用"))}`
+    : t("选择");
   const statusDot = $("composer-workspace-status-dot");
   statusDot.className = `workspace-status-dot ${
     workspace ? (ready ? "is-ready" : "is-unavailable") : "is-missing"
@@ -24,11 +25,11 @@ export function updateComposerScopeSummary() {
   $("composer-workspace-role").textContent = workspaceRole;
   $("composer-workspace-btn").title = workspace?.root_path
     ? `${workspace.root_path} · ${workspaceRole}`
-    : "选择 Agent 可以操作的工作区";
+    : t("选择 Agent 可以操作的工作区");
 
   const modelLabel = currentModelSelectionLabel();
   $("composer-model-label").textContent = modelLabel;
-  $("composer-model-btn").title = `当前模型：${modelLabel}`;
+  $("composer-model-btn").title = t("当前模型：{0}", modelLabel);
 
   const usage = state.conversationId
     ? state.sessionTokenUsage[state.conversationId]
@@ -63,23 +64,23 @@ export function ensureContextRingTooltip() {
 
 export function contextRingTooltipHtml(contextUsage) {
   const headline = contextUsage.hasMeasuredPrompt
-    ? `上次模型输入 ${formatTokenK(contextUsage.promptInput)}`
-    : "尚无前台模型请求";
+    ? t("上次模型输入 {0}", formatTokenK(contextUsage.promptInput))
+    : t("尚无前台模型请求");
   const identity = [contextUsage.provider, contextUsage.model].filter(Boolean).join(" / ");
   const rows = [
     contextUsage.comparableWindow
-      ? ["模型上下文窗口", formatTokenK(contextUsage.contextWindow)]
+      ? [t("模型上下文窗口"), formatTokenK(contextUsage.contextWindow)]
       : null,
     contextUsage.inputBudget > 0
-      ? ["平台输入预算", formatTokenK(contextUsage.inputBudget)]
+      ? [t("平台输入预算"), formatTokenK(contextUsage.inputBudget)]
       : null,
     contextUsage.inputBudgetExceeded
-      ? ["超出输入预算", `+${formatTokenK(contextUsage.promptInput - contextUsage.inputBudget)}`]
+      ? [t("超出输入预算"), `+${formatTokenK(contextUsage.promptInput - contextUsage.inputBudget)}`]
       : null,
     contextUsage.reservedOutput > 0
-      ? ["预留输出", formatTokenK(contextUsage.reservedOutput)]
+      ? [t("预留输出"), formatTokenK(contextUsage.reservedOutput)]
       : null,
-    ["历史消息/摘要估算", `≈ ${formatTokenK(contextUsage.estimatedHistory)}`],
+    [t("历史消息/摘要估算"), `≈ ${formatTokenK(contextUsage.estimatedHistory)}`],
     identity ? ["Provider / Model", identity] : null,
   ].filter(Boolean).map(([label, value]) => `
     <li>
@@ -88,9 +89,9 @@ export function contextRingTooltipHtml(contextUsage) {
     </li>`).join("");
   const note = contextUsage.hasMeasuredPrompt
     ? contextUsage.comparableWindow
-      ? "主百分比按完整模型窗口计算；平台输入预算是独立的装配安全线。"
-      : "主数字来自最近一次前台模型请求；模型已变化，占比不可直接比较。"
-    : "完成一次 Agent、Chat 或 RAG Ask 请求后显示实际输入。";
+      ? t("主百分比按完整模型窗口计算；平台输入预算是独立的装配安全线。")
+      : t("主数字来自最近一次前台模型请求；模型已变化，占比不可直接比较。")
+    : t("完成一次 Agent、Chat 或 RAG Ask 请求后显示实际输入。");
   return `
     <div class="context-ring-tooltip-head">
       <strong>${escapeHtml(headline)}</strong>
@@ -177,19 +178,19 @@ export function wireContextRingTooltip() {
 
 export function updateContextSummary() {
   const workspace = currentWorkspace();
-  const workspaceLabel = workspace ? workspaceName(workspace) : "未选择";
+  const workspaceLabel = workspace ? workspaceName(workspace) : t("未选择");
   const modelLabel = currentModelSelectionLabel();
 
   $("context-model").textContent = modelLabel;
   $("context-workspace").textContent = workspaceLabel;
   $("composer-context").textContent = modelLabel;
-  $("header-session-id").textContent = state.currentSession?.title
+  $("header-session-id").textContent = sessionTitle(state.currentSession)
     || state.conversationId
-    || "新会话";
+    || t("新会话");
   $("header-session-id").title = $("header-session-id").textContent;
-  $("active-session-title").textContent = state.currentSession?.title
+  $("active-session-title").textContent = sessionTitle(state.currentSession)
     || state.conversationId
-    || "当前会话";
+    || t("当前会话");
   $("rename-current-session-btn").disabled = !state.currentSession?.id;
   updateComposerScopeSummary();
   syncRunInspector();
@@ -209,10 +210,10 @@ export function workspaceIsReady(workspace) {
 
 export function workspaceRoleLabel(role) {
   return {
-    admin: "管理员",
-    editor: "可编辑",
-    viewer: "只读",
-  }[role] || "本地管理";
+    admin: t("管理员"),
+    editor: t("可编辑"),
+    viewer: t("只读"),
+  }[role] || t("本地管理");
 }
 
 export function setActiveWorkspace(workspaceId) {
@@ -236,7 +237,7 @@ export function setActiveWorkspace(workspaceId) {
     && workspaceIsReady(currentWorkspace())
   ) {
     loadSlashCapabilities().catch((error) => {
-      state.slashError = `能力加载失败：${humanizeError(error)}`;
+      state.slashError = t("能力加载失败：{0}", humanizeError(error));
     });
   }
 }
@@ -252,9 +253,9 @@ export function applyConfigurationToInputs(source, defaults = false) {
   updateContextSummary();
 }
 export function updateComposer() {
-  $("composer-mode-description").textContent = "Cogent 统一处理对话和代码任务；权限边界始终生效。";
-  $("chat-message-input").placeholder = "描述任务，键入 / 使用命令、Skill 或 MCP，Enter 发送…";
-  $("send-chat-btn").innerHTML = `发送 ${iconMarkup("arrow-right")}`;
+  $("composer-mode-description").textContent = t("Cogent 统一处理对话和代码任务；权限边界始终生效。");
+  $("chat-message-input").placeholder = t("描述任务，键入 / 使用命令、Skill 或 MCP，Enter 发送…");
+  $("send-chat-btn").innerHTML = t("发送 {0}", iconMarkup("arrow-right"));
   const permission = $("permission-mode-input");
   if (permission) permission.value = state.permissionMode;
   const permissionHint = $("permission-mode-hint");
@@ -283,7 +284,7 @@ export function updateComposerAvailability() {
     || agentNeedsWorkspace
     || empty;
   if (archived) {
-    setChatStatus("已归档 · 恢复后可继续", "warning");
+    setChatStatus(t("已归档 · 恢复后可继续"), "warning");
   }
   renderSessionModelControls();
 }
@@ -301,7 +302,7 @@ export function composerRunControlPresentation({ archived = false } = {}) {
     return {
       action: "pause",
       icon: "pause",
-      label: pending ? "正在暂停 Agent" : "暂停 Agent",
+      label: pending ? t("正在暂停 Agent") : t("暂停 Agent"),
       pending,
     };
   }
@@ -309,7 +310,7 @@ export function composerRunControlPresentation({ archived = false } = {}) {
     return {
       action: "continue",
       icon: "arrow-up",
-      label: "继续 Agent",
+      label: t("继续 Agent"),
       pending: false,
     };
   }
@@ -333,7 +334,7 @@ export function updateComposerRunControl({ archived = false } = {}) {
   button.hidden = !presentation;
   sendButton.hidden = Boolean(presentation);
   input.placeholder = presentation?.action === "continue"
-    ? "补充要求（可选），点击右侧继续…"
+    ? t("补充要求（可选），点击右侧继续…")
     : input.dataset.defaultPlaceholder;
   if (!presentation) {
     button.disabled = true;

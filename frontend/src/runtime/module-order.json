@@ -12,7 +12,6 @@
   "http",
   "tools",
   "models",
-  "evaluations",
   "model-actions",
   "sessions",
   "conversation",

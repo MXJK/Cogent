@@ -904,7 +904,7 @@ class ApiTests(unittest.TestCase):
         self.assertIn('return "<0.01%"', script_source)
         self.assertIn("maximumFractionDigits: 2", script_source)
         self.assertIn(
-            "上次模型输入 ${formatTokenCount(promptInput)} / ${formatTokenCount(contextWindow)} · ${percentage}",
+            't("上次模型输入 {0} / {1} · {2}", formatTokenCount(promptInput), formatTokenCount(contextWindow), percentage)',
             script_source,
         )
         self.assertIn("function latestUserPromptRecord(records)", script_source)
@@ -922,7 +922,7 @@ class ApiTests(unittest.TestCase):
         self.assertIn('id="workspace-token-list"', markup_source)
         self.assertIn('id="recent-sessions-list"', markup_source)
         self.assertIn('className="inspector-recent"', markup_source)
-        self.assertIn('aria-label="当前运行详情"', markup_source)
+        self.assertIn('aria-label={t("当前运行详情")}', markup_source)
         self.assertIn('id="toggle-sidebar-btn"', markup_source)
         self.assertIn('id="sidebar-resizer"', markup_source)
         self.assertIn('id="inspector-resizer"', markup_source)
@@ -948,7 +948,8 @@ class ApiTests(unittest.TestCase):
         self.assertIn('id="mobile-more-btn"', markup_source)
         self.assertIn('id="mobile-more-menu"', markup_source)
         self.assertIn('data-view="trace-audit"', markup_source)
-        self.assertIn('data-view="evals"><svg', markup_source)
+        self.assertNotIn('data-view="evals"', markup_source)
+        self.assertNotIn('id="evals-view"', markup_source)
         self.assertIn('id="trace-audit-view"', markup_source)
         self.assertIn('id="trace-audit-timeline"', markup_source)
         self.assertIn('data-audit-filter="tool"', markup_source)
@@ -1020,20 +1021,17 @@ class ApiTests(unittest.TestCase):
         self.assertIn("listKnowledgeDocuments", script_source)
         self.assertIn("bulkDeleteKnowledgeDocuments", script_source)
         self.assertIn("document_filename_conflict", script_source)
-        self.assertIn("citation_content_accuracy", script_source)
         self.assertIn("data-provider=", script_source)
-        self.assertIn("renderEvalCallLifecycle", script_source)
-        self.assertIn("renderEvalReadEvidence", script_source)
+        self.assertNotIn("loadEvalDashboard", script_source)
         self.assertIn('fetchJson("/agent/runs?limit=50")', script_source)
         self.assertIn("buildAuditEvents", script_source)
         self.assertIn("approval_decided", script_source)
-        self.assertIn('"evals", "trace-audit"', script_source)
+        self.assertIn('"tools", "trace-audit"', script_source)
         self.assertLess(
             script_source.index('type.includes("error")'),
             script_source.index('type.startsWith("tool_")'),
         )
         self.assertIn("查看精确参数", script_source)
-        self.assertIn("强制基线会记录 forced=true", script_source)
         self.assertIn(".knowledge-workbench", style_source)
         self.assertIn(".document-actions", style_source)
         self.assertIn(".inline-agent-checkpoint", style_source)
@@ -1113,14 +1111,11 @@ class ApiTests(unittest.TestCase):
         self.assertIn('aria-current="step"', script_source)
         self.assertIn('aria-live="polite" aria-atomic="true"', script_source)
         self.assertIn("renderResponseMetrics", script_source)
-        self.assertIn('values.push(["累计输入"', script_source)
-        self.assertIn('values.push(["缓存命中输入（仍计入累计）"', script_source)
-        self.assertIn('values.push(["未缓存输入"', script_source)
-        self.assertIn('values.push(["当前保留上下文（估算）"', script_source)
-        self.assertIn('values.push(["Provider 合计"', script_source)
-        self.assertIn('values.push(["模型请求"', script_source)
-        self.assertIn('values.push(["模型重试"', script_source)
-        self.assertIn('values.push(["总重试"', script_source)
+        for metric_label in (
+            "累计输入", "缓存命中输入（仍计入累计）", "未缓存输入", "当前保留上下文（估算）",
+            "Provider 合计", "模型请求", "模型重试", "总重试",
+        ):
+            self.assertIn(f'values.push([t("{metric_label}")', script_source)
         self.assertNotIn('className="welcome-signal"', script_source)
         self.assertIn("--signal: var(--success-text)", style_source)
         self.assertIn("@keyframes signal-arrive", style_source)

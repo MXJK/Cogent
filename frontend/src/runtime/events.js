@@ -1,3 +1,4 @@
+import { t } from '../lib/locale';
 import { listen, managedSetTimeout } from '../lib/resources';
 import { state } from './state.js';
 import { $ } from './format.js';
@@ -10,7 +11,6 @@ import { loadAuditRun, loadAuditRuns, renderAuditRuns, renderAuditTimeline } fro
 import { checkHealth } from './http.js';
 import { handleMCPServerAction, handleSkillAction, loadMCPRegistry, loadSkillRegistry, resetMCPServerForm, resetSkillForm, saveMCPServer, saveSkill, updateMCPTransportFields } from './tools.js';
 import { bindComposerConfigDismissal, closeModelPicker, registeredModel, renderSessionModelControls, toggleModelPicker } from './models.js';
-import { compareEvalRuns, loadTrialArtifact, cancelEvalRun, loadEvalDashboard, loadEvalRun, pinEvalBaseline, startEvalRun } from './evaluations.js';
 import { deleteRegisteredModel, discoverProviderModels, handleProviderAction, loadModelPreference, loadModelRegistry, renderDiscoveredModels, resetRegisteredModelForm, saveModelPreference, saveRegisteredModel, syncModelRegistryRefresh, testRegisteredModel, updateRegisteredModel } from './model-actions.js';
 import { canSwitchSession, createSession, handleSessionAction, listSessions, loadSession, loadSessionSummary, refreshMessages, updateSessionMetadata } from './sessions.js';
 import { addMessage, handleConversationAction } from './conversation.js';
@@ -49,27 +49,9 @@ export function bindEvents() {
     openSettings();
   });
 
-  listen($("compare-eval-btn"), "click", compareEvalRuns);
-  listen($("eval-case-list"), "click", loadTrialArtifact);
-  listen($("run-eval-btn"), "click", startEvalRun);
-  listen($("cancel-eval-btn"), "click", cancelEvalRun);
-  listen($("refresh-eval-btn"), "click", () => {
-    loadEvalDashboard(state.evalRunId).catch((error) =>
-      showToast(humanizeError(error), "error"));
-  });
-  listen($("pin-eval-baseline-btn"), "click", pinEvalBaseline);
-  listen($("eval-history-list"), "click", (event) => {
-    const row = event.target.closest("[data-eval-run]");
-    if (!row) {
-      return;
-    }
-    loadEvalRun(row.dataset.evalRun).catch((error) =>
-      showToast(humanizeError(error), "error"));
-  });
-
   listen($("refresh-trace-audit-btn"), "click", () => {
     loadAuditRuns()
-      .then(() => showToast("Trace 已刷新"))
+      .then(() => showToast(t("Trace 已刷新")))
       .catch((error) => showToast(humanizeError(error), "error"));
   });
   listen($("trace-audit-prev"), "click", () => {
@@ -298,7 +280,7 @@ export function bindEvents() {
     try {
       await updateSessionMetadata(state.currentSession.id, { archived: false });
       await loadSession(true, state.currentSession.id);
-      showToast("会话已恢复，可以继续对话");
+      showToast(t("会话已恢复，可以继续对话"));
     } catch (error) {
       showToast(humanizeError(error), "error");
     }
@@ -311,7 +293,7 @@ export function bindEvents() {
     state.permissionMode = event.target.value;
     queueUiPreferenceSave();
     updateComposer();
-    showToast("已更新 Cogent 权限模式；工作区和平台的安全限制不会被绕过。", "info");
+    showToast(t("已更新 Cogent 权限模式；工作区和平台的安全限制不会被绕过。"), "info");
   });
   listen($("auto-model-toggle"), "change", async (event) => {
     state.modelPreference.mode = event.target.checked ? "auto" : "manual";
@@ -582,7 +564,7 @@ export function bindEvents() {
 
   listen($("refresh-tools-registry-btn"), "click", () => {
     Promise.all([loadSkillRegistry(true), loadMCPRegistry()])
-      .then(() => showToast("Skill 与 MCP 状态已刷新"))
+      .then(() => showToast(t("Skill 与 MCP 状态已刷新")))
       .catch((error) => showToast(humanizeError(error), "error"));
   });
   listen($("reset-skill-form-btn"), "click", resetSkillForm);
@@ -598,7 +580,7 @@ export function bindEvents() {
 
   listen($("refresh-model-registry-btn"), "click", () => {
     loadModelRegistry(true)
-      .then(() => showToast("模型状态已刷新"))
+      .then(() => showToast(t("模型状态已刷新")))
       .catch((error) => showToast(humanizeError(error), "error"));
   });
   

@@ -7,6 +7,54 @@ export type RequestLog = {
   ms: number;
 };
 
+export const AUTH_TOKEN_STORAGE_KEY = 'cogent.auth_token';
+let memoryAuthToken = '';
+
+export function readAuthToken(): string {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const stored = localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+      if (typeof stored === 'string') {
+        memoryAuthToken = stored.trim();
+        return memoryAuthToken;
+      }
+    }
+  } catch {
+    // Fall back to in-memory token when browser storage is unavailable.
+  }
+  return memoryAuthToken;
+}
+
+export function writeAuthToken(token: string): void {
+  const normalized = token.trim();
+  memoryAuthToken = normalized;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      if (normalized) localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, normalized);
+      else localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Keep memoryAuthToken active for the current tab session.
+  }
+}
+
+export function buildIdentityHeaders(userId: string, explicitToken?: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    'X-User-ID': (userId || '').trim() || 'demo_user',
+  };
+  const token = (explicitToken !== undefined ? explicitToken : readAuthToken()).trim();
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+export function notifyAuthRequired(path: string): void {
+  if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('cogent:auth-required', { detail: { path } }));
+  }
+}
+
 export class ApiError extends Error {
   constructor(public status: number, public body: unknown, detail: string) {
     super(`${status} ${detail}`);
@@ -31,6 +79,7 @@ export function errorDetail(body: unknown, fallback: string): string {
 export function createApiClient(options: {
   base?: string;
   userId: () => string;
+  authToken?: () => string;
   onRequest?: (entry: RequestLog) => void;
   fetch?: typeof fetch;
 }) {
@@ -48,7 +97,14 @@ export function createApiClient(options: {
       let ok = false;
       try {
         const headers = new Headers(init.headers);
-        headers.set('X-User-ID', options.userId().trim() || 'demo_user');
+        const identity = buildIdentityHeaders(
+          options.userId(),
+          options.authToken ? options.authToken() : undefined,
+        );
+        headers.set('X-User-ID', identity['X-User-ID']);
+        if (identity['Authorization'] && !headers.has('Authorization')) {
+          headers.set('Authorization', identity['Authorization']);
+        }
         if (!(init.body instanceof FormData) && !headers.has('Content-Type')) {
           headers.set('Content-Type', 'application/json');
         }
@@ -62,7 +118,12 @@ export function createApiClient(options: {
         if (text) {
           try { body = JSON.parse(text); } catch { body = text; }
         }
-        if (!response.ok) throw new ApiError(status, body, errorDetail(body, response.statusText));
+        if (!response.ok) {
+          if (status === 401 && path !== '/health') {
+            notifyAuthRequired(path);
+          }
+          throw new ApiError(status, body, errorDetail(body, response.statusText));
+        }
         // Some test transports and proxies can deliver after cancellation.
         controller.signal.throwIfAborted();
         ok = true;

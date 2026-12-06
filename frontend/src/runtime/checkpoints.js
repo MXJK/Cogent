@@ -1,3 +1,4 @@
+import { t } from '../lib/locale';
 import { syncRunInspector, openInspectorChanges } from '../lib/inspector';
 import { listen, managedRequestAnimationFrame } from '../lib/resources';
 import { FINAL_RUN_STATUSES, SUSPENDED_RUN_STATUSES, TERMINAL_RUN_STATUSES } from './config.js';
@@ -46,19 +47,19 @@ export function structuredPendingQuestions(pending = {}) {
     ? pending.questions
     : [{
         id: pending.call_id || "user-input",
-        header: "需要你的输入",
-        question: pending.question || "Agent 需要你补充信息后才能继续。",
+        header: t("需要你的输入"),
+        question: pending.question || t("Agent 需要你补充信息后才能继续。"),
         detail: pending.context || "",
         options: (pending.candidate_paths || []).map((path) => ({
           label: path,
-          description: "使用此工作区相对路径继续。",
+          description: t("使用此工作区相对路径继续。"),
         })),
         multi_select: false,
       }];
   return rawQuestions.slice(0, 3).map((question, index) => ({
     id: String(question?.id || `user-input-${index + 1}`),
-    header: String(question?.header || "需要你的输入"),
-    question: String(question?.question || "Agent 需要你补充信息后才能继续。"),
+    header: String(question?.header || t("需要你的输入")),
+    question: String(question?.question || t("Agent 需要你补充信息后才能继续。")),
     detail: String(question?.detail || question?.context || ""),
     options: (Array.isArray(question?.options) ? question.options : []).slice(0, 20)
       .map((option) => typeof option === "string"
@@ -96,12 +97,12 @@ export function renderInlineQuestion(question, index) {
       ${question.detail ? `<p>${escapeHtml(question.detail)}</p>` : ""}
       ${options ? `<div class="inline-question-options">${options}</div>` : ""}
       <label class="inline-checkpoint-feedback inline-question-custom">
-        <span>${options ? "其他答案" : "回复 Agent"} <small>${options ? "可选" : "必填"}</small></span>
+        <span>${options ? t("其他答案") : t("回复 Agent")} <small>${options ? t("可选") : t("必填")}</small></span>
         <textarea
           rows="2"
           maxlength="4000"
           data-inline-question-custom
-          placeholder="${options ? "输入候选项之外的补充说明" : escapeHtml(question.question)}"
+          placeholder="${options ? t("输入候选项之外的补充说明") : escapeHtml(question.question)}"
         ></textarea>
       </label>
     </fieldset>
@@ -162,14 +163,14 @@ export function renderInlineAgentCheckpoint(contentNode, body) {
     const rejected = decision === "reject";
     const skipped = decision === "skip-input";
     const resolvedTitle = rejected
-      ? "已拒绝执行"
+      ? t("已拒绝执行")
       : skipped
-        ? "已跳过问题"
+        ? t("已跳过问题")
       : previousStatus === "waiting_input"
-        ? "已提交补充信息"
+        ? t("已提交补充信息")
         : previousStatus === "paused"
-          ? "已继续运行"
-          : "已确认执行计划";
+          ? t("已继续运行")
+          : t("已确认执行计划");
     const finished = FINAL_RUN_STATUSES.has(status);
     card.className = `inline-agent-checkpoint resolved ${rejected ? "rejected" : "approved"}`;
     card.removeAttribute("aria-busy");
@@ -177,7 +178,7 @@ export function renderInlineAgentCheckpoint(contentNode, body) {
       <div class="inline-checkpoint-resolved-mark" aria-hidden="true">${rejected ? "×" : "✓"}</div>
       <div>
         <strong>${resolvedTitle}</strong>
-        <p>${finished ? `Run ${humanizeStatus(status)}` : "Agent 正在按你的决定继续处理。"}</p>
+        <p>${finished ? `Run ${humanizeStatus(status)}` : t("Agent 正在按你的决定继续处理。")}</p>
       </div>
     `;
     return;
@@ -196,13 +197,13 @@ export function renderInlineAgentCheckpoint(contentNode, body) {
   const pending = body?.pending_approval || body?.result?.pending_approval || {};
   if (status === "waiting_approval") {
     const tools = inlineApprovalTools(pending);
-    card.setAttribute("aria-label", "Agent 执行审批");
+    card.setAttribute("aria-label", t("Agent 执行审批"));
     card.innerHTML = `
       <div class="inline-checkpoint-heading">
         <span class="inline-checkpoint-mark" aria-hidden="true">!</span>
         <div>
-          <span>执行检查点</span>
-          <h3>需要你确认后继续</h3>
+          <span>${t("执行检查点")}</span>
+          <h3>${t("需要你确认后继续")}</h3>
         </div>
         <code>${escapeHtml(agentRunId(body))}</code>
       </div>
@@ -210,32 +211,32 @@ export function renderInlineAgentCheckpoint(contentNode, body) {
       <div class="inline-checkpoint-tools">
         ${tools.map((tool) => `
           <details class="approval-tool">
-            <summary><strong>${escapeHtml(tool.name || "待审批工具")}</strong><span>${escapeHtml(humanizePermissionLevel(tool.permission_level))}</span></summary>
-            <p>${escapeHtml(tool.risk_summary || "请确认此操作及参数符合你的预期。")}</p>
+            <summary><strong>${escapeHtml(tool.name || t("待审批工具"))}</strong><span>${escapeHtml(humanizePermissionLevel(tool.permission_level))}</span></summary>
+            <p>${escapeHtml(tool.risk_summary || t("请确认此操作及参数符合你的预期。"))}</p>
             <pre>${escapeHtml(jsonPretty(tool.arguments || {}))}</pre>
           </details>
-        `).join("") || '<p class="inline-checkpoint-empty">执行计划需要你的确认。</p>'}
+        `).join("") || `<p class="inline-checkpoint-empty">${t("执行计划需要你的确认。")}</p>`}
       </div>
       <label class="inline-checkpoint-feedback">
-        <span>补充要求 <small>可选</small></span>
-        <textarea rows="2" maxlength="4000" placeholder="例如：不要安装新依赖，优先使用原生浏览器 API"></textarea>
+        <span>${t("补充要求")} <small>${t("可选")}</small></span>
+        <textarea rows="2" maxlength="4000" placeholder="${t("例如：不要安装新依赖，优先使用原生浏览器 API")}"></textarea>
       </label>
       <p class="inline-checkpoint-error" role="alert" hidden></p>
       <div class="inline-checkpoint-actions">
-        <button class="button danger" type="button" data-inline-run-action="cancel">取消 Run</button>
-        <button class="button ghost" type="button" data-inline-agent-action="reject">拒绝执行</button>
-        <button class="button primary" type="button" data-inline-agent-action="approve">确认并继续</button>
+        <button class="button danger" type="button" data-inline-run-action="cancel">${t("取消 Run")}</button>
+        <button class="button ghost" type="button" data-inline-agent-action="reject">${t("拒绝执行")}</button>
+        <button class="button primary" type="button" data-inline-agent-action="approve">${t("确认并继续")}</button>
       </div>
     `;
   } else {
     const questions = structuredPendingQuestions(pending);
-    const question = questions[0]?.question || "Agent 需要你补充信息后才能继续。";
-    card.setAttribute("aria-label", "Agent 等待输入");
+    const question = questions[0]?.question || t("Agent 需要你补充信息后才能继续。");
+    card.setAttribute("aria-label", t("Agent 等待输入"));
     card.innerHTML = `
       <div class="inline-checkpoint-heading">
         <span class="inline-checkpoint-mark" aria-hidden="true">?</span>
         <div>
-          <span>需要你的输入</span>
+          <span>${t("需要你的输入")}</span>
           <h3>${escapeHtml(question)}</h3>
         </div>
         <code>${escapeHtml(agentRunId(body))}</code>
@@ -245,9 +246,9 @@ export function renderInlineAgentCheckpoint(contentNode, body) {
       </div>
       <p class="inline-checkpoint-error" role="alert" ${pending.validation_error ? "" : "hidden"}>${escapeHtml(pending.validation_error || "")}</p>
       <div class="inline-checkpoint-actions">
-        <button class="button danger" type="button" data-inline-run-action="cancel">取消 Run</button>
-        <button class="button ghost" type="button" data-inline-agent-action="skip-input">跳过</button>
-        <button class="button primary" type="button" data-inline-agent-action="continue" disabled>提交并继续</button>
+        <button class="button danger" type="button" data-inline-run-action="cancel">${t("取消 Run")}</button>
+        <button class="button ghost" type="button" data-inline-agent-action="skip-input">${t("跳过")}</button>
+        <button class="button primary" type="button" data-inline-agent-action="continue" disabled>${t("提交并继续")}</button>
       </div>
     `;
   }
@@ -279,7 +280,7 @@ export async function handleInlineRunControl(contentNode, body, action, controls
     || state.latestRunConversationId
     || state.conversationId;
   if (!runId || conversationId !== state.conversationId) {
-    showToast("这条运行记录不属于当前会话，请重新打开对应会话", "warning");
+    showToast(t("这条运行记录不属于当前会话，请重新打开对应会话"), "warning");
     return;
   }
   const input = controls.querySelector("input, textarea");
@@ -307,10 +308,10 @@ export async function handleInlineRunControl(contentNode, body, action, controls
     );
     setChatStatusFromRun(nextBody);
     showToast({
-      pause: "暂停请求已发送，将在安全边界生效",
-      cancel: "取消请求已发送",
-      steer: "转向信息已加入当前运行",
-    }[action] || "运行状态已更新", action === "cancel" ? "warning" : "success");
+      pause: t("暂停请求已发送，将在安全边界生效"),
+      cancel: t("取消请求已发送"),
+      steer: t("转向信息已加入当前运行"),
+    }[action] || t("运行状态已更新"), action === "cancel" ? "warning" : "success");
   } catch (error) {
     controls.removeAttribute("aria-busy");
     controls.querySelectorAll("button, input, textarea").forEach((node) => { node.disabled = false; });
@@ -402,32 +403,32 @@ export function renderInlineChangeReview(contentNode, changeSet) {
     && files.length > 0
     && files.every((file) => Object.hasOwn(postWriteHashes, file.path));
   const modeNote = patchOnly
-    ? "本次运行只修改临时副本；ChangeSet 用于审计和下载，真实工作区保持不变。"
+    ? t("本次运行只修改临时副本；ChangeSet 用于审计和下载，真实工作区保持不变。")
     : reverted
-      ? "服务已校验写后哈希并反向应用原补丁；再次回滚会安全返回当前结果。"
+      ? t("服务已校验写后哈希并反向应用原补丁；再次回滚会安全返回当前结果。")
       : recordedLive && changeSet.apply_mode === "worktree"
-        ? `变更已在 Agent 执行时写入并保留于 Git worktree；当前源码检出未被修改。${changeSet.worktree_path ? ` 路径：${changeSet.worktree_path}` : ""}`
+        ? (t("变更已在 Agent 执行时写入并保留于 Git worktree；当前源码检出未被修改。{0}", changeSet.worktree_path ? (" " + t("路径：{0}", changeSet.worktree_path)) : ""))
         : recordedLive
-          ? "变更已在 Agent 执行时直接写入注册源码根，文件现在对本机其他进程可见；可在下方安全回滚。"
+          ? t("变更已在 Agent 执行时直接写入注册源码根，文件现在对本机其他进程可见；可在下方安全回滚。")
           : changeSet.apply_mode === "worktree"
-            ? "这是旧版待应用 ChangeSet；应用前会校验摘要、Git HEAD 和文件基线，并创建隔离 worktree。"
-            : "这是旧版待应用 ChangeSet；应用前会重新校验摘要、Workspace revision 和文件基线。";
+            ? t("这是旧版待应用 ChangeSet；应用前会校验摘要、Git HEAD 和文件基线，并创建隔离 worktree。")
+            : t("这是旧版待应用 ChangeSet；应用前会重新校验摘要、Workspace revision 和文件基线。");
   const applyLabel = patchOnly
-    ? "仅生成补丁"
+    ? t("仅生成补丁")
     : applied
-      ? recordedLive ? "回滚已写入变更" : "已应用"
+      ? recordedLive ? t("回滚已写入变更") : t("已应用")
       : reverted
-        ? "已安全回滚"
+        ? t("已安全回滚")
       : rejected
-        ? "变更已拒绝"
-        : changeSet.apply_mode === "worktree" ? "应用旧版 ChangeSet" : "应用旧版 ChangeSet";
+        ? t("变更已拒绝")
+        : changeSet.apply_mode === "worktree" ? t("应用旧版 ChangeSet") : t("应用旧版 ChangeSet");
   const safetyTitle = patchOnly
-    ? "尚未写入真实工作区"
+    ? t("尚未写入真实工作区")
     : reverted
-      ? "已回滚"
+      ? t("已回滚")
       : recordedLive
-        ? "已在执行时写入"
-        : "历史 ChangeSet 待确认";
+        ? t("已在执行时写入")
+        : t("历史 ChangeSet 待确认");
   card.dataset.changeSetId = changeSet.id;
   card.dataset.runId = changeSet.run_id;
   card.dataset.status = changeSet.status;
@@ -435,7 +436,7 @@ export function renderInlineChangeReview(contentNode, changeSet) {
     <div class="change-review-heading">
       <div>
         <span class="change-review-kicker">Change review</span>
-        <h3>${files.length} 个文件已修改</h3>
+        <h3>${t("{0} 个文件已修改", files.length)}</h3>
       </div>
       <span class="status-pill ${statusClass(changeSet.status)}"><span class="status-dot" aria-hidden="true"></span>${escapeHtml(humanizeStatus(changeSet.status))}</span>
     </div>
@@ -445,7 +446,7 @@ export function renderInlineChangeReview(contentNode, changeSet) {
       <span class="diff-deletion">−${totalDeletions}</span>
       <code title="${escapeHtml(changeSet.patch_sha256)}">${escapeHtml(truncate(changeSet.patch_sha256, 18))}</code>
     </div>
-    <div class="change-file-list" role="list" aria-label="修改的文件">
+    <div class="change-file-list" role="list" aria-label="${t("修改的文件")}">
       ${files.map((file) => `
         <div class="change-file-row" role="listitem">
           <span class="change-file-mark ${file.kind === "A" ? "added" : file.kind === "D" ? "deleted" : ""}" aria-hidden="true">${file.kind}</span>
@@ -455,8 +456,8 @@ export function renderInlineChangeReview(contentNode, changeSet) {
       `).join("")}
     </div>
     <details class="change-diff-details" ${changeSet.run_id === state.latestRunId ? "hidden" : ""}>
-      <summary>查看完整 Diff</summary>
-      <pre class="change-set-patch"><code>${escapeHtml(changeSet.patch || "没有可显示的补丁")}</code></pre>
+      <summary>${t("查看完整 Diff")}</summary>
+      <pre class="change-set-patch"><code>${escapeHtml(changeSet.patch || t("没有可显示的补丁"))}</code></pre>
     </details>
     <div class="change-safety-note ${patchOnly ? "patch-only" : "writable"}">
       <span aria-hidden="true">${patchOnly ? "!" : reverted ? "↶" : "✓"}</span>
@@ -464,7 +465,7 @@ export function renderInlineChangeReview(contentNode, changeSet) {
     </div>
     ${changeSet.branch_name || changeSet.worktree_path ? `
       <div class="change-execution-location">
-        ${changeSet.branch_name ? `<span>分支 <code>${escapeHtml(changeSet.branch_name)}</code></span>` : ""}
+        ${changeSet.branch_name ? `<span>${t("分支")} <code>${escapeHtml(changeSet.branch_name)}</code></span>` : ""}
         ${changeSet.worktree_path ? `<span>Worktree <code title="${escapeHtml(changeSet.worktree_path)}">${escapeHtml(changeSet.worktree_path)}</code></span>` : ""}
       </div>
     ` : ""}
@@ -472,7 +473,7 @@ export function renderInlineChangeReview(contentNode, changeSet) {
     <div class="change-review-actions">
       <span>${escapeHtml(changeSet.apply_mode)} · ${escapeHtml(changeSet.validation_status)}</span>
       <div>
-        <button class="button ghost" type="button" data-inline-change-action="reject" ${ready ? "" : "disabled"}>拒绝变更</button>
+        <button class="button ghost" type="button" data-inline-change-action="reject" ${ready ? "" : "disabled"}>${t("拒绝变更")}</button>
         <button class="button primary" type="button" data-inline-change-action="${recordedLive && applied ? "revert" : "apply"}" ${recordedLive && applied ? "" : ready && !patchOnly ? "" : "disabled"}>${applyLabel}</button>
       </div>
     </div>
@@ -497,7 +498,7 @@ export function renderInlineChangeLoading(contentNode) {
   card.innerHTML = `
     <div class="change-review-loading" role="status">
       <span class="execution-indicator" aria-hidden="true"></span>
-      <div><strong>正在准备变更审阅</strong><p>读取文件清单、校验状态和完整 Diff…</p></div>
+      <div><strong>${t("正在准备变更审阅")}</strong><p>${t("读取文件清单、校验状态和完整 Diff…")}</p></div>
     </div>
   `;
   return card;
@@ -525,7 +526,7 @@ export async function loadInlineChangeSet(runId, contentNode, { force = false } 
   } catch (error) {
     if (loadingCard?.isConnected) {
       delete loadingCard.dataset.loading;
-      loadingCard.innerHTML = `<p class="change-review-error" role="alert">ChangeSet 加载失败：${escapeHtml(humanizeError(error))}</p>`;
+      loadingCard.innerHTML = `<p class="change-review-error" role="alert">${t("ChangeSet 加载失败：{0}", escapeHtml(humanizeError(error)))}</p>`;
     }
     throw error;
   }
@@ -533,16 +534,16 @@ export async function loadInlineChangeSet(runId, contentNode, { force = false } 
 
 export async function handleInlineChangeAction(contentNode, changeSet, action, card) {
   if (changeSet.conversation_id !== state.conversationId) {
-    showToast("这份变更不属于当前会话，请重新打开对应会话", "warning");
+    showToast(t("这份变更不属于当前会话，请重新打开对应会话"), "warning");
     return;
   }
   if (action === "apply" && !window.confirm(
     changeSet.apply_mode === "worktree"
-      ? `确认从捕获的 Git HEAD 创建隔离 worktree，并应用 ${changeSet.changed_files.length} 个文件？\n补丁摘要：${changeSet.patch_sha256}`
-      : `确认将 ${changeSet.changed_files.length} 个文件写入真实工作区？\n补丁摘要：${changeSet.patch_sha256}`,
+      ? t("确认从捕获的 Git HEAD 创建隔离 worktree，并应用 {0} 个文件？\n补丁摘要：{1}", changeSet.changed_files.length, changeSet.patch_sha256)
+      : t("确认将 {0} 个文件写入真实工作区？\n补丁摘要：{1}", changeSet.changed_files.length, changeSet.patch_sha256),
   )) return;
   if (action === "revert" && !window.confirm(
-    `确认回滚 Agent 已写入的 ${changeSet.changed_files.length} 个文件？当前文件必须仍与写入后哈希一致。\n补丁摘要：${changeSet.patch_sha256}`,
+    t("确认回滚 Agent 已写入的 {0} 个文件？当前文件必须仍与写入后哈希一致。\n补丁摘要：{1}", changeSet.changed_files.length, changeSet.patch_sha256),
   )) return;
   card.setAttribute("aria-busy", "true");
   card.querySelectorAll("button").forEach((button) => { button.disabled = true; });
@@ -561,10 +562,10 @@ export async function handleInlineChangeAction(contentNode, changeSet, action, c
     renderInlineChangeReview(contentNode, updated);
     showToast(
       action === "apply"
-        ? "ChangeSet 已应用到真实工作区"
+        ? t("ChangeSet 已应用到真实工作区")
         : action === "revert"
-          ? "Agent 写入的变更已安全回滚"
-          : "ChangeSet 已拒绝",
+          ? t("Agent 写入的变更已安全回滚")
+          : t("ChangeSet 已拒绝"),
       "success",
     );
   } catch (error) {
@@ -576,15 +577,15 @@ export async function handleInlineChangeAction(contentNode, changeSet, action, c
 export function setChatStatusFromRun(body) {
   const status = agentRunStatus(body);
   if (status === "completed") {
-    setChatStatus("Agent 已完成", status);
+    setChatStatus(t("Agent 已完成"), status);
   } else if (status === "waiting_approval") {
-    setChatStatus("Agent 等待你的确认", status);
+    setChatStatus(t("Agent 等待你的确认"), status);
   } else if (status === "waiting_input") {
-    setChatStatus("Agent 等待你的输入", status);
+    setChatStatus(t("Agent 等待你的输入"), status);
   } else if (status === "paused") {
-    setChatStatus("Agent 已暂停", status);
+    setChatStatus(t("Agent 已暂停"), status);
   } else if (["queued", "running"].includes(status)) {
-    setChatStatus("Agent 运行中", status);
+    setChatStatus(t("Agent 运行中"), status);
   } else {
     setChatStatus(`Agent ${humanizeStatus(status)}`, statusClass(status));
   }
@@ -594,7 +595,7 @@ export async function handleInlineAgentAction(contentNode, body, action, card) {
   const runId = agentRunId(body);
   const conversationId = agentRunConversationId(body);
   if (!runId || conversationId !== state.conversationId) {
-    showToast("这条审批不属于当前会话，请重新打开对应会话", "warning");
+    showToast(t("这条审批不属于当前会话，请重新打开对应会话"), "warning");
     return;
   }
   const isApproval = action === "approve" || action === "reject";
@@ -613,7 +614,7 @@ export async function handleInlineAgentAction(contentNode, body, action, card) {
       }));
     } else if (!inlineQuestionAnswersComplete(questionAnswers)) {
       if (errorNode) {
-        errorNode.textContent = "请先选择一个候选项或填写答案；如不回答，请明确点击“跳过”。";
+        errorNode.textContent = t("请先选择一个候选项或填写答案；如不回答，请明确点击“跳过”。");
         errorNode.hidden = false;
       }
       return;
@@ -632,8 +633,8 @@ export async function handleInlineAgentAction(contentNode, body, action, card) {
           ? {
               approved: action === "approve",
               feedback: feedback || (action === "approve"
-                ? "用户已在对话中确认执行计划"
-                : "用户已在对话中拒绝执行计划"),
+                ? t("用户已在对话中确认执行计划")
+                : t("用户已在对话中拒绝执行计划")),
             }
           : { answers: questionAnswers }),
       },

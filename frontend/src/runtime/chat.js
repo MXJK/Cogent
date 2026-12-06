@@ -1,3 +1,4 @@
+import { t } from '../lib/locale';
 import { managedSetTimeout } from '../lib/resources';
 import { FINAL_RUN_STATUSES, MAX_TRACE_REPLAY_MS, TERMINAL_RUN_STATUSES, TRACE_STEP_REVEAL_DELAY_MS } from './config.js';
 import { state } from './state.js';
@@ -25,14 +26,14 @@ export async function stopChat() {
   updateComposerAvailability();
   try {
     const body = await fetchJson(`/agent/runs/${encodeURIComponent(runId)}/cancel`, {
-      method: "POST", body: JSON.stringify({ message: "用户取消运行" }),
+      method: "POST", body: JSON.stringify({ message: t("用户取消运行") }),
     });
     if (runId !== state.latestRunId || conversationId !== state.conversationId) return;
     renderAgentRun(body);
     const content = chatContentForRun(runId);
     if (content) renderAgentChatResponse(content, body, performance.now() - (body.result?.metrics?.elapsed_ms || 0));
     setChatStatusFromRun(body);
-    showToast("取消请求已发送", "warning");
+    showToast(t("取消请求已发送"), "warning");
   } catch (error) { showToast(humanizeError(error), "error"); }
   finally { state.composerCancelBusy = false; updateComposerAvailability(); }
 }
@@ -89,7 +90,7 @@ export async function handleComposerRunControl() {
     }
     setChatStatusFromRun(nextBody);
     if (presentation.action === "pause") {
-      showToast("暂停请求已发送，将在安全边界生效", "success");
+      showToast(t("暂停请求已发送，将在安全边界生效"), "success");
       return;
     }
 
@@ -159,7 +160,7 @@ export async function submitComposerMessage() {
     if (runControl.action === "continue") {
       await handleComposerRunControl();
     } else {
-      showToast("Agent 仍在运行；可使用输入框右侧按钮先暂停", "warning");
+      showToast(t("Agent 仍在运行；可使用输入框右侧按钮先暂停"), "warning");
     }
     return;
   }
@@ -189,27 +190,27 @@ export function renderAgentChatResponse(
     elapsedMs,
     fallbackNode: body?.latest_node || "setup_workspace",
     fallbackSummary: actualStatus === "queued"
-      ? "Agent 任务已进入执行队列。"
-      : "Cogent 正在执行当前任务。",
+      ? t("Agent 任务已进入执行队列。")
+      : t("Cogent 正在执行当前任务。"),
     events: presentationEvents,
     activityOnly: true,
   });
 
   if (!holdAnswer && actualStatus === "cancelled") {
-    contentNode.innerHTML = "<p><em>Agent 运行已停止。</em></p>";
+    contentNode.innerHTML = `<p><em>${t("Agent 运行已停止。")}</em></p>`;
   } else if (!holdAnswer && ["completed", "partial", "blocked"].includes(actualStatus)) {
     const terminalAnswer = String(result.answer || streamedAnswer || "");
     contentNode.innerHTML = terminalAnswer
       ? renderMarkdown(terminalAnswer)
-      : "<p>Agent 已完成，但没有返回文本内容。</p>";
+      : `<p>${t("Agent 已完成，但没有返回文本内容。")}</p>`;
   } else if (!holdAnswer && actualStatus === "waiting_approval") {
-    contentNode.innerHTML = "<p>Agent 已在执行前暂停。请检查下方计划并决定是否继续。</p>";
+    contentNode.innerHTML = `<p>${t("Agent 已在执行前暂停。请检查下方计划并决定是否继续。")}</p>`;
   } else if (!holdAnswer && actualStatus === "paused") {
-    contentNode.innerHTML = "<p>Agent 已在安全边界暂停。可在输入框补充要求，或点击右侧继续。</p>";
+    contentNode.innerHTML = `<p>${t("Agent 已在安全边界暂停。可在输入框补充要求，或点击右侧继续。")}</p>`;
   } else if (!holdAnswer && actualStatus === "waiting_input") {
-    contentNode.innerHTML = "<p>Agent 正在等待你的补充，请在下方回复后继续。</p>";
+    contentNode.innerHTML = `<p>${t("Agent 正在等待你的补充，请在下方回复后继续。")}</p>`;
   } else if (!holdAnswer && actualStatus === "failed") {
-    const detail = body.error || "Agent 运行失败，请打开 Trace 审计查看详情。";
+    const detail = body.error || t("Agent 运行失败，请打开 Trace 审计查看详情。");
     contentNode.innerHTML = failureRecoveryMarkup(detail, {
       code: body.error_code || "agent_run_failed",
       requestId: body.request_id || "",
@@ -250,7 +251,7 @@ export function renderAgentChatResponse(
     const changeSetId = agentChangeSetId(body);
     if (changeSetId && FINAL_RUN_STATUSES.has(actualStatus)) {
       loadInlineChangeSet(agentRunId(body), contentNode).catch((error) => {
-        showToast(`ChangeSet 加载失败：${humanizeError(error)}`, "error");
+        showToast(t("ChangeSet 加载失败：{0}", humanizeError(error)), "error");
       });
     }
     renderInlineRunFooter(contentNode, body);
@@ -285,15 +286,15 @@ export function renderCogentThinking(contentNode, events, metrics) {
     details = document.createElement("details");
     details.className = "cogent-thinking";
     const summary = document.createElement("summary");
-    summary.textContent = "思考摘要";
+    summary.textContent = t("思考摘要");
     details.append(summary, document.createElement("pre"));
     bubble.insertBefore(details, contentNode);
   }
   details.hidden = !presentation.visible;
   details.querySelector("summary").textContent = presentation.tokens
-    ? `思考摘要 · ${formatTokenCount(presentation.tokens)} tokens` : "思考摘要";
+    ? t("思考摘要 · {0} tokens", formatTokenCount(presentation.tokens)) : t("思考摘要");
   details.querySelector("pre").textContent = presentation.text
-    || "Provider 仅返回思考用量，未提供可展示的摘要。";
+    || t("Provider 仅返回思考用量，未提供可展示的摘要。");
 }
 
 export function createAgentProgressPresenter(
@@ -343,7 +344,7 @@ export async function runAgentFromComposer() {
   const submission = composerSubmission(input.value);
   if (!submission.message) {
     input.setAttribute("aria-invalid", "true");
-    showToast("请输入一条消息", "warning");
+    showToast(t("请输入一条消息"), "warning");
     input.focus();
     return;
   }
@@ -366,7 +367,7 @@ export async function runAgentFromComposer() {
   let progressPresenter = null;
   let submissionError = null;
   const startedAt = performance.now();
-  setChatStatus("正在提交给 Agent", "running");
+  setChatStatus(t("正在提交给 Agent"), "running");
   try {
     const run = await runAgent({
       message: submission.message,
@@ -377,7 +378,7 @@ export async function runAgentFromComposer() {
       onReady: () => {
         const userContent = appendChatMessage("user", submission.message);
         optimisticUserMessage = userContent.closest(".chat-message");
-        setMessageDeliveryState(optimisticUserMessage, "submitting", "正在提交…");
+        setMessageDeliveryState(optimisticUserMessage, "submitting", t("正在提交…"));
         assistantContent = appendChatMessage("assistant");
         assistantContent.closest(".chat-message")?.classList.add("is-thinking");
         clearComposerInput();
@@ -393,8 +394,8 @@ export async function runAgentFromComposer() {
         progressPresenter = createAgentProgressPresenter(assistantContent, startedAt);
         progressPresenter.update(body);
         startResponseTimer(assistantContent, startedAt);
-        setChatStatus("Agent 运行中", "running");
-        showToast("任务已交给 Agent；运行、审批和代码变更会显示在当前对话中");
+        setChatStatus(t("Agent 运行中"), "running");
+        showToast(t("任务已交给 Agent；运行、审批和代码变更会显示在当前对话中"));
       },
       onSubmissionError: (error) => {
         submissionError = error;
@@ -413,17 +414,17 @@ export async function runAgentFromComposer() {
       if (!input.value.trim()) {
         setComposerValue(submission.message);
       }
-      setMessageDeliveryState(optimisticUserMessage, "failed", "未提交");
+      setMessageDeliveryState(optimisticUserMessage, "failed", t("未提交"));
       if (assistantContent) {
         const detail = submissionError
           ? humanizeError(submissionError)
-          : "Agent 任务未能创建，请检查工作区和连接后重试。";
+          : t("Agent 任务未能创建，请检查工作区和连接后重试。");
         assistantContent.closest(".chat-message")?.classList.remove("is-thinking");
         assistantContent.innerHTML = failureRecoveryMarkup(detail, {
           code: submissionError?.code || "agent_submission_failed",
         });
       }
-      setChatStatus("Agent 提交失败", "failed");
+      setChatStatus(t("Agent 提交失败"), "failed");
       return;
     }
     if (progressPresenter && run) {
@@ -431,9 +432,9 @@ export async function runAgentFromComposer() {
     }
     setChatStatusFromRun({ status: state.latestRunStatus });
     if (state.latestRunStatus === "waiting_approval") {
-      showToast("Agent 需要你的确认，已在对话中显示执行检查点", "warning");
+      showToast(t("Agent 需要你的确认，已在对话中显示执行检查点"), "warning");
     } else if (["waiting_input", "paused"].includes(state.latestRunStatus)) {
-      showToast("Agent 已在对话中等待你的补充", "warning");
+      showToast(t("Agent 已在对话中等待你的补充"), "warning");
     }
   } finally {
     if (assistantContent && TERMINAL_RUN_STATUSES.has(state.latestRunStatus)) {

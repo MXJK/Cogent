@@ -1,3 +1,5 @@
+import { buildIdentityHeaders } from '../lib/api';
+import { t } from '../lib/locale';
 import { syncRunInspector } from '../lib/inspector';
 import { managedSetTimeout } from '../lib/resources';
 import { API_BASE, FINAL_RUN_STATUSES, TERMINAL_RUN_STATUSES } from './config.js';
@@ -27,13 +29,13 @@ export async function runAgent({
 } = {}) {
   const normalizedMessage = message.trim();
   if (!normalizedMessage) {
-    showToast("请先描述 Agent 任务", "warning");
+    showToast(t("请先描述 Agent 任务"), "warning");
     return null;
   }
   const workspace = currentWorkspace();
   if (!workspaceIsReady(workspace)) {
     showToast(
-      workspace ? "当前工作区路径不可用，请切换工作区" : "请先选择 Agent 工作区",
+      workspace ? t("当前工作区路径不可用，请切换工作区") : t("请先选择 Agent 工作区"),
       "warning",
     );
     openSettings();
@@ -97,20 +99,20 @@ export function activeRunPresentation(body) {
   const status = agentRunStatus(body);
   const latestNode = body?.latest_node || body?.result?.latest_node || "";
   const presentations = {
-    queued: ["QUEUED RUN", "Agent 正在排队", "任务已提交，等待执行器接手"],
-    running: ["ACTIVE RUN", "Agent 正在运行", latestNode
-      ? `当前阶段：${humanizeAgentNode(latestNode)} · 控制操作将在安全边界生效`
-      : "暂停与取消会在下一个安全边界生效"],
-    waiting_approval: ["APPROVAL REQUIRED", "Agent 等待你的确认", "请在对话内查看工具计划并批准或拒绝"],
-    waiting_input: ["INPUT REQUIRED", "Agent 等待新的方向", "补充信息后可从当前 checkpoint 继续"],
-    paused: ["RUN PAUSED", "Agent 已暂停", "执行状态已保留，可继续运行"],
-    completed: ["RUN COMPLETE", "Agent 已完成", "执行快照已保留；输入 /rewind 查看可回退的文件记录"],
-    partial: ["RUN PARTIAL", "Agent 部分完成", "可查看结果并在同一会话发起新 Run"],
-    blocked: ["RUN BLOCKED", "Agent 运行受阻", body?.legacy_read_only ? "旧运行时已退役；可在本会话发起新的 Cogent Run" : "请查看运行记录，确认下一步操作"],
-    cancelled: ["RUN CANCELLED", "Agent 已取消", "历史 checkpoint 仍然保留"],
-    failed: ["RUN FAILED", "Agent 运行失败", body?.error || "执行记录已保留，可在同一会话发起新 Run"],
+    queued: ["QUEUED RUN", t("Agent 正在排队"), t("任务已提交，等待执行器接手")],
+    running: ["ACTIVE RUN", t("Agent 正在运行"), latestNode
+      ? t("当前阶段：{0} · 控制操作将在安全边界生效", humanizeAgentNode(latestNode))
+      : t("暂停与取消会在下一个安全边界生效")],
+    waiting_approval: ["APPROVAL REQUIRED", t("Agent 等待你的确认"), t("请在对话内查看工具计划并批准或拒绝")],
+    waiting_input: ["INPUT REQUIRED", t("Agent 等待新的方向"), t("补充信息后可从当前 checkpoint 继续")],
+    paused: ["RUN PAUSED", t("Agent 已暂停"), t("执行状态已保留，可继续运行")],
+    completed: ["RUN COMPLETE", t("Agent 已完成"), t("执行快照已保留；输入 /rewind 查看可回退的文件记录")],
+    partial: ["RUN PARTIAL", t("Agent 部分完成"), t("可查看结果并在同一会话发起新 Run")],
+    blocked: ["RUN BLOCKED", t("Agent 运行受阻"), body?.legacy_read_only ? t("旧运行时已退役；可在本会话发起新的 Cogent Run") : t("请查看运行记录，确认下一步操作")],
+    cancelled: ["RUN CANCELLED", t("Agent 已取消"), t("历史 checkpoint 仍然保留")],
+    failed: ["RUN FAILED", t("Agent 运行失败"), body?.error || t("执行记录已保留，可在同一会话发起新 Run")],
   };
-  return presentations[status] || ["AGENT RUN", humanizeStatus(status), "可查看当前执行记录"];
+  return presentations[status] || ["AGENT RUN", humanizeStatus(status), t("可查看当前执行记录")];
 }
 
 export function renderInlineRunFooter(contentNode, body) {
@@ -133,7 +135,7 @@ export function renderInlineRunFooter(contentNode, body) {
   footer.className = "inline-run-footer";
   footer.dataset.runId = runId;
   footer.dataset.status = status;
-  footer.setAttribute("aria-label", "Agent Run 状态与检查点");
+  footer.setAttribute("aria-label", t("Agent Run 状态与检查点"));
   footer.innerHTML = `
     <div class="inline-run-footer-copy">
       <span class="inline-run-status-dot" aria-hidden="true"></span>
@@ -144,7 +146,7 @@ export function renderInlineRunFooter(contentNode, body) {
     </div>
     ${checkpointAvailable ? `
       <button class="button ghost inline-checkpoint-history-button" type="button" data-inline-checkpoint-history>
-        ${iconMarkup("branch")}查看检查点
+        ${t("{0}查看检查点", iconMarkup("branch"))}
       </button>
     ` : ""}
   `;
@@ -156,15 +158,15 @@ export function renderInlineRunFooter(contentNode, body) {
 
 export function checkpointTitle(checkpoint) {
   if (checkpoint.latest_node) return humanizeAgentNode(checkpoint.latest_node);
-  if (checkpoint.next_nodes?.length) return `进入 ${humanizeAgentNode(checkpoint.next_nodes[0])}`;
-  return checkpoint.step < 0 ? "Run 起点" : "执行结束";
+  if (checkpoint.next_nodes?.length) return t("进入 {0}", humanizeAgentNode(checkpoint.next_nodes[0]));
+  return checkpoint.step < 0 ? t("Run 起点") : t("执行结束");
 }
 
 export function checkpointStateLabel(checkpoint) {
-  if (checkpoint.is_current) return "当前状态";
-  if (checkpoint.interrupt) return "暂停边界";
-  if (!checkpoint.can_restore) return "仅供查看";
-  return "可恢复";
+  if (checkpoint.is_current) return t("当前状态");
+  if (checkpoint.interrupt) return t("暂停边界");
+  if (!checkpoint.can_restore) return t("仅供查看");
+  return t("可恢复");
 }
 
 export function checkpointBadges(checkpoint) {
@@ -183,7 +185,7 @@ export function renderCheckpointHistory() {
     ? state.checkpointRunId.slice(0, 12)
     : "—";
   if (!checkpoints.length) {
-    list.innerHTML = '<div class="empty-state">此 Run 尚未生成 checkpoint。</div>';
+    list.innerHTML = `<div class="empty-state">${t("此 Run 尚未生成 checkpoint。")}</div>`;
     state.selectedCheckpointId = "";
     renderCheckpointDetail();
     return;
@@ -200,7 +202,7 @@ export function renderCheckpointHistory() {
         <span class="checkpoint-node" aria-hidden="true"></span>
         <span class="checkpoint-card-copy">
           <strong>${escapeHtml(checkpointTitle(checkpoint))}</strong>
-          <small>${escapeHtml(checkpoint.summary || `下一节点：${(checkpoint.next_nodes || []).map(humanizeAgentNode).join("、") || "无"}`)}</small>
+          <small>${escapeHtml(checkpoint.summary || t("下一节点：{0}", (checkpoint.next_nodes || []).map(humanizeAgentNode).join("、") || t("无")))}</small>
           ${badges.length ? `<span class="checkpoint-card-badges">${badges.map((badge) => `<span>${escapeHtml(badge)}</span>`).join("")}</span>` : ""}
         </span>
         <span class="checkpoint-card-time">${escapeHtml(formatDate(checkpoint.created_at))}</span>
@@ -222,15 +224,15 @@ export function renderCheckpointDetail() {
     : `STEP ${checkpoint.step}`;
   $("checkpoint-detail-title").textContent = checkpointTitle(checkpoint);
   $("checkpoint-detail-state").textContent = checkpointStateLabel(checkpoint);
-  $("checkpoint-detail-summary").textContent = checkpoint.summary || "该 checkpoint 没有额外摘要。";
+  $("checkpoint-detail-summary").textContent = checkpoint.summary || t("该 checkpoint 没有额外摘要。");
   $("checkpoint-detail-id").textContent = checkpoint.checkpoint_id;
   $("checkpoint-detail-next").textContent = checkpoint.next_nodes?.length
     ? checkpoint.next_nodes.map(humanizeAgentNode).join(" → ")
-    : "无（图已结束）";
+    : t("无（图已结束）");
   $("checkpoint-detail-tools").textContent = formatTokenCount(checkpoint.tool_call_count);
   $("checkpoint-detail-files").textContent = checkpoint.changed_files?.length
     ? checkpoint.changed_files.join("、")
-    : "无";
+    : t("无");
   const sourceIsActive = state.checkpointRunId === state.latestRunId
     && ["queued", "running"].includes(state.latestRunStatus);
   const enabled = checkpoint.can_restore && !sourceIsActive;
@@ -238,23 +240,23 @@ export function renderCheckpointDetail() {
   $("checkpoint-rollback-btn").disabled = !enabled;
   $("checkpoint-action-error").hidden = true;
   $("checkpoint-history-status").textContent = sourceIsActive
-    ? "请先暂停当前 Run，再从历史 checkpoint 创建新路径。"
+    ? t("请先暂停当前 Run，再从历史 checkpoint 创建新路径。")
     : checkpoint.can_restore
-      ? "恢复会创建新 Run；原 Run 与 checkpoint 会完整保留。"
-      : "此节点没有待执行的下一步，仅供审阅。";
+      ? t("恢复会创建新 Run；原 Run 与 checkpoint 会完整保留。")
+      : t("此节点没有待执行的下一步，仅供审阅。");
 }
 
 export async function openCheckpointHistory(runId = state.latestRunId) {
   if (!runId) {
-    showToast("当前会话还没有 Agent Run", "warning");
+    showToast(t("当前会话还没有 Agent Run"), "warning");
     return;
   }
   state.checkpointRunId = runId;
   state.checkpointHistory = [];
   state.selectedCheckpointId = "";
   $("checkpoint-direction-input").value = "";
-  $("checkpoint-history-list").innerHTML = '<div class="empty-state">正在读取 checkpoint…</div>';
-  $("checkpoint-history-status").textContent = "正在读取持久化快照…";
+  $("checkpoint-history-list").innerHTML = `<div class="empty-state">${t("正在读取 checkpoint…")}</div>`;
+  $("checkpoint-history-status").textContent = t("正在读取持久化快照…");
   $("checkpoint-history-dialog").showModal();
   try {
     const response = await fetchJson(
@@ -266,7 +268,7 @@ export async function openCheckpointHistory(runId = state.latestRunId) {
   } catch (error) {
     state.checkpointHistory = [];
     $("checkpoint-history-list").innerHTML = `<div class="empty-state">${escapeHtml(humanizeError(error))}</div>`;
-    $("checkpoint-history-status").textContent = "Checkpoint 历史加载失败。";
+    $("checkpoint-history-status").textContent = t("Checkpoint 历史加载失败。");
   }
 }
 
@@ -300,11 +302,11 @@ export async function restoreSelectedCheckpoint(mode) {
     await refreshRecentSessions().catch(() => null);
     await loadSession(true, conversationId);
     showToast(mode === "fork"
-      ? "已从 checkpoint 分叉为新会话，并启动新的 Run"
-      : "已从 checkpoint 创建新的执行路径", "success");
+      ? t("已从 checkpoint 分叉为新会话，并启动新的 Run")
+      : t("已从 checkpoint 创建新的执行路径"), "success");
   } catch (error) {
     if (restoreAccepted) {
-      showToast(`新的执行路径已创建，但界面切换失败：${humanizeError(error)}`, "warning");
+      showToast(t("新的执行路径已创建，但界面切换失败：{0}", humanizeError(error)), "warning");
     } else {
       restoreError = humanizeError(error);
     }
@@ -341,7 +343,7 @@ export async function refreshRun(
   { conversationId = state.conversationId, render = true } = {},
 ) {
   if (!runId) {
-    showToast("还没有可刷新的 Agent 运行", "warning");
+    showToast(t("还没有可刷新的 Agent 运行"), "warning");
     return null;
   }
   const body = await fetchJson(`/agent/runs/${encodeURIComponent(runId)}`);
@@ -402,7 +404,7 @@ export function agentProgressBodyFromEvents(events, runId = state.latestRunId) {
     trace.push({
       step: trace.length + 1,
       node: activeNode.node || "step",
-      summary: activeNode.summary || "Agent 正在执行当前阶段。",
+      summary: activeNode.summary || t("Agent 正在执行当前阶段。"),
       output: activeNode.output || {},
       live: true,
     });
@@ -453,7 +455,7 @@ export async function watchRunUntilTerminal(options = {}) {
     const response = await fetch(
       `${API_BASE}/agent/runs/${encodeURIComponent(runId)}/events/stream?cursor=${cursor}`,
       {
-        headers: { "X-User-ID": $("user-id-input")?.value.trim() || "demo_user" },
+        headers: buildIdentityHeaders($("user-id-input")?.value || "demo_user"),
       },
     );
     if (!response.ok || !response.body) throw new Error(`event stream returned ${response.status}`);
@@ -593,11 +595,11 @@ export async function pollRunUntilTerminal(
   try {
     await refreshMessages(false, !preserveChat);
   } catch (error) {
-    showToast(`Agent 已结束，但共享会话刷新失败：${humanizeError(error)}`, "warning");
+    showToast(t("Agent 已结束，但共享会话刷新失败：{0}", humanizeError(error)), "warning");
   }
   await refreshTokenUsageData();
   if (!TERMINAL_RUN_STATUSES.has(state.latestRunStatus)) {
-    showToast("Agent 仍在后台运行，可稍后刷新状态", "warning");
+    showToast(t("Agent 仍在后台运行，可稍后刷新状态"), "warning");
   }
   return latestBody;
 }

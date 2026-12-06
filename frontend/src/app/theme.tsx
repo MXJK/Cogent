@@ -1,3 +1,4 @@
+import { t } from '../lib/locale';
 import { useState } from 'react';
 import { listen } from '../lib/resources';
 export type Theme = 'system' | 'dark' | 'light';
@@ -21,9 +22,9 @@ export function bindTheme() {
 }
 export function ThemeControl() {
   const [value, setValue] = useState(preference);
-  return <label className="theme-control"><span>外观</span><select aria-label="外观主题" value={value} onChange={event => {
+  return <label className="theme-control"><span>{t("外观")}</span><select aria-label={t("外观主题")} value={value} onChange={event => {
     preference = event.target.value as Theme;
     setValue(preference); applyTheme(preference);
     try { localStorage.setItem(key, preference); } catch { /* Optional local preference. */ }
-  }}><option value="system">跟随系统</option><option value="dark">深色</option><option value="light">浅色</option></select></label>;
+  }}><option value="system">{t("跟随系统")}</option><option value="dark">{t("深色")}</option><option value="light">{t("浅色")}</option></select></label>;
 }

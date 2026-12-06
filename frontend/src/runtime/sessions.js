@@ -1,3 +1,4 @@
+import { t } from '../lib/locale';
 import { clearInspector, syncRunInspector } from '../lib/inspector';
 import { renderSessionCards, renderRecentSessionCards } from '../features/session-lists';
 import { state } from './state.js';
@@ -18,7 +19,7 @@ import { formatInputCountMethod, formatUsageOperation } from './workspaces.js';
 
 export async function ensureSession() {
   if (state.currentSession?.archived_at) {
-    throw new Error("已归档会话必须恢复后才能继续");
+    throw new Error(t("已归档会话必须恢复后才能继续"));
   }
   if (state.currentSession?.id) {
     return state.currentSession.id;
@@ -35,16 +36,16 @@ export function resetChatView() {
   setChatWorkbenchActive(false);
   $("chat-output").innerHTML = `
     <div class="welcome-state">
-      <div class="welcome-content"><h2>从一个具体问题开始</h2><p>查看项目、修改代码或排查问题。需要确认时，Agent 会在这里等待。</p>
-        <div class="prompt-grid" aria-label="推荐问题">
-          <button type="button" class="prompt-card" data-prompt="解释这个项目的核心架构和请求调用链"><span>理解项目</span><strong>解释核心架构和请求调用链</strong></button>
-          <button type="button" class="prompt-card" data-prompt="帮我分析 SSE 流式输出的实现与异常处理"><span>分析实现</span><strong>检查 SSE 流式输出</strong></button>
-          <button type="button" class="prompt-card" data-prompt="为这个项目设计一套可靠的测试策略"><span>规划质量</span><strong>设计可靠的测试策略</strong></button>
+      <div class="welcome-content"><h2>${t("从一个具体问题开始")}</h2><p>${t("查看项目、修改代码或排查问题。需要确认时，Agent 会在这里等待。")}</p>
+        <div class="prompt-grid" aria-label="${t("推荐问题")}">
+          <button type="button" class="prompt-card" data-prompt="${t("解释这个项目的核心架构和请求调用链")}"><span>${t("理解项目")}</span><strong>${t("解释核心架构和请求调用链")}</strong></button>
+          <button type="button" class="prompt-card" data-prompt="${t("帮我分析 SSE 流式输出的实现与异常处理")}"><span>${t("分析实现")}</span><strong>${t("检查 SSE 流式输出")}</strong></button>
+          <button type="button" class="prompt-card" data-prompt="${t("为这个项目设计一套可靠的测试策略")}"><span>${t("规划质量")}</span><strong>${t("设计可靠的测试策略")}</strong></button>
         </div>
       </div>
     </div>
   `;
-  setChatStatus("等待输入");
+  setChatStatus(t("等待输入"));
 }
 
 export function resetLatestAgentRunState() {
@@ -132,7 +133,7 @@ export async function restoreLatestAgentRun(conversationId, messages = []) {
   if (!contentNode) {
     contentNode = appendChatMessage("assistant", "", null, { runId });
     const timestamp = contentNode.closest(".chat-bubble")?.querySelector(".message-label span");
-    if (timestamp) timestamp.textContent = "已恢复运行";
+    if (timestamp) timestamp.textContent = t("已恢复运行");
   }
 
   const historicalRestore = restoreHistoricalAgentRuns(conversationId, messages, runId);
@@ -161,7 +162,7 @@ export async function restoreLatestAgentRun(conversationId, messages = []) {
     stopResponseTimer(contentNode);
   }).catch((error) => {
     stopResponseTimer(contentNode);
-    showToast(`Agent 运行恢复失败：${humanizeError(error)}`, "error");
+    showToast(t("Agent 运行恢复失败：{0}", humanizeError(error)), "error");
   });
   await historicalRestore;
   return body;
@@ -170,7 +171,7 @@ export async function restoreLatestAgentRun(conversationId, messages = []) {
 export async function createSession() {
   state.sessionLoadGeneration += 1;
   state.pendingSessionId = "";
-  $("session-status").textContent = "正在创建会话…";
+  $("session-status").textContent = t("正在创建会话…");
   const previousDraftKey = composerDraftKey();
   try {
     const body = await fetchJson("/sessions", {
@@ -186,7 +187,7 @@ export async function createSession() {
     invalidateSlashCapabilities();
     resetLatestAgentRunState();
     $("conversation-id-input").value = body.id;
-    $("session-status").textContent = "会话已就绪";
+    $("session-status").textContent = t("会话已就绪");
     resetChatView();
     applyConfigurationToInputs(body);
     await loadModelPreference(body.id);
@@ -200,10 +201,10 @@ export async function createSession() {
       loadPreferences(),
     ]);
     switchView("chat");
-    showToast("新会话已创建");
+    showToast(t("新会话已创建"));
     return body.id;
   } catch (error) {
-    $("session-status").textContent = "创建会话失败";
+    $("session-status").textContent = t("创建会话失败");
     showToast(humanizeError(error), "error");
     throw error;
   }
@@ -290,9 +291,9 @@ export function recentSessionGroup(value) {
   const startUpdated = new Date(updated.getFullYear(), updated.getMonth(), updated.getDate());
   const days = Math.floor((startToday - startUpdated) / 86400000);
   if (days <= 0) {
-    return "今天";
+    return t("今天");
   }
-  return days < 7 ? "过去 7 天" : "更早";
+  return days < 7 ? t("过去 7 天") : t("更早");
 }
 
 export function renderRecentSessions() {
@@ -320,7 +321,7 @@ export function canSwitchSession() {
   if (!state.chatController) {
     return true;
   }
-  showToast("请先完成或停止当前流式回答，再切换会话", "warning");
+  showToast(t("请先完成或停止当前流式回答，再切换会话"), "warning");
   return false;
 }
 
@@ -332,7 +333,7 @@ export async function loadSession(showRaw = true, requestedSessionId = null, opt
     || $("conversation-id-input").value.trim()
     || state.conversationId;
   if (!conversationId) {
-    throw new Error("请输入要加载的会话 ID");
+    throw new Error(t("请输入要加载的会话 ID"));
   }
   const loadGeneration = ++state.sessionLoadGeneration;
   state.pendingSessionId = conversationId;
@@ -348,7 +349,7 @@ export async function loadSession(showRaw = true, requestedSessionId = null, opt
   });
   if (loadGeneration !== state.sessionLoadGeneration) return null;
   if (options.requireActive && (session.archived_at || session.message_count === 0)) {
-    throw new Error(session.archived_at ? "会话已归档" : "空会话不参与启动恢复");
+    throw new Error(session.archived_at ? t("会话已归档") : t("空会话不参与启动恢复"));
   }
   if (!session.archived_at && session.message_count > 0) {
     state.preferences = await fetchJson("/users/me/preferences", {
@@ -367,7 +368,7 @@ export async function loadSession(showRaw = true, requestedSessionId = null, opt
   }
   $("conversation-id-input").value = session.id;
   state.sessionTokenUsage[conversationId] = usage;
-  $("session-status").textContent = session.archived_at ? "正在查看已归档会话" : "会话已加载";
+  $("session-status").textContent = session.archived_at ? t("正在查看已归档会话") : t("会话已加载");
   renderSessionSummary(summary, usage);
   renderMessages(messages.messages || []);
   renderChatHistory(messages.messages || []);
@@ -385,7 +386,7 @@ export async function loadSession(showRaw = true, requestedSessionId = null, opt
   try {
     await restoreLatestAgentRun(session.id, messages.messages || []);
   } catch (error) {
-    showToast(`Agent 状态恢复失败：${humanizeError(error)}`, "warning");
+    showToast(t("Agent 状态恢复失败：{0}", humanizeError(error)), "warning");
   }
   if (showRaw) {
     setRaw({ session, summary, messages, usage });
@@ -432,17 +433,17 @@ export async function handleSessionAction(sessionId, action) {
   if (action === "rename") {
     const existing = [...state.sessions, ...state.recentSessions]
       .find((item) => item.id === sessionId);
-    const title = window.prompt("输入新的会话标题", existing?.title || "");
+    const title = window.prompt(t("输入新的会话标题"), existing?.title || "");
     if (title === null || !title.trim()) {
       return;
     }
     await updateSessionMetadata(sessionId, { title: title.trim() });
-    showToast("会话已重命名");
+    showToast(t("会话已重命名"));
     return;
   }
   const archived = action === "archive";
   await updateSessionMetadata(sessionId, { archived });
-  showToast(archived ? "会话已归档" : "会话已恢复");
+  showToast(archived ? t("会话已归档") : t("会话已恢复"));
 }
 
 export async function loadSessionSummary() {
@@ -471,7 +472,7 @@ export async function refreshMessages(showRaw = true, renderChat = true) {
     try {
       await restoreLatestAgentRun(conversationId, body.messages || []);
     } catch (error) {
-      showToast(`Agent 状态恢复失败：${humanizeError(error)}`, "warning");
+      showToast(t("Agent 状态恢复失败：{0}", humanizeError(error)), "warning");
     }
   }
   if (showRaw) {
@@ -491,95 +492,75 @@ export function renderSessionSummary(
   $("session-summary").innerHTML = `
     <div class="summary-strip">
       <strong>${escapeHtml(summary.session_id)}</strong>
-      <span>${escapeHtml(summary.message_count)} 条消息</span>
+      <span>${t("{0} 条消息", escapeHtml(summary.message_count))}</span>
     </div>
-    ${
-      usage
+    ${usage
         ? `
-          <div class="token-metric-grid" aria-label="会话 Token 用量">
-            <div><span>累计总量</span><strong>${escapeHtml(formatTokenCount(usage.total_tokens))}</strong></div>
-            <div><span>输入</span><strong>${escapeHtml(formatTokenCount(usage.input_tokens))}</strong></div>
-            <div><span>输出</span><strong>${escapeHtml(formatTokenCount(usage.output_tokens))}</strong></div>
-            <div><span>思考</span><strong>${escapeHtml(formatTokenCount(usage.thoughts_tokens))}</strong></div>
+          <div class="token-metric-grid" aria-label="${t("会话 Token 用量")}">
+            <div><span>${t("累计总量")}</span><strong>${escapeHtml(formatTokenCount(usage.total_tokens))}</strong></div>
+            <div><span>${t("输入")}</span><strong>${escapeHtml(formatTokenCount(usage.input_tokens))}</strong></div>
+            <div><span>${t("输出")}</span><strong>${escapeHtml(formatTokenCount(usage.output_tokens))}</strong></div>
+            <div><span>${t("思考")}</span><strong>${escapeHtml(formatTokenCount(usage.thoughts_tokens))}</strong></div>
           </div>
           <div class="context-token-card">
             <div>
-              <span>当前会话上下文 · 估算</span>
+              <span>${t("当前会话上下文 · 估算")}</span>
               <strong>≈ ${escapeHtml(formatTokenCount(usage.context?.estimated_tokens || 0))} tokens</strong>
             </div>
-            <small>${escapeHtml(usage.context?.message_count || 0)} 条注入消息${
-              usage.context?.includes_summary ? " · 包含滚动摘要" : ""
-            } · 不含下一条用户输入、系统提示和工作区检索内容</small>
-            <small>${
-              usage.context?.budget_tokens
-                ? `模型上下文预算 <strong>${escapeHtml(formatTokenCount(usage.context.budget_tokens))}</strong> tokens`
-                : "未解析到模型上下文预算"
-            }${
-              usage.context?.dropped_messages || usage.context?.truncated_messages
-                ? ` · 上一次装配丢弃 ${escapeHtml(usage.context.dropped_messages || 0)} 条、截断 ${escapeHtml(usage.context.truncated_messages || 0)} 条`
-                : ""
-            }</small>
-            <small>${
-              latestPromptRecord
-                ? `最近前台 Prompt 输入 <strong>${escapeHtml(formatTokenCount(latestPromptRecord.input_tokens))}</strong> tokens · ${escapeHtml(formatInputCountMethod(latestPromptRecord.input_count_method))}`
-                : "尚无 Agent、Chat 或 RAG Ask Prompt 记录"
-            }</small>
+            <small>${t("{0} 条注入消息{1} · 不含下一条用户输入、系统提示和工作区检索内容", escapeHtml(usage.context?.message_count || 0), usage.context?.includes_summary ? (" " + t("· 包含滚动摘要")) : "")}</small>
+            <small>${usage.context?.budget_tokens
+                ? `${t("模型上下文预算")} <strong>${escapeHtml(formatTokenCount(usage.context.budget_tokens))}</strong> tokens`
+                : t("未解析到模型上下文预算")}${usage.context?.dropped_messages || usage.context?.truncated_messages
+                ? (" " + t("· 上一次装配丢弃 {0} 条、截断 {1} 条", escapeHtml(usage.context.dropped_messages || 0), escapeHtml(usage.context.truncated_messages || 0)))
+                : ""}</small>
+            <small>${latestPromptRecord
+                ? `${t("最近前台 Prompt 输入")} <strong>${escapeHtml(formatTokenCount(latestPromptRecord.input_tokens))}</strong> tokens · ${escapeHtml(formatInputCountMethod(latestPromptRecord.input_count_method))}`
+                : t("尚无 Agent、Chat 或 RAG Ask Prompt 记录")}</small>
           </div>
           <div class="token-budget-card ${sessionBudget?.exceeded ? "is-exceeded" : ""}">
             <div>
-              <span>会话 Token 预算 · ${escapeHtml(usage.budget?.action || "reject")}</span>
-              <strong>${
-                sessionBudget?.limit
+              <span>${t("会话 Token 预算 · {0}", escapeHtml(usage.budget?.action || "reject"))}</span>
+              <strong>${sessionBudget?.limit
                   ? `${escapeHtml(formatTokenCount(sessionBudget.used))} / ${escapeHtml(formatTokenCount(sessionBudget.limit))}`
-                  : "未启用"
-              }</strong>
+                  : t("未启用")}</strong>
             </div>
-            <small>${
-              sessionBudget?.remaining == null
-                ? "设置 SESSION_TOKEN_BUDGET 后启用"
-                : `剩余 ${escapeHtml(formatTokenCount(sessionBudget.remaining))} tokens`
-            }</small>
+            <small>${sessionBudget?.remaining == null
+                ? t("设置 SESSION_TOKEN_BUDGET 后启用")
+                : t("剩余 {0} tokens", escapeHtml(formatTokenCount(sessionBudget.remaining)))}</small>
           </div>
           <div class="token-operation-breakdown">
-            <span>调用类型</span>
-            ${
-              operations.length
+            <span>${t("调用类型")}</span>
+            ${operations.length
                 ? operations
                     .map(
                       (item) =>
                         `<small><strong>${escapeHtml(formatUsageOperation(item.operation))}</strong>${escapeHtml(formatTokenCount(item.total_tokens))}</small>`,
                     )
                     .join("")
-                : "<small>暂无调用记录</small>"
-            }
+                : `<small>${t("暂无调用记录")}</small>`}
           </div>
           <div class="token-workspace-breakdown">
-            <span>Workspace 分布</span>
-            ${
-              workspaces.length
+            <span>${t("Workspace 分布")}</span>
+            ${workspaces.length
                 ? workspaces
                     .map(
                       (item) =>
-                        `<small><strong>${escapeHtml(item.workspace_id || "未归属")}</strong>${escapeHtml(formatTokenCount(item.total_tokens))} tokens</small>`,
+                        `<small><strong>${escapeHtml(item.workspace_id || t("未归属"))}</strong>${escapeHtml(formatTokenCount(item.total_tokens))} tokens</small>`,
                     )
                     .join("")
-                : "<small>尚无 Token 用量记录</small>"
-            }
+                : `<small>${t("尚无 Token 用量记录")}</small>`}
           </div>
         `
-        : ""
-    }
-    ${summary.last_message ? `<p class="context-note">最近：${escapeHtml(truncate(summary.last_message, 180))}</p>` : ""}
-    ${
-      summary.compressed_summary
+        : ""}
+    ${summary.last_message ? `<p class="context-note">${t("最近：{0}", escapeHtml(truncate(summary.last_message, 180)))}</p>` : ""}
+    ${summary.compressed_summary
         ? `
           <div class="citation-card">
-            <strong>滚动摘要 · v${escapeHtml(summary.summary_version)}</strong>
-            <small>已压缩 ${escapeHtml(summary.summarized_message_count)} 条旧消息 · ${escapeHtml(formatDate(summary.summary_updated_at))}</small>
+            <strong>${t("滚动摘要 · v{0}", escapeHtml(summary.summary_version))}</strong>
+            <small>${t("已压缩 {0} 条旧消息 · {1}", escapeHtml(summary.summarized_message_count), escapeHtml(formatDate(summary.summary_updated_at)))}</small>
             <p>${escapeHtml(summary.compressed_summary)}</p>
           </div>
         `
-        : '<p class="context-note">会话尚未达到滚动压缩阈值。</p>'
-    }
+        : `<p class="context-note">${t("会话尚未达到滚动压缩阈值。")}</p>`}
   `;
 }

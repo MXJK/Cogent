@@ -1,3 +1,4 @@
+import { t } from '../lib/locale';
 import { listen, managedSetTimeout } from '../lib/resources';
 import { FINAL_RUN_STATUSES } from './config.js';
 import { state } from './state.js';
@@ -26,15 +27,15 @@ export function renderAuditRuns() {
       .toLowerCase();
     return (!query || haystack.includes(query)) && auditRunMatchesStatus(run, statusFilter);
   });
-  $("trace-run-count").textContent = `${runs.length} / ${state.auditRuns.length} 次运行`;
+  $("trace-run-count").textContent = t("{0} / {1} 次运行", runs.length, state.auditRuns.length);
   list.setAttribute("aria-busy", "false");
   list.innerHTML = "";
   if (!state.auditRuns.length) {
-    list.innerHTML = '<div class="trace-run-empty"><strong>还没有 Agent Run</strong><p>从对话工作台发起一次 Agent 任务后，审计记录会出现在这里。</p></div>';
+    list.innerHTML = `<div class="trace-run-empty"><strong>${t("还没有 Agent Run")}</strong><p>${t("从对话工作台发起一次 Agent 任务后，审计记录会出现在这里。")}</p></div>`;
     return;
   }
   if (!runs.length) {
-    list.innerHTML = '<div class="trace-run-empty"><strong>没有匹配的 Run</strong><p>调整搜索词或状态筛选后重试。</p></div>';
+    list.innerHTML = `<div class="trace-run-empty"><strong>${t("没有匹配的 Run")}</strong><p>${t("调整搜索词或状态筛选后重试。")}</p></div>`;
     return;
   }
   for (const run of runs) {
@@ -51,7 +52,7 @@ export function renderAuditRuns() {
       <span class="trace-run-item-node">${escapeHtml(humanizeAgentNode(run.latest_node))}</span>
       <span class="trace-run-item-meta">
         <span>${escapeHtml(run.conversation_id)}</span>
-        <span>${formatTokenCount(run.trace_count)} 步 · ${formatTokenCount(run.tool_call_count)} 工具</span>
+        <span>${t("{0} 步 · {1} 工具", formatTokenCount(run.trace_count), formatTokenCount(run.tool_call_count))}</span>
       </span>
     `;
     list.appendChild(button);
@@ -118,45 +119,45 @@ export function auditEventCategory(event) {
 
 export function auditEventTitle(event) {
   if (event.type === "answer_group") {
-    if (event.cleared) return "临时输出已清空";
-    return event.finalAnswer ? "最终回答" : "回答输出";
+    if (event.cleared) return t("临时输出已清空");
+    return event.finalAnswer ? t("最终回答") : t("回答输出");
   }
   const output = event.output || {};
   const labels = {
-    run_queued: "Run 已进入队列",
-    run_started: "Run 开始执行",
-    run_resume_requested: "Run 请求恢复",
-    run_paused: "Run 已暂停",
-    run_completed: "Run 已完成",
-    run_partial: "Run 部分完成",
-    run_blocked: "Run 受阻",
-    run_cancelled: "Run 已取消",
-    run_failed: "Run 执行失败",
-    input_required: "等待用户输入",
-    node_started: `开始阶段 · ${humanizeAgentNode(event.node)}`,
+    run_queued: t("Run 已进入队列"),
+    run_started: t("Run 开始执行"),
+    run_resume_requested: t("Run 请求恢复"),
+    run_paused: t("Run 已暂停"),
+    run_completed: t("Run 已完成"),
+    run_partial: t("Run 部分完成"),
+    run_blocked: t("Run 受阻"),
+    run_cancelled: t("Run 已取消"),
+    run_failed: t("Run 执行失败"),
+    input_required: t("等待用户输入"),
+    node_started: t("开始阶段 · {0}", humanizeAgentNode(event.node)),
     node_completed: humanizeAgentNode(event.node),
-    reasoning_summary: "阶段思路摘要",
-    approval_required: "请求工具审批",
-    approval_decided: output.approved ? "审批已通过" : "审批已拒绝",
-    tool_selected: `选择工具 · ${output.name || "未知工具"}`,
-    tool_started: `开始工具 · ${output.name || "未知工具"}`,
-    tool_result: `工具完成 · ${output.name || "未知工具"}`,
-    tool_error: `工具失败 · ${output.name || "未知工具"}`,
-    answer_delta: "回答增量",
-    answer_reset: "重置临时回答",
-    answer_completed: "回答生成完成",
+    reasoning_summary: t("阶段思路摘要"),
+    approval_required: t("请求工具审批"),
+    approval_decided: output.approved ? t("审批已通过") : t("审批已拒绝"),
+    tool_selected: t("选择工具 · {0}", output.name || t("未知工具")),
+    tool_started: t("开始工具 · {0}", output.name || t("未知工具")),
+    tool_result: t("工具完成 · {0}", output.name || t("未知工具")),
+    tool_error: t("工具失败 · {0}", output.name || t("未知工具")),
+    answer_delta: t("回答增量"),
+    answer_reset: t("重置临时回答"),
+    answer_completed: t("回答生成完成"),
   };
-  return labels[event.type] || event.summary || event.type || "审计事件";
+  return labels[event.type] || event.summary || event.type || t("审计事件");
 }
 
 export function auditEventCategoryLabel(event) {
   return {
-    state: "状态转移",
-    node: "执行节点",
-    tool: event.type === "tool_selected" ? "工具选择" : "工具结果",
-    approval: "审批",
-    error: "错误",
-  }[auditEventCategory(event)] || "事件";
+    state: t("状态转移"),
+    node: t("执行节点"),
+    tool: event.type === "tool_selected" ? t("工具选择") : t("工具结果"),
+    approval: t("审批"),
+    error: t("错误"),
+  }[auditEventCategory(event)] || t("事件");
 }
 
 export function buildAuditEvents(run, storedEvents) {
@@ -214,17 +215,17 @@ export function buildAuditEvents(run, storedEvents) {
 }
 
 export function auditEventSummary(event) {
-  if (event.type === "answer_group") return `${formatTokenCount(event.answerFragments.length)} 个文本片段`;
+  if (event.type === "answer_group") return t("{0} 个文本片段", formatTokenCount(event.answerFragments.length));
   const output = event.output || {};
   if (event.type === "tool_selected") {
-    return [output.call_id, output.source].filter(Boolean).join(" · ") || "已记录工具与参数";
+    return [output.call_id, output.source].filter(Boolean).join(" · ") || t("已记录工具与参数");
   }
   if (["tool_result", "tool_error"].includes(event.type)) {
     const duration = output.duration_ms !== undefined ? formatDuration(output.duration_ms) : "";
-    return [output.call_id, duration, output.cached ? "缓存命中" : ""].filter(Boolean).join(" · ") || event.summary;
+    return [output.call_id, duration, output.cached ? t("缓存命中") : ""].filter(Boolean).join(" · ") || event.summary;
   }
   if (event.type === "approval_decided") {
-    return [output.actor_user_id ? `操作者 ${output.actor_user_id}` : "", output.feedback || "无补充意见"]
+    return [output.actor_user_id ? t("操作者 {0}", output.actor_user_id) : "", output.feedback || t("无补充意见")]
       .filter(Boolean)
       .join(" · ");
   }
@@ -258,14 +259,14 @@ export function renderAuditTimeline() {
   const pages = Math.max(1, Math.ceil(visible.length / AUDIT_PAGE_SIZE));
   state.auditPage = Math.min(state.auditPage, pages - 1);
   const start = state.auditPage * AUDIT_PAGE_SIZE;
-  $("trace-audit-visible-count").textContent = `${visible.length} 条${state.auditRawEvents ? "事件" : "记录"}`;
-  $("trace-audit-page-label").textContent = `${state.auditPage + 1} / ${pages} 页`;
+  $("trace-audit-visible-count").textContent = t("{0} 条{1}", visible.length, state.auditRawEvents ? t("事件") : t("记录"));
+  $("trace-audit-page-label").textContent = (t("{0} / {1} 页", state.auditPage + 1, pages));
   $("trace-audit-prev").disabled = state.auditPage === 0;
   $("trace-audit-next").disabled = state.auditPage >= pages - 1;
   const existing = new Map([...list.children].map((item) => [item.auditKey, item]));
   const items = [];
   if (!visible.length) {
-    list.innerHTML = '<li class="trace-audit-placeholder">当前筛选下没有审计事件。</li>';
+    list.innerHTML = `<li class="trace-audit-placeholder">${t("当前筛选下没有审计事件。")}</li>`;
     return;
   }
   for (const event of visible.slice(start, start + AUDIT_PAGE_SIZE)) {
@@ -299,14 +300,14 @@ export function renderAuditTimeline() {
     item.auditEvent = event;
     const payload = event.output || {};
     const hasPayload = isAnswerGroup || Object.keys(payload).length > 0;
-    const payloadLabel = isAnswerGroup ? "查看合并文本"
-      : event.type === "tool_selected" ? "查看精确参数" : "查看完整事件数据";
+    const payloadLabel = isAnswerGroup ? t("查看合并文本")
+      : event.type === "tool_selected" ? t("查看精确参数") : t("查看完整事件数据");
     item.innerHTML = `
       <span class="trace-audit-marker" aria-hidden="true"></span>
       <article>
         <header>
           <div>
-            <span class="trace-audit-event-kind">${isAnswerGroup ? "模型输出" : escapeHtml(auditEventCategoryLabel(event))}</span>
+            <span class="trace-audit-event-kind">${isAnswerGroup ? t("模型输出") : escapeHtml(auditEventCategoryLabel(event))}</span>
             <h3>${escapeHtml(auditEventTitle(event))}</h3>
           </div>
           <span class="trace-audit-sequence">${escapeHtml(auditSequenceLabel(event))}</span>
@@ -315,7 +316,7 @@ export function renderAuditTimeline() {
         ${isAnswerGroup ? "" : `<div class="trace-audit-event-meta">
           <span>${escapeHtml(humanizeStatus(event.status))}</span>
           ${event.node ? `<span>${escapeHtml(event.node)}</span>` : ""}
-          ${event.reconstructed ? "<span>由 Run 结果补录</span>" : ""}
+          ${event.reconstructed ? `<span>${t("由 Run 结果补录")}</span>` : ""}
         </div>`}
         ${hasPayload ? `
           <details class="trace-audit-payload">
@@ -354,11 +355,11 @@ export function renderAuditDetail() {
   status.className = `status-pill ${statusClass(run.status)}`;
   status.innerHTML = `<span class="status-dot" aria-hidden="true"></span>${escapeHtml(humanizeStatus(run.status))}`;
   $("trace-audit-node").textContent = run.latest_node
-    ? `当前节点：${humanizeAgentNode(run.latest_node)} · ${run.latest_node}`
-    : "尚未进入执行节点";
+    ? t("当前节点：{0} · {1}", humanizeAgentNode(run.latest_node), run.latest_node)
+    : t("尚未进入执行节点");
   $("trace-audit-session").textContent = run.conversation_id;
   $("trace-audit-workspace").textContent = run.workspace_id;
-  $("trace-audit-checkpoint").textContent = run.checkpoint_id || "尚无";
+  $("trace-audit-checkpoint").textContent = run.checkpoint_id || t("尚无");
   $("trace-audit-cursor").textContent = state.auditEvents.length
     ? `#${state.auditCursor}`
     : "—";
@@ -404,7 +405,7 @@ export async function loadAuditRun(runId, options = {}) {
   if (!sameRun) {
     $("trace-audit-empty").hidden = true;
     $("trace-audit-content").hidden = false;
-    $("trace-audit-timeline").innerHTML = '<li class="trace-audit-placeholder">正在装载审计事实…</li>';
+    $("trace-audit-timeline").innerHTML = `<li class="trace-audit-placeholder">${t("正在装载审计事实…")}</li>`;
   }
   try {
     const [run, eventBody] = await Promise.all([
@@ -447,8 +448,8 @@ export async function loadAuditRun(runId, options = {}) {
       $("trace-audit-content").hidden = true;
       $("trace-audit-empty").innerHTML = `
         ${iconMarkup("shield")}
-        <h2>Trace 加载失败</h2>
-        <p>${escapeHtml(humanizeError(error))}。请刷新后重试。</p>
+        <h2>${t("Trace 加载失败")}</h2>
+        <p>${t("{0}。请刷新后重试。", escapeHtml(humanizeError(error)))}</p>
       `;
     }
     throw error;
@@ -476,7 +477,7 @@ export async function loadAuditRuns({ runId } = {}) {
     else renderAuditDetail();
   } catch (error) {
     $("trace-run-list").setAttribute("aria-busy", "false");
-    $("trace-run-list").innerHTML = `<div class="trace-run-empty error"><strong>Run 列表加载失败</strong><p>${escapeHtml(humanizeError(error))}</p></div>`;
+    $("trace-run-list").innerHTML = `<div class="trace-run-empty error"><strong>${t("Run 列表加载失败")}</strong><p>${escapeHtml(humanizeError(error))}</p></div>`;
     throw error;
   } finally {
     button.disabled = false;

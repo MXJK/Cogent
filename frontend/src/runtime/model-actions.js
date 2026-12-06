@@ -1,3 +1,4 @@
+import { locale, t } from '../lib/locale';
 import { managedSetInterval } from '../lib/resources';
 import { renderProviders, renderModels } from '../features/registry-lists';
 import { runtimeRefs } from './config.js';
@@ -81,7 +82,7 @@ export async function saveModelPreference() {
         fallback_enabled: $("model-fallback-toggle").checked,
       };
   if (!automatic && !payload.preferred_model_id) {
-    showToast("请先在模型管理中注册并启用一个模型", "warning");
+    showToast(t("请先在模型管理中注册并启用一个模型"), "warning");
     throw new Error("manual mode requires a registered model");
   }
   state.modelPreference = await fetchJson(
@@ -96,7 +97,7 @@ export async function saveModelPreference() {
   }
   renderSessionModelControls();
   await loadSessionTokenUsage([conversationId]);
-  showToast(automatic ? "已启用自动选模" : `首选模型已切换为 ${selected?.display_name || "手动模型"}`);
+  showToast(automatic ? t("已启用自动选模") : t("首选模型已切换为 {0}", selected?.display_name || t("手动模型")));
 }
 
 export function renderProviderConnections() {
@@ -105,8 +106,8 @@ export function renderProviderConnections() {
   const probePolicyNote = $("model-probe-policy-note");
   if (probePolicyNote) {
     probePolicyNote.textContent = probePolicy.periodic_enabled
-      ? `周期探测已启用：每 ${formatDuration(Number(probePolicy.interval_seconds) * 1000)} 检查长期无真实流量的模型。`
-      : "页面状态会自动刷新；周期探测默认关闭，单次测速会产生一次最短模型调用。";
+      ? t("周期探测已启用：每 {0} 检查长期无真实流量的模型。", formatDuration(Number(probePolicy.interval_seconds) * 1000))
+      : t("页面状态会自动刷新；周期探测默认关闭，单次测速会产生一次最短模型调用。");
   }
   renderProviders(state.modelRegistry.connections);
 }
@@ -129,13 +130,13 @@ export async function handleProviderAction(button) {
           enabled: card.querySelector("[data-provider-enabled]").checked,
         }),
       });
-      showToast(`${displayName} 配置已保存`);
+      showToast(t("{0} 配置已保存", displayName));
     } else {
       const result = await fetchJson(
         `/model-registry/connections/${encodeURIComponent(provider)}/test`,
         { method: "POST" },
       );
-      showToast(`${provider} 连接成功 · ${formatDuration(result.elapsed_ms)}`);
+      showToast(t("{0} 连接成功 · {1}", provider, formatDuration(result.elapsed_ms)));
     }
     await loadModelRegistry();
     if (action === "save") {
@@ -154,13 +155,13 @@ export async function handleProviderAction(button) {
 
 export function modelTierLabel(value) {
   return {
-    advanced: "高质量",
-    balanced: "均衡",
-    efficient: "高效",
-    high: "高成本",
-    standard: "标准成本",
-    low: "低成本",
-  }[value] || value || "后端默认";
+    advanced: t("高质量"),
+    balanced: t("均衡"),
+    efficient: t("高效"),
+    high: t("高成本"),
+    standard: t("标准成本"),
+    low: t("低成本"),
+  }[value] || value || t("后端默认");
 }
 
 export function selectedDiscoveredModel() {
@@ -176,17 +177,17 @@ export function renderDiscoveredModels() {
   const previousSelection = select.value;
   const doubaoRestricted = state.modelDiscovery.provider === "doubao";
   manualInput.placeholder = doubaoRestricted
-    ? "仅支持 doubao-seed-evolving / doubao-seed-2.1-turbo / doubao-seed-2.0-lite"
-    : "例如 gpt-5-mini";
+    ? t("仅支持 doubao-seed-evolving / doubao-seed-2.1-turbo / doubao-seed-2.0-lite")
+    : t("例如 gpt-5-mini");
   const selectable = models.filter((item) => !item.already_registered);
   select.disabled = state.modelDiscovery.loading || !selectable.length;
   select.innerHTML = state.modelDiscovery.loading
-    ? '<option value="">正在发现模型…</option>'
+    ? `<option value="">${t("正在发现模型…")}</option>`
     : models.length
-      ? models.map((item) => `<option value="${escapeHtml(item.model)}" ${item.already_registered ? "disabled" : ""}>${escapeHtml(item.display_name)} · ${escapeHtml(item.model)}${item.already_registered ? " · 已注册" : ""}</option>`).join("")
+      ? models.map((item) => `<option value="${escapeHtml(item.model)}" ${item.already_registered ? "disabled" : ""}>${escapeHtml(item.display_name)} · ${escapeHtml(item.model)}${item.already_registered ? (" " + t("· 已注册")) : ""}</option>`).join("")
       : doubaoRestricted
-        ? '<option value="">未发现受支持的豆包模型，可手动填写白名单模型 ID</option>'
-        : '<option value="">暂无已发现模型，可使用下方手动兜底</option>';
+        ? `<option value="">${t("未发现受支持的豆包模型，可手动填写白名单模型 ID")}</option>`
+        : `<option value="">${t("暂无已发现模型，可使用下方手动兜底")}</option>`;
   if (selectable.length) {
     select.value = selectable.some((item) => item.model === previousSelection)
       ? previousSelection
@@ -195,15 +196,15 @@ export function renderDiscoveredModels() {
   const selected = selectedDiscoveredModel();
   if (!selected) {
     summary.textContent = state.modelDiscovery.loading
-      ? "正在读取 Provider 当前账号的模型目录…"
-      : "后端会自动维护显示名称、能力、上下文和路由参数。";
+      ? t("正在读取 Provider 当前账号的模型目录…")
+      : t("后端会自动维护显示名称、能力、上下文和路由参数。");
     return;
   }
   const capabilities = [
-    selected.capabilities?.tool_calling ? "工具调用" : null,
-    selected.capabilities?.structured_output ? "结构化输出" : null,
-  ].filter(Boolean).join("、") || "基础文本生成";
-  summary.innerHTML = `<strong>${escapeHtml(selected.display_name)}</strong><span>${Number(selected.context_window_tokens).toLocaleString()} ctx · 8,192 普通 / ${Number(selected.max_output_tokens).toLocaleString()} thinking 与恢复 · ${escapeHtml(capabilities)} · ${escapeHtml(modelTierLabel(selected.quality_tier))} · ${escapeHtml(modelTierLabel(selected.cost_tier))}</span><small>输出额度由统一运行策略管理；延迟将在真实请求后自动学习。</small>`;
+    selected.capabilities?.tool_calling ? t("工具调用") : null,
+    selected.capabilities?.structured_output ? t("结构化输出") : null,
+  ].filter(Boolean).join("、") || t("基础文本生成");
+  summary.innerHTML = `<strong>${escapeHtml(selected.display_name)}</strong><span>${t("{0} ctx · 8,192 普通 / {1} thinking 与恢复 · {2} · {3} · {4}", Number(selected.context_window_tokens).toLocaleString(locale), Number(selected.max_output_tokens).toLocaleString(locale), escapeHtml(capabilities), escapeHtml(modelTierLabel(selected.quality_tier)), escapeHtml(modelTierLabel(selected.cost_tier)))}</span><small>${t("输出额度由统一运行策略管理；延迟将在真实请求后自动学习。")}</small>`;
 }
 
 export async function discoverProviderModels(
@@ -218,7 +219,7 @@ export async function discoverProviderModels(
     );
     state.modelDiscovery = { provider, models: result.models || [], loading: false };
     renderDiscoveredModels();
-    if (shouldToast) showToast(`已发现 ${result.models?.length || 0} 个可用模型`);
+    if (shouldToast) showToast(t("已发现 {0} 个可用模型", result.models?.length || 0));
     return result;
   } catch (error) {
     state.modelDiscovery = { provider, models: [], loading: false };
@@ -239,7 +240,7 @@ export async function saveRegisteredModel() {
   const discovered = selectedDiscoveredModel();
   const model = manualModel || (discovered?.already_registered ? "" : discovered?.model || "");
   if (!model) {
-    showToast("请先发现并选择模型，或填写模型 ID", "warning");
+    showToast(t("请先发现并选择模型，或填写模型 ID"), "warning");
     return;
   }
   const payload = {
@@ -259,7 +260,7 @@ export async function saveRegisteredModel() {
     resetRegisteredModelForm();
     await loadModelRegistry();
     await discoverProviderModels(provider, { showToast: false });
-    showToast("模型已注册，路由元数据由后端维护");
+    showToast(t("模型已注册，路由元数据由后端维护"));
   } catch (error) {
     showToast(humanizeError(error), "error");
   } finally {
@@ -280,7 +281,7 @@ export async function updateRegisteredModel(modelId, changes) {
       }),
     });
     await loadModelRegistry();
-    showToast("模型配置已更新");
+    showToast(t("模型配置已更新"));
   } catch (error) {
     showToast(humanizeError(error), "error");
   }
@@ -288,11 +289,11 @@ export async function updateRegisteredModel(modelId, changes) {
 
 export async function deleteRegisteredModel(modelId) {
   const model = registeredModel(modelId);
-  if (!model || !window.confirm(`确认删除模型“${model.display_name}”？`)) return;
+  if (!model || !window.confirm(t("确认删除模型“{0}”？", model.display_name))) return;
   try {
     await fetchJson(`/model-registry/models/${encodeURIComponent(modelId)}`, { method: "DELETE" });
     await loadModelRegistry();
-    showToast("模型已删除");
+    showToast(t("模型已删除"));
   } catch (error) {
     showToast(humanizeError(error), "error");
   }
@@ -304,7 +305,7 @@ export async function testRegisteredModel(modelId, button) {
   const originalLabel = button.textContent;
   button.disabled = true;
   button.setAttribute("aria-busy", "true");
-  button.textContent = "测速中…";
+  button.textContent = t("测速中…");
   try {
     const result = await fetchJson(
       `/model-registry/models/${encodeURIComponent(modelId)}/test`,
@@ -312,11 +313,11 @@ export async function testRegisteredModel(modelId, button) {
     );
     await loadModelRegistry();
     showToast(
-      `${model.display_name} 测速完成 · ${formatDuration(result.elapsed_ms)}`,
+      t("{0} 测速完成 · {1}", model.display_name, formatDuration(result.elapsed_ms)),
       "success",
     );
   } catch (error) {
-    showToast(`测速失败：${humanizeError(error)}`, "error");
+    showToast(t("测速失败：{0}", humanizeError(error)), "error");
     button.disabled = false;
     button.removeAttribute("aria-busy");
     button.textContent = originalLabel;

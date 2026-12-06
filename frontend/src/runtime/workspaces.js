@@ -1,3 +1,4 @@
+import { t } from '../lib/locale';
 import { NATIVE_PICKER_LOCAL_ONLY_DETAIL } from './config.js';
 import { state } from './state.js';
 import { $, escapeHtml, formatTokenCount, iconMarkup } from './format.js';
@@ -24,9 +25,9 @@ export function renderWorkspaceManager() {
     list.innerHTML = `
       <div class="workspace-manager-empty">
         ${iconMarkup("folder")}
-        <strong>还没有工作区</strong>
-        <p>添加一个代码文件夹，Agent 才能读取项目上下文。</p>
-        <button class="button primary" type="button" data-workspace-add>添加第一个文件夹</button>
+        <strong>${t("还没有工作区")}</strong>
+        <p>${t("添加一个代码文件夹，Agent 才能读取项目上下文。")}</p>
+        <button class="button primary" type="button" data-workspace-add>${t("添加第一个文件夹")}</button>
       </div>
     `;
     return;
@@ -45,7 +46,7 @@ export function renderWorkspaceManager() {
         type="button"
         data-workspace-select="${escapeHtml(workspace.id)}"
         ${ready ? "" : "disabled"}
-        aria-label="切换到 ${escapeHtml(workspaceName(workspace))}"
+        aria-label="${t("切换到 {0}", escapeHtml(workspaceName(workspace)))}"
       >
         <span class="workspace-manager-icon" aria-hidden="true">${iconMarkup("folder")}</span>
         <span class="workspace-manager-copy">
@@ -53,14 +54,14 @@ export function renderWorkspaceManager() {
           <small title="${escapeHtml(workspace.root_path)}">${escapeHtml(workspace.root_path)}</small>
         </span>
         <span class="workspace-manager-status">
-          ${active ? '<span class="workspace-badge current">当前</span>' : ""}
-          ${isDefault ? '<span class="workspace-badge">新会话默认</span>' : ""}
-          ${ready ? "" : '<span class="workspace-badge warning">无法访问</span>'}
+          ${active ? `<span class="workspace-badge current">${t("当前")}</span>` : ""}
+          ${isDefault ? `<span class="workspace-badge">${t("新会话默认")}</span>` : ""}
+          ${ready ? "" : `<span class="workspace-badge warning">${t("无法访问")}</span>`}
         </span>
       </button>
       <div class="workspace-manager-actions">
-        ${!ready && canUpdate ? `<button class="text-button" type="button" data-workspace-relink="${escapeHtml(workspace.id)}">重新选择位置</button>` : ""}
-        ${canUpdate ? `<button class="text-button danger-text" type="button" data-workspace-remove="${escapeHtml(workspace.id)}">移除</button>` : ""}
+        ${!ready && canUpdate ? `<button class="text-button" type="button" data-workspace-relink="${escapeHtml(workspace.id)}">${t("重新选择位置")}</button>` : ""}
+        ${canUpdate ? `<button class="text-button danger-text" type="button" data-workspace-remove="${escapeHtml(workspace.id)}">${t("移除")}</button>` : ""}
       </div>
     `;
     list.appendChild(item);
@@ -73,7 +74,7 @@ export async function persistWorkspaceSelection(
 ) {
   const workspace = state.workspaces.find((item) => item.id === workspaceId) || null;
   if (workspaceId && (!workspace || !workspaceIsReady(workspace))) {
-    throw new Error("所选工作区当前无法访问，请重新选择文件夹位置");
+    throw new Error(t("所选工作区当前无法访问，请重新选择文件夹位置"));
   }
   const list = $("workspace-manager-list");
   list?.setAttribute("aria-busy", "true");
@@ -102,7 +103,7 @@ export async function persistWorkspaceSelection(
       refreshProjectMemory();
     }
     if (announce) {
-      showToast(workspace ? `已切换到 ${workspaceName(workspace)}` : "已清除当前工作区");
+      showToast(workspace ? t("已切换到 {0}", workspaceName(workspace)) : t("已清除当前工作区"));
     }
   } finally {
     list?.removeAttribute("aria-busy");
@@ -125,7 +126,7 @@ export async function removeWorkspace(workspaceId) {
     return;
   }
   if (!window.confirm(
-    `从工作区列表移除“${workspaceName(workspace)}”？\n\n电脑中的文件、历史会话和项目记忆都会保留。`,
+    t("从工作区列表移除“{0}”？\n\n电脑中的文件、历史会话和项目记忆都会保留。", workspaceName(workspace)),
   )) {
     return;
   }
@@ -146,7 +147,7 @@ export async function removeWorkspace(workspaceId) {
     }
     delete state.workspaceTokenUsage[workspaceId];
     await listWorkspaces();
-    showToast(`已移除 ${workspaceName(workspace)}；本地文件保持不变`);
+    showToast(t("已移除 {0}；本地文件保持不变", workspaceName(workspace)));
   } catch (error) {
     showToast(humanizeError(error), "error");
   }
@@ -179,7 +180,7 @@ export function renderWorkspaceDirectories(body) {
   state.workspaceDirectoryParentPath = body.parent_path || null;
   const list = $("workspace-directory-list");
   const currentPath = state.workspaceDirectoryPath;
-  $("workspace-picker-current-path").textContent = currentPath || "允许的位置";
+  $("workspace-picker-current-path").textContent = currentPath || t("允许的位置");
   $("workspace-picker-up-btn").disabled = !currentPath;
   $("workspace-picker-roots-btn").disabled = !currentPath;
   $("choose-workspace-directory-btn").disabled = !currentPath;
@@ -187,7 +188,7 @@ export function renderWorkspaceDirectories(body) {
 
   if (!body.directories || body.directories.length === 0) {
     list.innerHTML = `<div class="empty-state">${
-      currentPath ? "这个文件夹中没有可进入的子文件夹。" : "服务端没有配置可访问的文件夹。"
+      currentPath ? t("这个文件夹中没有可进入的子文件夹。") : t("服务端没有配置可访问的文件夹。")
     }</div>`;
     return;
   }
@@ -213,7 +214,7 @@ export async function browseWorkspaceDirectories(path = null) {
   const list = $("workspace-directory-list");
   const chooseButton = $("choose-workspace-directory-btn");
   list.setAttribute("aria-busy", "true");
-  list.innerHTML = '<div class="empty-state">正在加载文件夹…</div>';
+  list.innerHTML = `<div class="empty-state">${t("正在加载文件夹…")}</div>`;
   chooseButton.disabled = true;
   try {
     const query = path ? `?path=${encodeURIComponent(path)}` : "";
@@ -235,14 +236,14 @@ export function configureWorkspacePicker(workspaceId = null) {
     (item) => item.id === state.workspaceRelinkId,
   );
   $("workspace-picker-title").textContent = relinkWorkspace
-    ? `重新选择 ${workspaceName(relinkWorkspace)} 的位置`
-    : "添加工作区文件夹";
+    ? t("重新选择 {0} 的位置", workspaceName(relinkWorkspace))
+    : t("添加工作区文件夹");
   $("workspace-picker-description").textContent = relinkWorkspace
-    ? "选择新的文件夹位置；历史会话和项目记忆仍与这个工作区关联。"
-    : "系统窗口不可用时，可在这里选择服务允许访问的项目文件夹。";
+    ? t("选择新的文件夹位置；历史会话和项目记忆仍与这个工作区关联。")
+    : t("系统窗口不可用时，可在这里选择服务允许访问的项目文件夹。");
   $("choose-workspace-directory-btn").textContent = relinkWorkspace
-    ? "使用此位置"
-    : "添加此文件夹";
+    ? t("使用此位置")
+    : t("添加此文件夹");
   const activeWorkspace = currentWorkspace();
   const currentValue = workspaceIsReady(relinkWorkspace)
     ? relinkWorkspace.root_path
@@ -262,7 +263,7 @@ export async function openWorkspaceBrowserPicker(workspaceId = null) {
     await browseWorkspaceDirectories(currentValue || null);
   } catch (error) {
     if (currentValue) {
-      showToast("当前路径不可浏览，已显示允许的位置", "warning");
+      showToast(t("当前路径不可浏览，已显示允许的位置"), "warning");
       try {
         await browseWorkspaceDirectories();
         return;
@@ -282,7 +283,7 @@ export async function applyWorkspaceDirectory(path) {
   const workspace = await registerWorkspace(workspaceId, path);
   await persistWorkspaceSelection(workspace.id, { announce: false });
   closeWorkspacePicker();
-  showToast(`${relinking ? "已重新关联" : "已添加"} ${workspaceName(workspace)}`);
+  showToast(`${relinking ? t("已重新关联") : t("已添加")} ${workspaceName(workspace)}`);
 }
 
 export async function openWorkspacePicker(workspaceId = null, triggerButton = null) {
@@ -305,7 +306,7 @@ export async function openWorkspacePicker(workspaceId = null, triggerButton = nu
     const policyFallback = error.status === 403
       && error.body?.detail === NATIVE_PICKER_LOCAL_ONLY_DETAIL;
     if (policyFallback || error.status === 501 || error.status === 503) {
-      showToast("系统文件夹窗口不可用，已打开备用选择器", "warning");
+      showToast(t("系统文件夹窗口不可用，已打开备用选择器"), "warning");
       await openWorkspaceBrowserPicker(workspaceId);
     } else {
       state.workspaceRelinkId = null;
@@ -362,7 +363,7 @@ export function renderWorkspaceCatalog() {
     return;
   }
   if (!state.workspaces.length) {
-    list.innerHTML = '<div class="empty-state compact">暂无已登记工作区，请在下方登记代码目录。</div>';
+    list.innerHTML = `<div class="empty-state compact">${t("暂无已登记工作区，请在下方登记代码目录。")}</div>`;
     return;
   }
   list.innerHTML = state.workspaces.map((workspace) => {
@@ -373,13 +374,13 @@ export function renderWorkspaceCatalog() {
       <article class="workspace-catalog-card ${current ? "is-current" : ""} ${ready ? "" : "is-unavailable"}" data-workspace-id="${escapeHtml(workspace.id)}">
         <span class="workspace-status-dot ${ready ? "is-ready" : "is-unavailable"}" aria-hidden="true"></span>
         <div class="workspace-catalog-copy">
-          <div><strong>${escapeHtml(workspace.id)}</strong>${current ? "<span>当前</span>" : ""}${isDefault ? "<span>默认</span>" : ""}</div>
+          <div><strong>${escapeHtml(workspace.id)}</strong>${current ? `<span>${t("当前")}</span>` : ""}${isDefault ? `<span>${t("默认")}</span>` : ""}</div>
           <code>${escapeHtml(workspace.root_path)}</code>
-          <small>${escapeHtml(workspaceRoleLabel(workspace.role))} · ${ready ? "目录可访问" : "目录当前不可访问"}</small>
+          <small>${escapeHtml(workspaceRoleLabel(workspace.role))} · ${ready ? t("目录可访问") : t("目录当前不可访问")}</small>
         </div>
         <div class="workspace-catalog-actions">
-          <button class="text-button" type="button" data-workspace-action="select" ${ready && !current ? "" : "disabled"}>${current ? "使用中" : "设为当前"}</button>
-          <button class="text-button" type="button" data-workspace-action="edit" ${workspace.can_update ? "" : "disabled"}>编辑登记</button>
+          <button class="text-button" type="button" data-workspace-action="select" ${ready && !current ? "" : "disabled"}>${current ? t("使用中") : t("设为当前")}</button>
+          <button class="text-button" type="button" data-workspace-action="edit" ${workspace.can_update ? "" : "disabled"}>${t("编辑登记")}</button>
         </div>
       </article>`;
   }).join("");
@@ -415,7 +416,7 @@ export function renderWorkspaceTokenUsage() {
   }
   list.innerHTML = "";
   if (state.workspaces.length === 0) {
-    list.innerHTML = '<div class="empty-state">暂无已注册 Workspace。</div>';
+    list.innerHTML = `<div class="empty-state">${t("暂无已注册 Workspace。")}</div>`;
     return;
   }
   for (const workspace of state.workspaces) {
@@ -436,20 +437,18 @@ export function renderWorkspaceTokenUsage() {
           <strong>${escapeHtml(workspace.id)}</strong>
           <small>${escapeHtml(workspace.root_path)}</small>
         </div>
-        <span>${usageError ? "用量不可用" : escapeHtml(formatTokenCount(usage?.total_tokens || 0))}</span>
+        <span>${usageError ? t("用量不可用") : escapeHtml(formatTokenCount(usage?.total_tokens || 0))}</span>
       </div>
       <div class="workspace-token-metrics">
-        <small>输入 <strong>${escapeHtml(formatTokenCount(usage?.input_tokens || 0))}</strong></small>
-        <small>输出 <strong>${escapeHtml(formatTokenCount(usage?.output_tokens || 0))}</strong></small>
-        <small>思考 <strong>${escapeHtml(formatTokenCount(usage?.thoughts_tokens || 0))}</strong></small>
-        <small>会话 <strong>${escapeHtml(usage?.conversation_count || 0)}</strong></small>
+        <small>${t("输入")} <strong>${escapeHtml(formatTokenCount(usage?.input_tokens || 0))}</strong></small>
+        <small>${t("输出")} <strong>${escapeHtml(formatTokenCount(usage?.output_tokens || 0))}</strong></small>
+        <small>${t("思考")} <strong>${escapeHtml(formatTokenCount(usage?.thoughts_tokens || 0))}</strong></small>
+        <small>${t("会话")} <strong>${escapeHtml(usage?.conversation_count || 0)}</strong></small>
       </div>
       <div class="workspace-budget-line ${workspaceBudget?.exceeded ? "is-exceeded" : ""}">
-        <small>预算 ${
-          workspaceBudget?.limit
+        <small>${t("预算 {0} · {1}", workspaceBudget?.limit
             ? `${escapeHtml(formatTokenCount(workspaceBudget.used))} / ${escapeHtml(formatTokenCount(workspaceBudget.limit))}`
-            : "未启用"
-        } · ${escapeHtml(usage?.budget?.action || "reject")}</small>
+            : t("未启用"), escapeHtml(usage?.budget?.action || "reject"))}</small>
         ${operationSummary ? `<small>${escapeHtml(operationSummary)}</small>` : ""}
         ${usageError ? `<small class="workspace-usage-error">${escapeHtml(usageError)}</small>` : ""}
       </div>
@@ -462,23 +461,23 @@ export function formatUsageOperation(operation) {
   const labels = {
     agent: "Agent",
     chat: "Chat",
-    conversation_compression: "对话压缩",
+    conversation_compression: t("对话压缩"),
     embedding: "Embedding",
-    llm: "后台 LLM",
+    llm: t("后台 LLM"),
     rag_ask: "RAG Ask",
   };
-  return labels[operation] || operation || "未知";
+  return labels[operation] || operation || t("未知");
 }
 
 export function formatInputCountMethod(method) {
   const labels = {
-    anthropic_messages_count_tokens: "Anthropic 精确计数",
-    fake_lexical_tokenizer: "本地确定性计数",
-    gemini_models_count_tokens: "Gemini 精确计数",
-    openai_responses_input_tokens: "OpenAI 精确计数",
+    anthropic_messages_count_tokens: t("Anthropic 精确计数"),
+    fake_lexical_tokenizer: t("本地确定性计数"),
+    gemini_models_count_tokens: t("Gemini 精确计数"),
+    openai_responses_input_tokens: t("OpenAI 精确计数"),
     provider_usage: "Provider Usage",
   };
-  return labels[method] || method || "未知计数方式";
+  return labels[method] || method || t("未知计数方式");
 }
 
 export async function refreshTokenUsageData() {

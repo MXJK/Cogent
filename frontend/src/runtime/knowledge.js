@@ -1,3 +1,4 @@
+import { t } from '../lib/locale';
 import { renderKnowledgeList, renderDocumentRows } from '../features/knowledge-lists';
 import { state } from './state.js';
 import { $, csvValues, escapeHtml, formatDate, formatDuration, numberValue, optionalModelFields, renderMarkdown } from './format.js';
@@ -11,13 +12,13 @@ export async function ingestDocument() {
   const input = $("document-files-input");
   const files = Array.from(input.files || []);
   if (!files.length) {
-    showToast("请先选择需要录入的文件", "warning");
+    showToast(t("请先选择需要录入的文件"), "warning");
     return;
   }
 
   const kbId = $("kb-id-input").value.trim();
   if (!kbId) {
-    showToast("请先创建并选择知识库", "warning");
+    showToast(t("请先创建并选择知识库"), "warning");
     return;
   }
 
@@ -27,8 +28,8 @@ export async function ingestDocument() {
   $("document-files-input").disabled = true;
   try {
     for (const [index, file] of files.entries()) {
-      updateUploadQueueItem(index, "uploading", `正在上传 ${index + 1}/${files.length}`);
-      $("rag-status").textContent = `正在上传 ${index + 1}/${files.length}…`;
+      updateUploadQueueItem(index, "uploading", (t("正在上传 {0}/{1}", index + 1, files.length)));
+      $("rag-status").textContent = (t("正在上传 {0}/{1}…", index + 1, files.length));
       const form = new FormData();
       form.append("file", file, file.name);
       try {
@@ -46,13 +47,13 @@ export async function ingestDocument() {
           ) {
             throw error;
           }
-          updateUploadQueueItem(index, "conflict", "发现同名文档，等待确认");
+          updateUploadQueueItem(index, "conflict", t("发现同名文档，等待确认"));
           const shouldReplace = window.confirm(
-            `知识库中已有 ${file.name}。是否替换原文档并重建索引？`,
+            t("知识库中已有 {0}。是否替换原文档并重建索引？", file.name),
           );
           if (!shouldReplace) {
-            failures.push({ filename: file.name, error: "用户取消替换" });
-            updateUploadQueueItem(index, "conflict", "已保留原文档");
+            failures.push({ filename: file.name, error: t("用户取消替换") });
+            updateUploadQueueItem(index, "conflict", t("已保留原文档"));
             continue;
           }
           const replacement = new FormData();
@@ -63,7 +64,7 @@ export async function ingestDocument() {
           );
         }
         ingested.push(body);
-        updateUploadQueueItem(index, "success", `可用 · ${body.chunk_count} 个分块`);
+        updateUploadQueueItem(index, "success", t("可用 · {0} 个分块", body.chunk_count));
       } catch (error) {
         failures.push({ filename: file.name, error: humanizeError(error) });
         updateUploadQueueItem(index, "failed", humanizeError(error));
@@ -72,18 +73,18 @@ export async function ingestDocument() {
     await Promise.all([listKnowledgeBases({ preserveSelection: kbId }), listKnowledgeDocuments()]);
     const chunkCount = ingested.reduce((total, item) => total + item.chunk_count, 0);
     $("rag-status").textContent = failures.length
-      ? `已处理 ${ingested.length}，未完成 ${failures.length}`
-      : `已建立 ${ingested.length} 个文档索引`;
+      ? t("已处理 {0}，未完成 {1}", ingested.length, failures.length)
+      : t("已建立 {0} 个文档索引", ingested.length);
     setRaw({ documents: ingested, failures });
     input.value = "";
     $("document-upload-actions").hidden = true;
     if (failures.length) {
       showToast(
-        `${ingested.length} 个文件已完成，${failures.length} 个未完成`,
+        t("{0} 个文件已完成，{1} 个未完成", ingested.length, failures.length),
         ingested.length ? "warning" : "error",
       );
     } else {
-      showToast(`已上传 ${ingested.length} 个文件，共 ${chunkCount} 个分块`);
+      showToast(t("已上传 {0} 个文件，共 {1} 个分块", ingested.length, chunkCount));
     }
   } finally {
     $("ingest-doc-btn").disabled = false;
@@ -101,7 +102,7 @@ export function renderSelectedDocumentFiles() {
       (file, index) => `
         <div class="upload-queue-item" data-upload-index="${index}" data-state="pending">
           <strong>${escapeHtml(file.name)}</strong>
-          <span>等待上传</span>
+          <span>${t("等待上传")}</span>
           <small>${escapeHtml(formatByteSize(file.size))}</small>
         </div>
       `,
@@ -117,7 +118,7 @@ export function updateUploadQueueItem(index, status, message) {
 }
 
 export function formatByteSize(value) {
-  if (value === null || value === undefined) return "未知大小";
+  if (value === null || value === undefined) return t("未知大小");
   const bytes = Number(value);
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
@@ -134,25 +135,25 @@ export function renderRerankControl() {
   const pressed = operable && state.rerankEnabled;
   button.disabled = !operable || Boolean(state.ragRequestController);
   button.setAttribute("aria-pressed", String(pressed));
-  button.textContent = `精排：${pressed ? "开启" : "关闭"}`;
+  button.textContent = t("精排：{0}", pressed ? t("开启") : t("关闭"));
   strategy.textContent = capabilities.status === "checking"
-    ? "策略：检测中"
-    : `策略：${pressed ? "CrossEncoder" : "RRF"}`;
+    ? t("策略：检测中")
+    : t("策略：{0}", pressed ? "CrossEncoder" : "RRF");
   strategy.dataset.strategy = pressed ? "rerank" : "rrf";
 
   if (!available) {
     description.textContent = capabilities.status === "checking"
-      ? "正在检查服务端精排能力…"
-      : "服务端未配置精排模型，当前仅使用 RRF 排序。";
+      ? t("正在检查服务端精排能力…")
+      : t("服务端未配置精排模型，当前仅使用 RRF 排序。");
     return;
   }
-  const model = capabilities.model || capabilities.provider || "已配置模型";
+  const model = capabilities.model || capabilities.provider || t("已配置模型");
   const status = capabilities.status === "ready"
-    ? "模型已加载"
+    ? t("模型已加载")
     : capabilities.status === "error"
-      ? "模型加载失败"
-      : "首次开启时加载模型";
-  description.textContent = `${model} · ${status}；精排会增加响应时间。`;
+      ? t("模型加载失败")
+      : t("首次开启时加载模型");
+  description.textContent = t("{0} · {1}；精排会增加响应时间。", model, status);
 }
 
 export async function loadRagCapabilities() {
@@ -182,14 +183,14 @@ export function toggleRerank() {
 
 export function retrievalStatus(retrieval) {
   if (!retrieval?.rerank_applied) {
-    return "RRF 排序";
+    return t("RRF 排序");
   }
   state.rerankerCapabilities.status = "ready";
   renderRerankControl();
   const duration = retrieval.rerank_duration_ms;
   return duration === null || duration === undefined
-    ? "CrossEncoder 精排"
-    : `CrossEncoder 精排 ${formatDuration(duration)}`;
+    ? t("CrossEncoder 精排")
+    : t("CrossEncoder 精排 {0}", formatDuration(duration));
 }
 
 export function setRagRequestBusy(mode, busy) {
@@ -203,8 +204,8 @@ export function setRagRequestBusy(mode, busy) {
   ];
   searchButton.disabled = busy;
   askButton.disabled = busy;
-  searchButton.textContent = busy && mode === "search" ? "检索中…" : "仅检索";
-  askButton.textContent = busy && mode === "ask" ? "生成中…" : "生成回答";
+  searchButton.textContent = busy && mode === "search" ? t("检索中…") : t("仅检索");
+  askButton.textContent = busy && mode === "ask" ? t("生成中…") : t("生成回答");
   searchButton.toggleAttribute("aria-busy", busy && mode === "search");
   askButton.toggleAttribute("aria-busy", busy && mode === "ask");
   $("rag-answer").toggleAttribute("aria-busy", busy);
@@ -248,18 +249,18 @@ export function prepareRagOutput(message) {
 export async function searchRag() {
   const question = $("rag-question-input").value.trim();
   if (!question) {
-    showToast("请输入搜索词", "warning");
+    showToast(t("请输入搜索词"), "warning");
     return;
   }
   const kbId = $("kb-id-input").value.trim();
   if (!kbId) {
-    showToast("请先选择知识库", "warning");
+    showToast(t("请先选择知识库"), "warning");
     return;
   }
   const rerankEnabled = state.rerankEnabled;
   const request = beginRagRequest("search");
-  $("rag-status").textContent = rerankEnabled ? "正在召回并精排…" : "正在检索…";
-  prepareRagOutput(rerankEnabled ? "正在检索并精排相关内容…" : "正在检索相关内容…");
+  $("rag-status").textContent = rerankEnabled ? t("正在召回并精排…") : t("正在检索…");
+  prepareRagOutput(rerankEnabled ? t("正在检索并精排相关内容…") : t("正在检索相关内容…"));
   try {
     const body = await fetchJson(`/knowledge-bases/${encodeURIComponent(kbId)}/search`, {
       method: "POST",
@@ -275,18 +276,18 @@ export async function searchRag() {
       return;
     }
     const results = body.results || [];
-    $("rag-status").textContent = `找到 ${results.length} 条结果 · ${retrievalStatus(body.retrieval)}`;
+    $("rag-status").textContent = t("找到 {0} 条结果 · {1}", results.length, retrievalStatus(body.retrieval));
     $("rag-answer").className = "rich-output";
     $("rag-answer").innerHTML = results.length
-      ? `<h3>检索完成</h3><p>在知识库 <code>${escapeHtml(kbId)}</code> 中找到 ${results.length} 条相关内容。</p>`
-      : "<p>没有找到相关内容。可以调整问题或增加召回数量后重试。</p>";
+      ? `<h3>${t("检索完成")}</h3><p>${t("在知识库")} <code>${escapeHtml(kbId)}</code> ${t("中找到 {0} 条相关内容。", results.length)}</p>`
+      : `<p>${t("没有找到相关内容。可以调整问题或增加召回数量后重试。")}</p>`;
     renderCitations(results);
     setRaw(body);
   } catch (error) {
     if (error.name === "AbortError" || !isCurrentRagRequest(request.generation)) {
       return;
     }
-    $("rag-status").textContent = "检索失败";
+    $("rag-status").textContent = t("检索失败");
     $("rag-answer").className = "rich-output";
     $("rag-answer").innerHTML = `<p>${escapeHtml(humanizeError(error))}</p>`;
     showToast(humanizeError(error), "error");
@@ -298,18 +299,18 @@ export async function searchRag() {
 export async function askRag() {
   const question = $("rag-question-input").value.trim();
   if (!question) {
-    showToast("请输入问题", "warning");
+    showToast(t("请输入问题"), "warning");
     return;
   }
   const kbId = $("kb-id-input").value.trim();
   if (!kbId) {
-    showToast("请先选择知识库", "warning");
+    showToast(t("请先选择知识库"), "warning");
     return;
   }
   const rerankEnabled = state.rerankEnabled;
   const request = beginRagRequest("ask");
-  $("rag-status").textContent = rerankEnabled ? "正在精排并生成…" : "正在生成…";
-  prepareRagOutput("正在检索相关内容并组织回答…");
+  $("rag-status").textContent = rerankEnabled ? t("正在精排并生成…") : t("正在生成…");
+  prepareRagOutput(t("正在检索相关内容并组织回答…"));
   try {
     const conversationId = await ensureSession();
     const workspaceId = activeWorkspaceId();
@@ -334,16 +335,16 @@ export async function askRag() {
     if (!isCurrentRagRequest(request.generation)) {
       return;
     }
-    $("rag-status").textContent = `${body.citations.length} 条引用 · ${retrievalStatus(body.retrieval)}`;
+    $("rag-status").textContent = t("{0} 条引用 · {1}", body.citations.length, retrievalStatus(body.retrieval));
     $("rag-answer").className = "rich-output";
-    $("rag-answer").innerHTML = renderMarkdown(body.answer || "模型没有返回回答。");
+    $("rag-answer").innerHTML = renderMarkdown(body.answer || t("模型没有返回回答。"));
     renderCitations(body.citations || []);
     setRaw(body);
   } catch (error) {
     if (error.name === "AbortError" || !isCurrentRagRequest(request.generation)) {
       return;
     }
-    $("rag-status").textContent = "生成失败";
+    $("rag-status").textContent = t("生成失败");
     $("rag-answer").className = "rich-output";
     $("rag-answer").innerHTML = `<p>${escapeHtml(humanizeError(error))}</p>`;
     showToast(humanizeError(error), "error");
@@ -361,13 +362,13 @@ export function renderCitations(citations) {
       scores.push(`RRF ${Number(citation.fusion_score).toFixed(3)}`);
     }
     if (citation.rerank_score !== null && citation.rerank_score !== undefined) {
-      scores.push(`精排 ${Number(citation.rerank_score).toFixed(3)}`);
+      scores.push(t("精排 {0}", Number(citation.rerank_score).toFixed(3)));
     }
     if (!scores.length) {
-      scores.push(`相关度 ${Number(citation.score ?? 0).toFixed(3)}`);
+      scores.push(t("相关度 {0}", Number(citation.score ?? 0).toFixed(3)));
     }
     const lines = citation.start_line || citation.end_line
-      ? ` · 行 ${citation.start_line || "?"}–${citation.end_line || "?"}`
+      ? (" " + t("· 行 {0}–{1}", citation.start_line || "?", citation.end_line || "?"))
       : "";
     const item = document.createElement("article");
     item.className = "citation-card";
@@ -420,16 +421,16 @@ export function renderKnowledgeContext() {
   $("knowledge-documents-tab").disabled = unavailable;
   $("knowledge-ask-tab").disabled = unavailable;
   if (!knowledgeBase) {
-    $("selected-kb-name").textContent = "请选择知识库";
-    $("selected-kb-description").textContent = "选中后即可查看和管理文档。";
+    $("selected-kb-name").textContent = t("请选择知识库");
+    $("selected-kb-description").textContent = t("选中后即可查看和管理文档。");
     $("selected-kb-tags").innerHTML = "";
     $("selected-kb-document-count").textContent = "—";
     $("selected-kb-health").className = "index-status neutral";
-    $("selected-kb-health").innerHTML = '<i aria-hidden="true"></i>未选择';
+    $("selected-kb-health").innerHTML = `<i aria-hidden="true"></i>${t("未选择")}`;
     return;
   }
   $("selected-kb-name").textContent = knowledgeBase.name;
-  $("selected-kb-description").textContent = knowledgeBase.description || "暂无描述";
+  $("selected-kb-description").textContent = knowledgeBase.description || t("暂无描述");
   $("selected-kb-tags").innerHTML = (knowledgeBase.tags || [])
     .map((tag) => `<span class="tag-chip">${escapeHtml(tag)}</span>`)
     .join("");
@@ -439,7 +440,7 @@ export function renderKnowledgeContext() {
   );
   const health = hasFailures ? "failed" : "active";
   $("selected-kb-health").className = `index-status ${health}`;
-  $("selected-kb-health").innerHTML = `<i aria-hidden="true"></i>${hasFailures ? "存在索引异常" : "索引可用"}`;
+  $("selected-kb-health").innerHTML = `<i aria-hidden="true"></i>${hasFailures ? t("存在索引异常") : t("索引可用")}`;
 }
 
 export function populateKnowledgeBaseForm(knowledgeBase) {
@@ -451,7 +452,7 @@ export function populateKnowledgeBaseForm(knowledgeBase) {
   $("create-knowledge-base-btn").hidden = true;
   $("update-knowledge-base-btn").hidden = false;
   $("delete-knowledge-base-btn").hidden = false;
-  $("knowledge-settings-title").textContent = "知识库设置";
+  $("knowledge-settings-title").textContent = t("知识库设置");
 }
 
 export function selectKnowledgeBase(knowledgeBase, { loadDocuments = true } = {}) {
@@ -484,9 +485,9 @@ export function renderKnowledgeBases() {
   const mobileSelect = $("mobile-knowledge-base-select");
   mobileSelect.innerHTML = state.knowledgeBases.length
     ? state.knowledgeBases
-      .map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === selectedId ? "selected" : ""}>${escapeHtml(item.name)} · ${escapeHtml(item.document_count)} 个文档</option>`)
+      .map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === selectedId ? "selected" : ""}>${t("{0} · {1} 个文档", escapeHtml(item.name), escapeHtml(item.document_count))}</option>`)
       .join("")
-    : '<option value="" selected disabled>暂无知识库</option>';
+    : `<option value="" selected disabled>${t("暂无知识库")}</option>`;
   mobileSelect.disabled = !state.knowledgeBases.length;
   const query = $("knowledge-base-search-input").value.trim().toLowerCase();
   const items = query
@@ -529,7 +530,7 @@ export function beginCreateKnowledgeBase() {
   $("create-knowledge-base-btn").hidden = false;
   $("update-knowledge-base-btn").hidden = true;
   $("delete-knowledge-base-btn").hidden = true;
-  $("knowledge-settings-title").textContent = "新建知识库";
+  $("knowledge-settings-title").textContent = t("新建知识库");
   setKnowledgeTab("settings");
   $("kb-catalog-id-input").focus();
 }
@@ -538,7 +539,7 @@ export async function createKnowledgeBase() {
   const id = $("kb-catalog-id-input").value.trim();
   const payload = knowledgeBasePayload();
   if (!id || !payload.name) {
-    showToast("知识库 ID 和名称不能为空", "warning");
+    showToast(t("知识库 ID 和名称不能为空"), "warning");
     return;
   }
   try {
@@ -550,7 +551,7 @@ export async function createKnowledgeBase() {
     selectKnowledgeBase(body);
     setKnowledgeTab("documents");
     setRaw(body);
-    showToast("知识库已创建");
+    showToast(t("知识库已创建"));
   } catch (error) {
     showToast(humanizeError(error), "error");
   }
@@ -560,7 +561,7 @@ export async function updateKnowledgeBase() {
   const id = $("kb-catalog-id-input").value.trim();
   const payload = knowledgeBasePayload();
   if (!id || !payload.name) {
-    showToast("请选择知识库并填写名称", "warning");
+    showToast(t("请选择知识库并填写名称"), "warning");
     return;
   }
   try {
@@ -571,7 +572,7 @@ export async function updateKnowledgeBase() {
     state.knowledgeBases = state.knowledgeBases.map((item) => item.id === id ? body : item);
     selectKnowledgeBase(body, { loadDocuments: false });
     setRaw(body);
-    showToast("知识库元数据已更新");
+    showToast(t("知识库元数据已更新"));
   } catch (error) {
     showToast(humanizeError(error), "error");
   }
@@ -580,13 +581,13 @@ export async function updateKnowledgeBase() {
 export async function deleteKnowledgeBase() {
   const id = $("kb-catalog-id-input").value.trim();
   if (!id) {
-    showToast("请选择要删除的知识库", "warning");
+    showToast(t("请选择要删除的知识库"), "warning");
     return;
   }
   const knowledgeBase = currentKnowledgeBase();
   const confirmed = knowledgeBase?.document_count
-    ? window.prompt(`删除后将移除 ${knowledgeBase.document_count} 个文档、分块和向量。输入 ${id} 确认：`) === id
-    : window.confirm(`删除知识库 ${id}？`);
+    ? window.prompt(t("删除后将移除 {0} 个文档、分块和向量。输入 {1} 确认：", knowledgeBase.document_count, id)) === id
+    : window.confirm(t("删除知识库 {0}？", id));
   if (!confirmed) return;
   try {
     await fetchJson(`/knowledge-bases/${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -596,7 +597,7 @@ export async function deleteKnowledgeBase() {
     $("kb-tags-input").value = "";
     $("kb-id-input").value = "";
     await listKnowledgeBases();
-    showToast("知识库已删除");
+    showToast(t("知识库已删除"));
   } catch (error) {
     showToast(humanizeError(error), "error");
   }
@@ -607,13 +608,13 @@ export function documentIndexPresentation(status, searchable = true) {
     return {
       state: "failed",
       className: "failed",
-      label: searchable ? "替换失败 · 旧版可用" : "索引失败",
+      label: searchable ? t("替换失败 · 旧版可用") : t("索引失败"),
     };
   }
   if (["pending", "parsing", "embedding", "vector_written"].includes(status)) {
-    return { state: "processing", className: "processing", label: "建立索引中" };
+    return { state: "processing", className: "processing", label: t("建立索引中") };
   }
-  return { state: "active", className: "active", label: "可用" };
+  return { state: "active", className: "active", label: t("可用") };
 }
 
 export function renderKnowledgeDocuments({ loading = false } = {}) {
@@ -624,8 +625,8 @@ export function renderKnowledgeDocuments({ loading = false } = {}) {
   $("select-all-documents").disabled = !state.knowledgeDocuments.length;
   $("bulk-delete-documents-btn").disabled = !state.selectedDocumentIds.size;
   $("bulk-delete-documents-btn").textContent = state.selectedDocumentIds.size
-    ? `删除已选 (${state.selectedDocumentIds.size})`
-    : "删除已选";
+    ? t("删除已选 ({0})", state.selectedDocumentIds.size)
+    : t("删除已选");
   renderDocumentRows({ documents: state.knowledgeDocuments, selected: new Set(state.selectedDocumentIds),
     loading, hasKnowledgeBase: Boolean(currentKnowledgeBase()),
     onSelect: (id, selected) => {
@@ -635,8 +636,8 @@ export function renderKnowledgeDocuments({ loading = false } = {}) {
   });
   const pageCount = Math.max(1, Math.ceil(state.knowledgeDocumentTotal / state.knowledgeDocumentPageSize));
   $("document-page-summary").textContent = state.knowledgeDocumentTotal
-    ? `共 ${state.knowledgeDocumentTotal} 个文档 · 第 ${state.knowledgeDocumentPage}/${pageCount} 页`
-    : "暂无文档";
+    ? t("共 {0} 个文档 · 第 {1}/{2} 页", state.knowledgeDocumentTotal, state.knowledgeDocumentPage, pageCount)
+    : t("暂无文档");
   $("previous-document-page").disabled = state.knowledgeDocumentPage <= 1;
   $("next-document-page").disabled = state.knowledgeDocumentPage >= pageCount;
   renderKnowledgeContext();
@@ -672,7 +673,7 @@ export async function listKnowledgeDocuments() {
     if (generation !== state.documentRequestGeneration) return;
     state.knowledgeDocuments = response.items || [];
     state.knowledgeDocumentTotal = response.total || 0;
-    $("rag-status").textContent = `已加载 ${state.knowledgeDocumentTotal} 个文档`;
+    $("rag-status").textContent = t("已加载 {0} 个文档", state.knowledgeDocumentTotal);
     renderKnowledgeDocuments();
   } catch (error) {
     if (error.name === "AbortError" || generation !== state.documentRequestGeneration) return;
@@ -698,24 +699,24 @@ export function renderDocumentDrawer(documentItem) {
     documentItem.is_searchable,
   );
   $("document-metadata-list").innerHTML = [
-    ["文件名", documentItem.filename],
-    ["文档 ID", documentItem.id],
-    ["索引状态", status.label],
-    ["MIME", documentItem.media_type || "未知"],
-    ["文件大小", formatByteSize(documentItem.byte_size)],
-    ["分块数", String(documentItem.chunk_count)],
-    ["内容哈希", documentItem.content_hash],
-    ["创建时间", formatDate(documentItem.created_at)],
-    ["索引时间", formatDate(documentItem.indexed_at)],
+    [t("文件名"), documentItem.filename],
+    [t("文档 ID"), documentItem.id],
+    [t("索引状态"), status.label],
+    ["MIME", documentItem.media_type || t("未知")],
+    [t("文件大小"), formatByteSize(documentItem.byte_size)],
+    [t("分块数"), String(documentItem.chunk_count)],
+    [t("内容哈希"), documentItem.content_hash],
+    [t("创建时间"), formatDate(documentItem.created_at)],
+    [t("索引时间"), formatDate(documentItem.indexed_at)],
   ].map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("");
   $("document-index-error").hidden = !documentItem.last_index_error;
   $("document-index-error").textContent = documentItem.last_index_error
-    ? `最近索引失败：${documentItem.last_index_error}。当前仍使用上一版可用内容。`
+    ? t("最近索引失败：{0}。当前仍使用上一版可用内容。", documentItem.last_index_error)
     : "";
 }
 
 export async function openDocumentDrawer(documentId, returnFocus = document.activeElement) {
-  if (documentMetadataDirty() && !window.confirm("文档详情有未保存修改，放弃修改并切换？")) return;
+  if (documentMetadataDirty() && !window.confirm(t("文档详情有未保存修改，放弃修改并切换？"))) return;
   const knowledgeBaseId = $("kb-id-input").value;
   state.documentDrawerReturnFocus = returnFocus;
   const documentItem = await fetchJson(
@@ -739,7 +740,7 @@ export function documentMetadataDirty() {
 export function closeDocumentDrawer({ restoreFocus = true } = {}) {
   const drawer = $("document-drawer");
   if (!drawer || drawer.hidden) return;
-  if (documentMetadataDirty() && !window.confirm("文档详情有未保存修改，放弃修改并关闭？")) return;
+  if (documentMetadataDirty() && !window.confirm(t("文档详情有未保存修改，放弃修改并关闭？"))) return;
   drawer.hidden = true;
   document.body.style.overflow = "";
   state.activeKnowledgeDocument = null;
@@ -757,7 +758,7 @@ export async function saveKnowledgeDocument() {
     tags: csvValues($("document-tags-input").value.replaceAll("，", ",")),
   };
   if (!payload.title) {
-    showToast("文档标题不能为空", "warning");
+    showToast(t("文档标题不能为空"), "warning");
     return;
   }
   $("save-document-btn").disabled = true;
@@ -769,7 +770,7 @@ export async function saveKnowledgeDocument() {
     state.activeKnowledgeDocument = updated;
     renderDocumentDrawer(updated);
     await Promise.all([listKnowledgeDocuments(), listKnowledgeBases({ preserveSelection: documentItem.knowledge_base_id })]);
-    showToast("文档元数据已保存");
+    showToast(t("文档元数据已保存"));
   } catch (error) {
     showToast(humanizeError(error), "error");
   } finally {
@@ -781,13 +782,13 @@ export async function replaceKnowledgeDocument() {
   const documentItem = state.activeKnowledgeDocument;
   const file = $("replace-document-file").files?.[0];
   if (!documentItem || !file) {
-    showToast("请先选择替换文件", "warning");
+    showToast(t("请先选择替换文件"), "warning");
     return;
   }
   const form = new FormData();
   form.append("file", file, file.name);
   $("replace-document-btn").disabled = true;
-  $("replace-document-btn").textContent = "重建索引中…";
+  $("replace-document-btn").textContent = t("重建索引中…");
   try {
     const response = await fetchJson(
       `/knowledge-bases/${encodeURIComponent(documentItem.knowledge_base_id)}/documents/${encodeURIComponent(documentItem.id)}/content`,
@@ -796,9 +797,9 @@ export async function replaceKnowledgeDocument() {
     state.activeKnowledgeDocument = response.document;
     renderDocumentDrawer(response.document);
     await Promise.all([listKnowledgeDocuments(), listKnowledgeBases({ preserveSelection: documentItem.knowledge_base_id })]);
-    showToast("文件已替换，新索引可用");
+    showToast(t("文件已替换，新索引可用"));
   } catch (error) {
-    showToast(`替换失败，继续使用旧内容：${humanizeError(error)}`, "error");
+    showToast(t("替换失败，继续使用旧内容：{0}", humanizeError(error)), "error");
     try {
       const latest = await fetchJson(
         `/knowledge-bases/${encodeURIComponent(documentItem.knowledge_base_id)}/documents/${encodeURIComponent(documentItem.id)}`,
@@ -810,12 +811,12 @@ export async function replaceKnowledgeDocument() {
     }
   } finally {
     $("replace-document-btn").disabled = false;
-    $("replace-document-btn").textContent = "替换并重建索引";
+    $("replace-document-btn").textContent = t("替换并重建索引");
   }
 }
 
 export async function deleteKnowledgeDocument(documentItem = state.activeKnowledgeDocument) {
-  if (!documentItem || !window.confirm(`删除文档“${documentItem.title}”？其分块和向量也会被移除。`)) return;
+  if (!documentItem || !window.confirm(t("删除文档“{0}”？其分块和向量也会被移除。", documentItem.title))) return;
   try {
     await fetchJson(
       `/knowledge-bases/${encodeURIComponent(documentItem.knowledge_base_id)}/documents/${encodeURIComponent(documentItem.id)}`,
@@ -823,7 +824,7 @@ export async function deleteKnowledgeDocument(documentItem = state.activeKnowled
     );
     closeDocumentDrawer();
     await Promise.all([listKnowledgeDocuments(), listKnowledgeBases({ preserveSelection: documentItem.knowledge_base_id })]);
-    showToast("文档已删除");
+    showToast(t("文档已删除"));
   } catch (error) {
     showToast(humanizeError(error), "error");
   }
@@ -835,7 +836,7 @@ export async function bulkDeleteKnowledgeDocuments() {
   const names = state.knowledgeDocuments
     .filter((item) => state.selectedDocumentIds.has(item.id))
     .map((item) => item.title);
-  if (!window.confirm(`删除已选 ${ids.length} 个文档？\n${names.join("、")}`)) return;
+  if (!window.confirm(t("删除已选 {0} 个文档？\n{1}", ids.length, names.join("、")))) return;
   const knowledgeBaseId = $("kb-id-input").value;
   $("bulk-delete-documents-btn").disabled = true;
   try {
@@ -846,9 +847,9 @@ export async function bulkDeleteKnowledgeDocuments() {
     state.selectedDocumentIds.clear();
     await Promise.all([listKnowledgeDocuments(), listKnowledgeBases({ preserveSelection: knowledgeBaseId })]);
     if (response.failures?.length) {
-      showToast(`已删除 ${response.deleted_ids.length} 个，${response.failures.length} 个失败`, "warning");
+      showToast(t("已删除 {0} 个，{1} 个失败", response.deleted_ids.length, response.failures.length), "warning");
     } else {
-      showToast(`已删除 ${response.deleted_ids.length} 个文档`);
+      showToast(t("已删除 {0} 个文档", response.deleted_ids.length));
     }
     setRaw(response);
   } catch (error) {

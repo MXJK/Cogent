@@ -1,3 +1,4 @@
+import { t } from '../lib/locale';
 import { state } from './state.js';
 import { $, escapeHtml, formatDate } from './format.js';
 import { humanizeStatus } from './feedback.js';
@@ -19,7 +20,7 @@ export function renderRequestLog() {
   const list = $("request-log");
   list.innerHTML = "";
   if (state.requestLog.length === 0) {
-    list.innerHTML = '<div class="empty-state">暂无请求</div>';
+    list.innerHTML = `<div class="empty-state">${t("暂无请求")}</div>`;
     return;
   }
   for (const item of state.requestLog) {
@@ -40,7 +41,7 @@ export function renderOverview() {
   $("metric-sessions").textContent = String(state.sessions.length);
   $("metric-run").textContent = state.latestRunId
     ? humanizeStatus(state.latestRunStatus)
-    : "暂无";
+    : t("暂无");
   const latest = state.requestLog[0];
-  $("metric-request").textContent = latest ? `${latest.status} · ${latest.ms}ms` : "暂无";
+  $("metric-request").textContent = latest ? `${latest.status} · ${latest.ms}ms` : t("暂无");
 }

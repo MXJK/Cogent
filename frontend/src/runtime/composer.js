@@ -1,3 +1,4 @@
+import { t, translateBuiltin } from '../lib/locale';
 import { managedSetTimeout } from '../lib/resources';
 import { UI_STORAGE_KEY, runtimeRefs } from './config.js';
 import { state } from './state.js';
@@ -126,8 +127,8 @@ export function slashQueryContext() {
 
 export function composerSlashItems() {
   const builtin = (state.slashCapabilities.commands || []).map((item) => ({
-    kind: "builtin", command: item.name, title: item.description,
-    description: item.usage, action: item.name, aliases: item.aliases || [], keywords: [],
+    kind: "builtin", command: item.name, title: translateBuiltin(item.description),
+    description: translateBuiltin(item.usage), action: item.name, aliases: item.aliases || [], keywords: [],
   }));
   const skills = (state.slashCapabilities.skill_commands || []).map((command) => ({
     kind: "skill",
@@ -135,7 +136,7 @@ export function composerSlashItems() {
     title: command.description || command.name,
     description: [
       `${command.source} Skill`,
-      command.usage ? `用法：/${command.name} ${command.usage}` : "",
+      command.usage ? t("用法：/{0} {1}", command.name, command.usage) : "",
     ].filter(Boolean).join(" · "),
     aliases: command.aliases || [],
     skillName: command.skill_qualified_name,
@@ -145,7 +146,7 @@ export function composerSlashItems() {
     kind: "mcp",
     command: tool.name,
     title: tool.description || tool.name,
-    description: `${tool.server_name} · ${tool.permission_level}${tool.requires_approval ? " · 需要审批" : ""}`,
+    description: `${tool.server_name} · ${tool.permission_level}${tool.requires_approval ? (" " + t("· 需要审批")) : ""}`,
     preferredToolName: tool.name,
     keywords: [tool.server_name, tool.provider, tool.permission_level],
   }));
@@ -173,9 +174,9 @@ export function slashItemMatchScore(item, query) {
 
 export function slashKindLabel(kind) {
   return {
-    builtin: "命令",
+    builtin: t("命令"),
     skill: "Skills",
-    mcp: "MCP 工具",
+    mcp: t("MCP 工具"),
   }[kind] || kind;
 }
 
@@ -230,13 +231,13 @@ export function renderSlashCommandMenu() {
   const dynamicCount = (state.slashCapabilities.skill_commands || []).length
     + (state.slashCapabilities.mcp_tools || []).length;
   status.textContent = state.slashLoading
-    ? "正在读取当前工作区的 Skill 与 MCP 能力…"
+    ? t("正在读取当前工作区的 Skill 与 MCP 能力…")
     : state.slashError
       ? state.slashError
       : items.length === 0
-        ? "没有匹配的命令。"
+        ? t("没有匹配的命令。")
         : !context.query && dynamicCount === 0 && state.slashCapabilityKey
-          ? "当前工作区没有可用的 Skill 或 MCP 工具。"
+          ? t("当前工作区没有可用的 Skill 或 MCP 工具。")
         : "";
   status.hidden = !status.textContent;
   menu.hidden = false;
@@ -265,7 +266,7 @@ export function closeSlashCommandMenu() {
 export async function loadSlashCapabilities() {
   const workspace = currentWorkspace();
   if (!workspaceIsReady(workspace)) {
-    state.slashError = "选择可用工作区后，才能读取 Skill 与 MCP 工具。";
+    state.slashError = t("选择可用工作区后，才能读取 Skill 与 MCP 工具。");
     renderSlashCommandMenu();
     return;
   }
@@ -292,7 +293,7 @@ export async function loadSlashCapabilities() {
     state.slashCapabilityKey = key;
   } catch (error) {
     if (generation && generation !== state.slashRequestGeneration) return;
-    state.slashError = `能力加载失败：${humanizeError(error)}`;
+    state.slashError = t("能力加载失败：{0}", humanizeError(error));
   } finally {
     if (!generation || generation === state.slashRequestGeneration) {
       state.slashLoading = false;

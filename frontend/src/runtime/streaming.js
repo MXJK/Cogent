@@ -1,3 +1,4 @@
+import { buildIdentityHeaders } from '../lib/api';
 import { consumeSse } from '../lib/sse';
 import { API_BASE } from './config.js';
 import { $ } from './format.js';
@@ -14,7 +15,7 @@ export async function postSse(path, payload, onEvent, signal) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-User-ID": $("user-id-input").value.trim() || "demo_user",
+        ...buildIdentityHeaders($("user-id-input")?.value || "demo_user"),
       },
       body: JSON.stringify(payload),
       signal,

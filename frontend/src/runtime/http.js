@@ -1,3 +1,4 @@
+import { t } from '../lib/locale';
 import { createApiClient } from '../lib/api';
 
 export const apiClient = createApiClient({
@@ -41,14 +42,14 @@ export async function checkHealth() {
     const persistent = body.persistent_sessions !== false;
     pill.className = "status-pill ok";
     pill.innerHTML = `<span class="status-dot" aria-hidden="true"></span><span>${
-      "服务已连接"
+      t("服务已连接")
     }</span>`;
-    pill.title = persistent ? "会话持久化已启用" : "当前为临时存储模式，重启会丢失会话";
+    pill.title = persistent ? t("会话持久化已启用") : t("当前为临时存储模式，重启会丢失会话");
     setRaw(body);
   } catch (error) {
     state.healthStatus = "offline";
     pill.className = "status-pill error";
-    pill.innerHTML = '<span class="status-dot" aria-hidden="true"></span><span>连接失败</span>';
+    pill.innerHTML = `<span class="status-dot" aria-hidden="true"></span><span>${t("连接失败")}</span>`;
   } finally {
     renderOverview();
   }

@@ -1,3 +1,4 @@
+import { t } from '../lib/locale';
 import { bindMemoryDraftProtection } from './memory.js';
 import { bindTheme } from '../app/theme';
 import { bindWorkbenchInteractions } from './workbench.js';
@@ -23,7 +24,7 @@ export async function restoreInitialSession() {
       await loadSession(false, requestedSessionId);
       return;
     } catch (error) {
-      showToast(`URL 中的会话无法加载：${humanizeError(error)}`, "warning");
+      showToast(t("URL 中的会话无法加载：{0}", humanizeError(error)), "warning");
     }
   }
 
@@ -113,7 +114,7 @@ export async function init() {
   try {
     await listWorkspaces();
   } catch (error) {
-    showToast(`工作区列表加载失败：${humanizeError(error)}`, "error");
+    showToast(t("工作区列表加载失败：{0}", humanizeError(error)), "error");
   }
   await restoreInitialSession();
   if (state.currentView !== initialView) {

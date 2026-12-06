@@ -1,7 +1,10 @@
+import { locale, t } from './lib/locale';
 import { createRoot } from 'react-dom/client';
 import { Workbench } from './app/Workbench';
 import './styles/workbench.css';
 
+document.documentElement.lang = locale;
+document.querySelector('meta[name="description"]')?.setAttribute('content', t("Cogent — 面向代码、知识库与智能工作流的统一工作台"));
 const container = document.getElementById('root');
 if (!container) throw new Error('Workbench mount point is missing');
 const root = createRoot(container);
@@ -16,7 +19,7 @@ void import('./app/lifecycle').then(({ startWorkbench }) => {
 }).catch(error => {
   if (!disposed) {
     const region = document.getElementById('toast-region');
-    if (region) region.textContent = `工作台加载失败，请刷新重试：${String(error)}`;
+    if (region) region.textContent = t("工作台加载失败，请刷新重试：{0}", String(error));
   }
 });
 if (import.meta.hot) import.meta.hot.dispose(() => { disposed = true; stop?.(); root.unmount(); });

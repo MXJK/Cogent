@@ -1,3 +1,4 @@
+import { t } from '../lib/locale';
 import { init } from '../runtime/bootstrap.js';
 import { apiClient } from '../runtime/http.js';
 import { state } from '../runtime/state.js';
@@ -14,7 +15,7 @@ export function startWorkbench(container: HTMLElement) {
     void init().catch((error: unknown) => {
       if (disposed) return;
       const region = document.getElementById('toast-region');
-      if (region) region.textContent = `工作台加载失败：${error instanceof Error ? error.message : String(error)}`;
+      if (region) region.textContent = t("工作台加载失败：{0}", error instanceof Error ? error.message : String(error));
     });
   };
   observer = new MutationObserver(start);

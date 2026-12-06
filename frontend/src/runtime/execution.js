@@ -1,34 +1,35 @@
+import { t } from '../lib/locale';
 import { managedSetInterval } from '../lib/resources';
 import { TERMINAL_RUN_STATUSES, responseTimers } from './config.js';
 import { escapeHtml, formatDuration, formatTokenCount, formatWorkDuration } from './format.js';
 
 export function humanizeAgentNode(value) {
   const labels = {
-    setup_workspace: "准备工作区",
-    load_project_instructions: "加载项目指令",
-    classify_request: "识别任务意图",
-    decide_context_source: "选择上下文来源",
-    retrieve_knowledge: "检索知识库",
-    retrieve_project_memory: "检索项目记忆",
-    plan_exploration: "规划仓库探索",
-    execute_exploration: "执行仓库探索",
-    assess_context: "评估上下文",
-    assemble_context: "装配上下文预算",
-    merge_evidence: "合并证据",
-    resolve_change_targets: "解析修改目标",
-    plan_tools: "规划工具调用",
-    review_tool_plan: "等待工具审批",
-    inspect_repository: "检查代码仓库",
-    execute_changes: "执行代码修改",
-    validate_changes: "验证代码修改",
-    review_repair_plan: "等待修复审批",
-    collect_artifacts: "汇总变更产物",
-    compose_answer: "生成最终回答",
-    compose_error_answer: "生成错误说明",
-    model_request: "请求模型",
-    stream_response: "流式生成回答",
+    setup_workspace: t("准备工作区"),
+    load_project_instructions: t("加载项目指令"),
+    classify_request: t("识别任务意图"),
+    decide_context_source: t("选择上下文来源"),
+    retrieve_knowledge: t("检索知识库"),
+    retrieve_project_memory: t("检索项目记忆"),
+    plan_exploration: t("规划仓库探索"),
+    execute_exploration: t("执行仓库探索"),
+    assess_context: t("评估上下文"),
+    assemble_context: t("装配上下文预算"),
+    merge_evidence: t("合并证据"),
+    resolve_change_targets: t("解析修改目标"),
+    plan_tools: t("规划工具调用"),
+    review_tool_plan: t("等待工具审批"),
+    inspect_repository: t("检查代码仓库"),
+    execute_changes: t("执行代码修改"),
+    validate_changes: t("验证代码修改"),
+    review_repair_plan: t("等待修复审批"),
+    collect_artifacts: t("汇总变更产物"),
+    compose_answer: t("生成最终回答"),
+    compose_error_answer: t("生成错误说明"),
+    model_request: t("请求模型"),
+    stream_response: t("流式生成回答"),
   };
-  return labels[value] || value || "准备执行";
+  return labels[value] || value || t("准备执行");
 }
 
 export function traceToolNames(trace, events = []) {
@@ -89,19 +90,19 @@ export const AGENT_CONTEXT_ACTIVITY_NODES = new Set([
 
 export function agentToolLabel(name) {
   const labels = {
-    "repo.read_file": "读取文件",
-    "repo.search_code": "搜索代码",
-    "repo.find_files": "查找文件",
-    "repo.list_files": "列出文件",
-    "sandbox.write_file": "写入文件",
-    "sandbox.apply_patch": "应用补丁",
-    "sandbox.run_command": "执行命令",
-    "sandbox.workspace_status": "查看工作区",
-    "sandbox.git_diff": "查看变更",
-    "run.read_artifact": "读取运行产物",
-    "agent.load_skill": "加载技能",
-    "agent.request_user_input": "请求用户输入",
-    "file_symbol_locator": "定位符号",
+    "repo.read_file": t("读取文件"),
+    "repo.search_code": t("搜索代码"),
+    "repo.find_files": t("查找文件"),
+    "repo.list_files": t("列出文件"),
+    "sandbox.write_file": t("写入文件"),
+    "sandbox.apply_patch": t("应用补丁"),
+    "sandbox.run_command": t("执行命令"),
+    "sandbox.workspace_status": t("查看工作区"),
+    "sandbox.git_diff": t("查看变更"),
+    "run.read_artifact": t("读取运行产物"),
+    "agent.load_skill": t("加载技能"),
+    "agent.request_user_input": t("请求用户输入"),
+    "file_symbol_locator": t("定位符号"),
   };
   return labels[name] || name;
 }
@@ -115,60 +116,60 @@ export function agentToolArgumentsText(name, args = {}) {
       const start = Number(args.start_line);
       const end = Number(args.end_line);
       if (start >= 1) {
-        parts.push(`第 ${start}–${end >= start ? end : "末"} 行`);
+        parts.push(t("第 {0}–{1} 行", start, end >= start ? end : t("末")));
       }
-      return parts.join(" · ") || "读取工作区文件";
+      return parts.join(" · ") || t("读取工作区文件");
     }
     case "repo.search_code": {
       const query = typeof args.query === "string" ? args.query : "";
       const parts = [];
       if (query) parts.push(`“${query}”`);
-      if (path && path !== ".") parts.push(`在 ${path}`);
-      return parts.join(" ") || "搜索代码";
+      if (path && path !== ".") parts.push(t("在 {0}", path));
+      return parts.join(" ") || t("搜索代码");
     }
     case "repo.find_files": {
       const query = typeof args.query === "string" ? args.query : "";
       const parts = [];
       if (query) parts.push(`“${query}”`);
-      if (path && path !== ".") parts.push(`在 ${path}`);
-      return parts.join(" ") || "查找文件";
+      if (path && path !== ".") parts.push(t("在 {0}", path));
+      return parts.join(" ") || t("查找文件");
     }
     case "repo.list_files":
-      return path && path !== "." ? `目录 ${path}` : "列出工作区文件";
+      return path && path !== "." ? t("目录 {0}", path) : t("列出工作区文件");
     case "sandbox.run_command": {
       const command = typeof args.command === "string"
         ? args.command
         : Array.isArray(args.command)
         ? args.command.join(" ")
         : "";
-      return command || "运行命令";
+      return command || t("运行命令");
     }
     case "sandbox.write_file":
-      return path || "写入工作区文件";
+      return path || t("写入工作区文件");
     case "sandbox.apply_patch": {
       const patch = typeof args.patch === "string" ? args.patch : "";
       const first = patch.split("\n").map((line) => line.trim()).find(Boolean) || "";
-      return first || "应用补丁";
+      return first || t("应用补丁");
     }
     case "sandbox.git_diff":
-      return "生成变更差异";
+      return t("生成变更差异");
     case "sandbox.workspace_status":
-      return "查看工作区状态";
+      return t("查看工作区状态");
     case "run.read_artifact": {
       const id = typeof args.artifact_id === "string" ? args.artifact_id : "";
-      return id ? `产物 ${id.slice(0, 24)}` : "读取运行产物";
+      return id ? t("产物 {0}", id.slice(0, 24)) : t("读取运行产物");
     }
     case "agent.load_skill": {
       const skillName = typeof args.name === "string" ? args.name : "";
-      return skillName || "加载技能";
+      return skillName || t("加载技能");
     }
     case "agent.request_user_input": {
       const question = typeof args.question === "string" ? args.question : "";
-      return question || "请求用户输入";
+      return question || t("请求用户输入");
     }
     case "file_symbol_locator": {
       const query = typeof args.query === "string" ? args.query : "";
-      return query || "定位符号";
+      return query || t("定位符号");
     }
     default: {
       const entries = Object.entries(args || {}).filter(
@@ -205,66 +206,66 @@ export function agentToolResultText(name, output = {}) {
       case "repo.read_file": {
         const parts = [];
         if (result.path) parts.push(result.path);
-        if (Number.isFinite(Number(result.chars))) parts.push(`${result.chars} 字符`);
-        if (result.truncated) parts.push("已截断");
-        return (parts.join(" · ") || "已读取文件") + tail;
+        if (Number.isFinite(Number(result.chars))) parts.push(t("{0} 字符", result.chars));
+        if (result.truncated) parts.push(t("已截断"));
+        return (parts.join(" · ") || t("已读取文件")) + tail;
       }
       case "repo.search_code": {
         const parts = [];
         if (result.query) parts.push(`“${result.query}”`);
-        if (Number.isFinite(Number(result.count))) parts.push(`${result.count} 处匹配`);
-        return (parts.join(" · ") || "搜索完成") + tail;
+        if (Number.isFinite(Number(result.count))) parts.push(t("{0} 处匹配", result.count));
+        return (parts.join(" · ") || t("搜索完成")) + tail;
       }
       case "repo.find_files": {
         const parts = [];
         if (result.query) parts.push(`“${result.query}”`);
-        if (Number.isFinite(Number(result.count))) parts.push(`${result.count} 个文件`);
-        return (parts.join(" · ") || "查找完成") + tail;
+        if (Number.isFinite(Number(result.count))) parts.push(t("{0} 个文件", result.count));
+        return (parts.join(" · ") || t("查找完成")) + tail;
       }
       case "repo.list_files": {
         const parts = [];
         if (result.path) parts.push(result.path);
-        if (Number.isFinite(Number(result.count))) parts.push(`${result.count} 个文件`);
-        return (parts.join(" · ") || "列出完成") + tail;
+        if (Number.isFinite(Number(result.count))) parts.push(t("{0} 个文件", result.count));
+        return (parts.join(" · ") || t("列出完成")) + tail;
       }
       case "sandbox.run_command": {
         const command = Array.isArray(result.command)
           ? result.command.join(" ")
           : result.command || "";
-        const exitCode = result.exit_code !== undefined ? `退出码 ${result.exit_code}` : "";
-        const timedOut = result.timed_out ? "超时" : "";
-        return [command, exitCode, timedOut].filter(Boolean).join(" · ") + tail || "命令已执行" + tail;
+        const exitCode = result.exit_code !== undefined ? t("退出码 {0}", result.exit_code) : "";
+        const timedOut = result.timed_out ? t("超时") : "";
+        return [command, exitCode, timedOut].filter(Boolean).join(" · ") + tail || t("命令已执行") + tail;
       }
       case "sandbox.write_file": {
         const parts = [];
         if (result.path) parts.push(result.path);
-        if (Number.isFinite(Number(result.bytes))) parts.push(`${result.bytes} 字节`);
-        return (parts.join(" · ") || "已写入文件") + tail;
+        if (Number.isFinite(Number(result.bytes))) parts.push(t("{0} 字节", result.bytes));
+        return (parts.join(" · ") || t("已写入文件")) + tail;
       }
       case "sandbox.apply_patch": {
         const changed = Array.isArray(result.changed_files) ? result.changed_files.length : 0;
-        return (changed ? `修改 ${changed} 个文件` : "已应用补丁") + tail;
+        return (changed ? t("修改 {0} 个文件", changed) : t("已应用补丁")) + tail;
       }
       case "sandbox.git_diff": {
         const changed = Array.isArray(result.changed_files) ? result.changed_files.length : 0;
-        return (changed ? `${changed} 个文件变更` : "变更差异已生成") + tail;
+        return (changed ? t("{0} 个文件变更", changed) : t("变更差异已生成")) + tail;
       }
       case "sandbox.workspace_status": {
         const changed = Array.isArray(result.changed_files) ? result.changed_files.length : 0;
-        return (changed ? `${changed} 个文件已变更` : "工作区状态已查看") + tail;
+        return (changed ? t("{0} 个文件已变更", changed) : t("工作区状态已查看")) + tail;
       }
       case "run.read_artifact": {
         const returned = Number(result.returned_chars);
         const total = Number(result.total_chars);
         const chars = Number.isFinite(total)
-          ? `${Number.isFinite(returned) ? returned : total} / ${total} 字符`
-          : `${Number.isFinite(returned) ? returned : ""} 字符`;
-        return `读取产物 · ${chars}` + tail;
+          ? t("{0} / {1} 字符", Number.isFinite(returned) ? returned : total, total)
+          : t("{0} 字符", Number.isFinite(returned) ? returned : "");
+        return t("读取产物 · {0}", chars) + tail;
       }
       case "agent.load_skill":
-        return `已加载 ${result.name || ""}` + tail;
+        return t("已加载 {0}", result.name || "") + tail;
       case "agent.request_user_input":
-        return (typeof result.answer === "string" ? `已回答：${result.answer}` : "已提问") + tail;
+        return (typeof result.answer === "string" ? t("已回答：{0}", result.answer) : t("已提问")) + tail;
       default: {
         const entries = Object.entries(result).filter(([key, value]) => {
           if ([
@@ -287,23 +288,23 @@ export function agentToolResultText(name, output = {}) {
         const rendered = entries.slice(0, 2).map(([key, value]) => (
           Array.isArray(value) ? `${key}: ${value.join(", ")}` : `${key}: ${value}`
         ));
-        return (rendered.join(" · ") || "已完成") + tail;
+        return (rendered.join(" · ") || t("已完成")) + tail;
       }
     }
   }
-  return [duration, output.summary || ""].filter(Boolean).join(" · ") || "工具已返回结果";
+  return [duration, output.summary || ""].filter(Boolean).join(" · ") || t("工具已返回结果");
 }
 
 export function agentContextInjectionTitle(node) {
   const titles = {
-    load_project_instructions: "注入项目指令",
-    classify_request: "识别任务意图",
-    decide_context_source: "选择上下文来源",
-    retrieve_knowledge: "注入知识库证据",
-    retrieve_project_memory: "注入项目记忆",
-    assess_context: "装配上下文",
-    merge_evidence: "合并上下文证据",
-    resolve_change_targets: "解析修改目标",
+    load_project_instructions: t("注入项目指令"),
+    classify_request: t("识别任务意图"),
+    decide_context_source: t("选择上下文来源"),
+    retrieve_knowledge: t("注入知识库证据"),
+    retrieve_project_memory: t("注入项目记忆"),
+    assess_context: t("装配上下文"),
+    merge_evidence: t("合并上下文证据"),
+    resolve_change_targets: t("解析修改目标"),
   };
   return titles[node] || humanizeAgentNode(node);
 }
@@ -314,30 +315,30 @@ export function agentContextInjectionSummary(node, output = {}) {
       const files = Array.isArray(output.files) ? output.files : [];
       const parts = [];
       if (files.length) {
-        parts.push(`${files.length} 份项目指令`);
+        parts.push(t("{0} 份项目指令", files.length));
         parts.push(
-          files.slice(0, 3).join("、") + (files.length > 3 ? ` 等 ${files.length} 个` : ""),
+          files.slice(0, 3).join("、") + (files.length > 3 ? (" " + t("等 {0} 个", files.length)) : ""),
         );
       } else {
-        parts.push("未加载项目指令");
+        parts.push(t("未加载项目指令"));
       }
-      if (Number.isFinite(Number(output.chars))) parts.push(`${output.chars} 字符`);
+      if (Number.isFinite(Number(output.chars))) parts.push(t("{0} 字符", output.chars));
       return parts.join(" · ");
     }
     case "classify_request": {
       const parts = [];
-      if (output.intent) parts.push(`意图 ${output.intent}`);
-      if (output.proposed_context_route) parts.push(`路由 ${output.proposed_context_route}`);
-      return parts.join(" · ") || "识别任务意图";
+      if (output.intent) parts.push(t("意图 {0}", output.intent));
+      if (output.proposed_context_route) parts.push(t("路由 {0}", output.proposed_context_route));
+      return parts.join(" · ") || t("识别任务意图");
     }
     case "decide_context_source": {
       const parts = [];
-      if (output.context_route) parts.push(`路由 ${output.context_route}`);
+      if (output.context_route) parts.push(t("路由 {0}", output.context_route));
       const selected = Array.isArray(output.selected_knowledge_base_ids)
         ? output.selected_knowledge_base_ids
         : [];
-      if (selected.length) parts.push(`知识库 ${selected.join("、")}`);
-      return parts.join(" · ") || "选择上下文来源";
+      if (selected.length) parts.push(t("知识库 {0}", selected.join("、")));
+      return parts.join(" · ") || t("选择上下文来源");
     }
     case "retrieve_knowledge": {
       const count = Number(output.source_count);
@@ -346,32 +347,32 @@ export function agentContextInjectionSummary(node, output = {}) {
         : {};
       const parts = [];
       if (Number.isFinite(count)) {
-        parts.push(count ? `${count} 条知识库证据` : "未检索到知识库证据");
+        parts.push(count ? t("{0} 条知识库证据", count) : t("未检索到知识库证据"));
       }
-      const hitParts = Object.entries(hits).map(([kb, n]) => `${kb}：${n} 条`);
+      const hitParts = Object.entries(hits).map(([kb, n]) => t("{0}：{1} 条", kb, n));
       if (hitParts.length) parts.push(hitParts.join("，"));
-      return parts.join(" · ") || "检索知识库";
+      return parts.join(" · ") || t("检索知识库");
     }
     case "retrieve_project_memory": {
       const count = Number(output.source_count);
-      if (Number.isFinite(count)) return count ? `${count} 条项目记忆` : "未检索到项目记忆";
-      return "检索项目记忆";
+      if (Number.isFinite(count)) return count ? t("{0} 条项目记忆", count) : t("未检索到项目记忆");
+      return t("检索项目记忆");
     }
     case "assess_context": {
       const parts = [];
       if (Number.isFinite(Number(output.file_count))) {
-        parts.push(`${output.file_count} 个文件纳入上下文`);
+        parts.push(t("{0} 个文件纳入上下文", output.file_count));
       }
-      if (Number.isFinite(Number(output.chars))) parts.push(`${output.chars} 字符`);
-      if (output.budget_exhausted) parts.push("预算已用尽");
-      return parts.join(" · ") || "评估上下文";
+      if (Number.isFinite(Number(output.chars))) parts.push(t("{0} 字符", output.chars));
+      if (output.budget_exhausted) parts.push(t("预算已用尽"));
+      return parts.join(" · ") || t("评估上下文");
     }
     case "merge_evidence": {
       const parts = [];
-      if (output.repo_source_count) parts.push(`工作区 ${output.repo_source_count} 份`);
-      if (output.knowledge_source_count) parts.push(`知识库 ${output.knowledge_source_count} 份`);
-      if (output.memory_source_count) parts.push(`记忆 ${output.memory_source_count} 份`);
-      return parts.length ? `合并证据：${parts.join("、")}` : "合并证据";
+      if (output.repo_source_count) parts.push(t("工作区 {0} 份", output.repo_source_count));
+      if (output.knowledge_source_count) parts.push(t("知识库 {0} 份", output.knowledge_source_count));
+      if (output.memory_source_count) parts.push(t("记忆 {0} 份", output.memory_source_count));
+      return parts.length ? t("合并证据：{0}", parts.join("、")) : t("合并证据");
     }
     case "resolve_change_targets": {
       const candidates = Array.isArray(output.candidate_paths)
@@ -381,7 +382,7 @@ export function agentContextInjectionSummary(node, output = {}) {
         ? output.resolved_targets
         : [];
       const status = output.status || "unresolved";
-      return `目标${status} · ${candidates.length} 个候选 · ${targets.length} 个已解析`;
+      return t("目标{0} · {1} 个候选 · {2} 个已解析", status, candidates.length, targets.length);
     }
     default:
       return output.summary || "";
@@ -390,26 +391,26 @@ export function agentContextInjectionSummary(node, output = {}) {
 
 export function agentContextStageSummary(output = {}) {
   const labels = {
-    result_externalized: "大结果已外置",
-    snip: "已清理远古上下文",
-    micro_compact: "已执行 Micro-Compact",
-    auto_compact: "已自动压缩上下文",
-    compaction_fallback: "已执行确定性压缩兜底",
-    compaction_failed: "模型压缩失败，已安全降级",
+    result_externalized: t("大结果已外置"),
+    snip: t("已清理远古上下文"),
+    micro_compact: t("已执行 Micro-Compact"),
+    auto_compact: t("已自动压缩上下文"),
+    compaction_fallback: t("已执行确定性压缩兜底"),
+    compaction_failed: t("模型压缩失败，已安全降级"),
   };
   const parts = [];
   if (output.stage) parts.push(labels[output.stage] || String(output.stage));
   const metrics = [];
-  if (output.evicted) metrics.push(`驱逐 ${output.evicted}`);
-  if (output.compacted) metrics.push(`压缩 ${output.compacted}`);
-  if (output.dropped) metrics.push(`丢弃 ${output.dropped}`);
-  if (output.truncated) metrics.push(`截断 ${output.truncated}`);
+  if (output.evicted) metrics.push(t("驱逐 {0}", output.evicted));
+  if (output.compacted) metrics.push(t("压缩 {0}", output.compacted));
+  if (output.dropped) metrics.push(t("丢弃 {0}", output.dropped));
+  if (output.truncated) metrics.push(t("截断 {0}", output.truncated));
   if (metrics.length) parts.push(metrics.join("、"));
   if (Number.isFinite(Number(output.block_count)) && Number(output.block_count) > 0) {
-    parts.push(`${output.block_count} 个块`);
+    parts.push(t("{0} 个块", output.block_count));
   }
   if (Number.isFinite(Number(output.reclaimed_tokens)) && Number(output.reclaimed_tokens) > 0) {
-    parts.push(`释放约 ${formatTokenCount(output.reclaimed_tokens)} Token`);
+    parts.push(t("释放约 {0} Token", formatTokenCount(output.reclaimed_tokens)));
   }
   if (
     Number.isFinite(Number(output.before_tokens))
@@ -425,7 +426,7 @@ export function agentContextStageSummary(output = {}) {
         : `≈ ${formatTokenCount(output.estimated_tokens)} tokens`,
     );
   }
-  return parts.join(" · ") || "上下文已调整";
+  return parts.join(" · ") || t("上下文已调整");
 }
 
 export function agentActivityEventKey(event) {
@@ -502,17 +503,17 @@ export function executionActiveActivitySequence(events, status = "running") {
 
 export function executionActivityTitle(event) {
   const output = event.output || {};
-  if (event.type === "node_started") return `正在${humanizeAgentNode(event.node)}`;
+  if (event.type === "node_started") return t("正在{0}", humanizeAgentNode(event.node));
   if (event.type === "node_completed") return agentContextInjectionTitle(event.node);
-  if (event.type === "reasoning_summary") return "阶段思路";
+  if (event.type === "reasoning_summary") return t("阶段思路");
   if (["tool_selected", "tool_started"].includes(event.type)) {
-    return `调用工具 · ${agentToolLabel(output.name)}`;
+    return t("调用工具 · {0}", agentToolLabel(output.name));
   }
-  if (event.type === "tool_result") return `工具完成 · ${agentToolLabel(output.name)}`;
-  if (event.type === "tool_error") return `工具失败 · ${agentToolLabel(output.name)}`;
-  if (event.type === "context") return "压缩上下文";
-  if (event.type === "answer_completed") return "回答生成完成";
-  return event.type || "实时活动";
+  if (event.type === "tool_result") return t("工具完成 · {0}", agentToolLabel(output.name));
+  if (event.type === "tool_error") return t("工具失败 · {0}", agentToolLabel(output.name));
+  if (event.type === "context") return t("压缩上下文");
+  if (event.type === "answer_completed") return t("回答生成完成");
+  return event.type || t("实时活动");
 }
 
 export function executionActivitySummary(event) {
@@ -535,17 +536,17 @@ export function executionActivitySummary(event) {
 export function executionProcessPresentation(status) {
   const normalized = status === "done" ? "completed" : status;
   const presentations = {
-    completed: { title: "已工作", tone: "status-complete", stepState: "complete" },
-    partial: { title: "部分完成", tone: "status-attention", stepState: "attention" },
-    blocked: { title: "工作受阻", tone: "status-attention", stepState: "attention" },
-    waiting_approval: { title: "等待审批", tone: "status-attention", stepState: "attention" },
-    waiting_input: { title: "等待补充", tone: "status-attention", stepState: "attention" },
-    paused: { title: "已暂停", tone: "status-attention", stepState: "attention" },
-    failed: { title: "工作中断", tone: "status-failed", stepState: "failed" },
-    cancelled: { title: "已停止", tone: "status-cancelled", stepState: "cancelled" },
+    completed: { title: t("已工作"), tone: "status-complete", stepState: "complete" },
+    partial: { title: t("部分完成"), tone: "status-attention", stepState: "attention" },
+    blocked: { title: t("工作受阻"), tone: "status-attention", stepState: "attention" },
+    waiting_approval: { title: t("等待审批"), tone: "status-attention", stepState: "attention" },
+    waiting_input: { title: t("等待补充"), tone: "status-attention", stepState: "attention" },
+    paused: { title: t("已暂停"), tone: "status-attention", stepState: "attention" },
+    failed: { title: t("工作中断"), tone: "status-failed", stepState: "failed" },
+    cancelled: { title: t("已停止"), tone: "status-cancelled", stepState: "cancelled" },
   };
   return presentations[normalized] || {
-    title: "正在工作",
+    title: t("正在工作"),
     tone: "status-running",
     stepState: "current",
   };
@@ -557,12 +558,12 @@ export function executionStepState(index, length, presentation) {
 
 export function executionStepStateLabel(value) {
   return {
-    complete: "已完成",
-    current: "当前步骤",
-    attention: "等待继续",
-    failed: "失败",
-    cancelled: "已停止",
-  }[value] || "执行步骤";
+    complete: t("已完成"),
+    current: t("当前步骤"),
+    attention: t("等待继续"),
+    failed: t("失败"),
+    cancelled: t("已停止"),
+  }[value] || t("执行步骤");
 }
 
 export function ensureExecutionProcess(contentNode) {
@@ -578,10 +579,10 @@ export function ensureExecutionProcess(contentNode) {
           <span class="execution-indicator" aria-hidden="true"></span>
           <span class="execution-summary-copy">
             <span class="execution-summary-line">
-              <strong class="execution-title">正在工作</strong>
-              <span class="execution-duration">不到 1 秒</span>
+              <strong class="execution-title">${t("正在工作")}</strong>
+              <span class="execution-duration">${t("不到 1 秒")}</span>
             </span>
-            <span class="execution-summary-text" role="status" aria-live="polite" aria-atomic="true">准备执行…</span>
+            <span class="execution-summary-text" role="status" aria-live="polite" aria-atomic="true">${t("准备执行…")}</span>
           </span>
         </span>
         <span class="execution-chevron" aria-hidden="true"></span>
@@ -589,7 +590,7 @@ export function ensureExecutionProcess(contentNode) {
       <div class="execution-body">
         <ol class="execution-steps"></ol>
         <section class="execution-live-events" hidden>
-          <span class="execution-live-events-label">实时活动</span>
+          <span class="execution-live-events-label">${t("实时活动")}</span>
           <ol></ol>
         </section>
         <p class="execution-live-announcer sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
@@ -627,7 +628,7 @@ export function renderExecutionProcess(
     : [{
         step: 1,
         node: fallbackNode || "model_request",
-        summary: fallbackSummary || "正在建立请求并等待响应。",
+        summary: fallbackSummary || t("正在建立请求并等待响应。"),
         output: {},
       }];
   details.classList.remove(
@@ -654,10 +655,10 @@ export function renderExecutionProcess(
   }
   details.querySelector(".execution-title").textContent = presentation.title;
   const terminalSummary = activityOnly
-    ? `${activities.length} 条实时活动`
+    ? t("{0} 条实时活动", activities.length)
     : steps.length
-    ? `${steps.length} 个步骤${tools.length ? ` · ${tools.length} 个工具` : ""}`
-    : "没有阶段详情";
+    ? (t("{0} 个步骤{1}", steps.length, tools.length ? (" " + t("· {0} 个工具", tools.length)) : ""))
+    : t("没有阶段详情");
   const latestStep = steps.at(-1);
   const latestActivity = activities.at(-1);
   details.querySelector(".execution-summary-text").textContent = activityOnly
@@ -668,8 +669,8 @@ export function renderExecutionProcess(
     ? presentation.stepState === "complete"
       ? terminalSummary
       : `${latestStep ? humanizeAgentNode(latestStep.node) : terminalSummary}${
-          steps.length ? ` · ${steps.length} 个步骤` : ""
-        }${tools.length ? ` · ${tools.length} 个工具` : ""}`
+          steps.length ? (" " + t("· {0} 个步骤", steps.length)) : ""
+        }${tools.length ? (" " + t("· {0} 个工具", tools.length)) : ""}`
     : humanizeAgentNode(latestStep?.node);
   details.querySelector(".execution-duration").textContent = formatWorkDuration(displayedElapsedMs);
   const stepList = details.querySelector(".execution-steps");
@@ -692,7 +693,7 @@ export function renderExecutionProcess(
     .join("");
   if (!activityOnly && !steps.length) {
     stepList.innerHTML =
-      '<li class="execution-step-empty">本次运行没有返回可解释的阶段详情。</li>';
+      `<li class="execution-step-empty">${t("本次运行没有返回可解释的阶段详情。")}</li>`;
   }
   const activityList = details.querySelector(".execution-live-events");
   activityList.hidden = activities.length === 0 && !activityOnly;
@@ -722,7 +723,7 @@ export function renderExecutionProcess(
       </div>
     </li>
   `;
-    }).join("") : '<li class="empty"><p>等待首个实时活动…</p></li>';
+    }).join("") : `<li class="empty"><p>${t("等待首个实时活动…")}</p></li>`;
   }
   const announcer = details.querySelector(".execution-live-announcer");
   const activitySequence = String(latestActivity?.sequence || "");
@@ -735,7 +736,7 @@ export function renderExecutionProcess(
   const toolList = details.querySelector(".execution-tools");
   toolList.hidden = activityOnly || tools.length === 0;
   toolList.innerHTML = !activityOnly && tools.length
-    ? `<span class="execution-tools-label"><svg class="app-icon" aria-hidden="true"><use href="#icon-network"></use></svg><span>相关工具</span></span><span class="execution-tool-list">${tools
+    ? `<span class="execution-tools-label"><svg class="app-icon" aria-hidden="true"><use href="#icon-network"></use></svg><span>${t("相关工具")}</span></span><span class="execution-tool-list">${tools
         .map((name) => `<code>${escapeHtml(name)}</code>`)
         .join("")}</span>`
     : "";
@@ -774,74 +775,74 @@ export function renderResponseMetrics(contentNode, metrics) {
   }
   const values = [];
   if (metrics.elapsed_ms !== undefined) {
-    values.push(["耗时", formatDuration(metrics.elapsed_ms)]);
+    values.push([t("耗时"), formatDuration(metrics.elapsed_ms)]);
   }
   if (metrics.input_tokens !== undefined) {
-    values.push(["累计输入", `${formatTokenCount(metrics.input_tokens)} tokens`]);
+    values.push([t("累计输入"), `${formatTokenCount(metrics.input_tokens)} tokens`]);
   }
   if (metrics.cached_input_tokens !== undefined && metrics.cached_input_tokens !== null) {
-    values.push(["缓存命中输入（仍计入累计）", `${formatTokenCount(metrics.cached_input_tokens)} tokens`]);
+    values.push([t("缓存命中输入（仍计入累计）"), `${formatTokenCount(metrics.cached_input_tokens)} tokens`]);
   }
   if (metrics.uncached_input_tokens !== undefined && metrics.uncached_input_tokens !== null) {
-    values.push(["未缓存输入", `${formatTokenCount(metrics.uncached_input_tokens)} tokens`]);
+    values.push([t("未缓存输入"), `${formatTokenCount(metrics.uncached_input_tokens)} tokens`]);
   }
   if (metrics.cache_write_tokens !== undefined && metrics.cache_write_tokens !== null) {
-    values.push(["缓存写入", `${formatTokenCount(metrics.cache_write_tokens)} tokens`]);
+    values.push([t("缓存写入"), `${formatTokenCount(metrics.cache_write_tokens)} tokens`]);
   }
   if (metrics.prompt_cache_hit_ratio !== undefined && metrics.prompt_cache_hit_ratio !== null) {
-    values.push(["缓存命中率", `${(metrics.prompt_cache_hit_ratio * 100).toFixed(1)}%`]);
+    values.push([t("缓存命中率"), `${(metrics.prompt_cache_hit_ratio * 100).toFixed(1)}%`]);
   }
   if (metrics.retained_context_tokens_estimate !== undefined) {
-    values.push(["当前保留上下文（估算）", `≈ ${formatTokenCount(metrics.retained_context_tokens_estimate)} tokens`]);
+    values.push([t("当前保留上下文（估算）"), `≈ ${formatTokenCount(metrics.retained_context_tokens_estimate)} tokens`]);
   }
   if (metrics.stable_prefix_tokens !== undefined) {
-    values.push(["稳定指令前缀（估算）", `≈ ${formatTokenCount(metrics.stable_prefix_tokens)} tokens`]);
+    values.push([t("稳定指令前缀（估算）"), `≈ ${formatTokenCount(metrics.stable_prefix_tokens)} tokens`]);
   }
   if (metrics.tool_schema_tokens !== undefined) {
-    values.push(["工具定义（估算）", `≈ ${formatTokenCount(metrics.tool_schema_tokens)} tokens`]);
+    values.push([t("工具定义（估算）"), `≈ ${formatTokenCount(metrics.tool_schema_tokens)} tokens`]);
   }
   if (metrics.visible_tool_count !== undefined) {
-    values.push(["模型可见工具", formatTokenCount(metrics.visible_tool_count)]);
+    values.push([t("模型可见工具"), formatTokenCount(metrics.visible_tool_count)]);
   }
   if (metrics.provider || metrics.model) {
     values.push(["Provider / Model", [metrics.provider, metrics.model].filter(Boolean).join(" / ")]);
   }
   if (metrics.cache_capability) {
     const cacheCapabilityLabels = {
-      unsupported: "不支持 / 未报告",
-      implicit_kv: "隐式 KV Cache",
-      explicit_key: "显式 Cache Key",
-      "explicit_key+breakpoint": "Cache Key + 显式断点",
-      explicit_breakpoint: "显式缓存断点",
-      mixed: "混合能力",
+      unsupported: t("不支持 / 未报告"),
+      implicit_kv: t("隐式 KV Cache"),
+      explicit_key: t("显式 Cache Key"),
+      "explicit_key+breakpoint": (t("Cache Key + 显式断点")),
+      explicit_breakpoint: t("显式缓存断点"),
+      mixed: t("混合能力"),
     };
-    values.push(["缓存能力", cacheCapabilityLabels[metrics.cache_capability] || metrics.cache_capability]);
+    values.push([t("缓存能力"), cacheCapabilityLabels[metrics.cache_capability] || metrics.cache_capability]);
   }
   if (metrics.output_tokens !== undefined) {
-    values.push(["输出", `${formatTokenCount(metrics.output_tokens)} tokens`]);
+    values.push([t("输出"), `${formatTokenCount(metrics.output_tokens)} tokens`]);
   }
   if (metrics.thoughts_tokens) {
-    values.push(["思考", `${formatTokenCount(metrics.thoughts_tokens)} tokens`]);
+    values.push([t("思考"), `${formatTokenCount(metrics.thoughts_tokens)} tokens`]);
   }
   if (metrics.total_tokens !== undefined) {
-    values.push(["Provider 合计", `${formatTokenCount(metrics.total_tokens)} tokens`]);
+    values.push([t("Provider 合计"), `${formatTokenCount(metrics.total_tokens)} tokens`]);
   }
   if (metrics.node_count !== undefined) {
-    values.push(["过程记录", formatTokenCount(metrics.node_count)]);
+    values.push([t("过程记录"), formatTokenCount(metrics.node_count)]);
   }
   if (metrics.tool_call_count !== undefined) {
-    values.push(["工具", formatTokenCount(metrics.tool_call_count)]);
+    values.push([t("工具"), formatTokenCount(metrics.tool_call_count)]);
   }
   if (metrics.model_request_count !== undefined) {
-    values.push(["模型请求", formatTokenCount(metrics.model_request_count)]);
+    values.push([t("模型请求"), formatTokenCount(metrics.model_request_count)]);
   }
   if (metrics.model_retry_count !== undefined) {
-    values.push(["模型重试", formatTokenCount(metrics.model_retry_count)]);
+    values.push([t("模型重试"), formatTokenCount(metrics.model_retry_count)]);
   }
   if (metrics.retry_count !== undefined) {
-    values.push(["总重试", formatTokenCount(metrics.retry_count)]);
+    values.push([t("总重试"), formatTokenCount(metrics.retry_count)]);
   }
-  footer.innerHTML = '<summary>用量与运行统计</summary>' + values
+  footer.innerHTML = `<summary>${t("用量与运行统计")}</summary>` + values
     .map(([label, value]) => `<span><small>${escapeHtml(label)}</small>${escapeHtml(value)}</span>`)
     .join("");
   footer.hidden = values.length === 0;

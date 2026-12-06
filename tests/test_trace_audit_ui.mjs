@@ -1,4 +1,4 @@
-import { readRuntimeSource } from "./frontend_runtime_source.mjs";
+import { readLocaleSource, readRuntimeSource } from "./frontend_runtime_source.mjs";
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -33,6 +33,7 @@ function harness() {
     humanizeStatus: String, formatDuration: String, formatTokenCount: String,
     humanizeError: String, iconMarkup: () => '', window: {clearTimeout() {}},
   });
+  vm.runInContext(readLocaleSource(), context);
   vm.runInContext(source.slice(source.indexOf('function auditEventMatches('), source.indexOf('const apiClient =')), context);
   context.renderAuditRuns = () => {};
   context.renderAuditDetail = () => context.renderAuditTimeline();

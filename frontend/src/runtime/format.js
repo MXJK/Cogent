@@ -1,12 +1,13 @@
+import { locale, t } from '../lib/locale';
 import { formatInputCountMethod } from './workspaces.js';
 
 export const $ = (id) => document.getElementById(id);
 
 export const PERMISSION_MODE_HINTS = {
-  default: "只读自动执行；写入和命令逐次确认",
-  acceptEdits: "只读和文件编辑自动执行；命令逐次确认",
-  plan: "只读规划；仅计划文件自动写入，其他写入和命令需确认",
-  bypassPermissions: "允许的读写和命令跳过普通确认；硬性安全边界仍生效",
+  default: t("只读自动执行；写入和命令逐次确认"),
+  acceptEdits: t("只读和文件编辑自动执行；命令逐次确认"),
+  plan: t("只读规划；仅计划文件自动写入，其他写入和命令需确认"),
+  bypassPermissions: t("允许的读写和命令跳过普通确认；硬性安全边界仍生效"),
 };
 
 export function iconMarkup(name) {
@@ -122,13 +123,13 @@ export function optionalModelFields() {
 
 export function formatDate(value) {
   if (!value) {
-    return "未知时间";
+    return t("未知时间");
   }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
     return String(value);
   }
-  return date.toLocaleString("zh-CN", {
+  return date.toLocaleString(locale, {
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
@@ -147,22 +148,22 @@ export function formatDuration(value) {
 export function formatWorkDuration(value) {
   const seconds = Math.max(0, Math.floor(Number(value || 0) / 1000));
   if (seconds < 1) {
-    return "不到 1 秒";
+    return t("不到 1 秒");
   }
   if (seconds < 60) {
-    return `${seconds} 秒`;
+    return t("{0} 秒", seconds);
   }
   const minutes = Math.floor(seconds / 60);
   const remainder = seconds % 60;
-  return `${minutes} 分${remainder ? ` ${remainder} 秒` : ""}`;
+  return (t("{0} 分{1}", minutes, remainder ? (" " + t("{0} 秒", remainder)) : ""));
 }
 
 export function formatTokenCount(value) {
-  return new Intl.NumberFormat("zh-CN").format(Number(value || 0));
+  return new Intl.NumberFormat(locale).format(Number(value || 0));
 }
 
 export function formatCompactTokenCount(value) {
-  return new Intl.NumberFormat("zh-CN", {
+  return new Intl.NumberFormat(locale, {
     notation: "compact",
     maximumFractionDigits: 1,
   }).format(Math.max(0, Number(value || 0)));
@@ -173,7 +174,7 @@ export function formatTokenPercentage(value) {
   if (normalized > 0 && normalized < 0.0001) {
     return "<0.01%";
   }
-  return new Intl.NumberFormat("zh-CN", {
+  return new Intl.NumberFormat(locale, {
     style: "percent",
     maximumFractionDigits: 2,
   }).format(normalized);
@@ -226,13 +227,13 @@ export function contextRingCenterLabel(ratio, hasBudget) {
 export function composerContextUsagePresentation(usage) {
   if (!usage) {
     return {
-      kicker: "本会话累计 Token",
-      label: "等待首轮请求",
-      compactLabel: "等待首轮请求",
+      kicker: t("本会话累计 Token"),
+      label: t("等待首轮请求"),
+      compactLabel: t("等待首轮请求"),
       percentageLabel: "–",
       meterPercent: 0,
       tone: null,
-      description: "发起模型请求后显示最近一次实际 Prompt 输入和会话累计消耗",
+      description: t("发起模型请求后显示最近一次实际 Prompt 输入和会话累计消耗"),
       ringPercent: 0,
       ringLabel: "–",
       percentage: null,
@@ -268,40 +269,40 @@ export function composerContextUsagePresentation(usage) {
     : "";
   const countMethod = latestPrompt?.input_count_method || "";
   const promptDescription = latestPrompt
-    ? `最近一次前台模型请求${promptIdentity ? `（${promptIdentity}）` : ""}记录输入 ${formatTokenCount(promptInput)} tokens${countMethod ? `，计数方式：${formatInputCountMethod(countMethod)}` : ""}`
-    : "尚无 Agent、Chat 或 RAG Ask 的模型请求记录";
+    ? t("最近一次前台模型请求{0}记录输入 {1} tokens{2}", promptIdentity ? `（${promptIdentity}）` : "", formatTokenCount(promptInput), countMethod ? t("，计数方式：{0}", formatInputCountMethod(countMethod)) : "")
+    : t("尚无 Agent、Chat 或 RAG Ask 的模型请求记录");
   const windowDescription = comparableWindow
-    ? `该请求模型的完整上下文窗口为 ${formatTokenCount(contextWindow)} tokens（占用 ${percentage}）`
+    ? t("该请求模型的完整上下文窗口为 {0} tokens（占用 {1}）", formatTokenCount(contextWindow), percentage)
     : contextWindow > 0
-      ? "最近请求与上下文窗口的 Provider/Model 不一致，因此不显示不可比的占用百分比"
-      : "当前未解析到可比较的模型上下文窗口";
+      ? t("最近请求与上下文窗口的 Provider/Model 不一致，因此不显示不可比的占用百分比")
+      : t("当前未解析到可比较的模型上下文窗口");
   const inputBudgetDescription = inputBudget > 0
     ? inputBudgetExceeded
-      ? `平台输入预算为 ${formatTokenCount(inputBudget)} tokens，本次超出 ${formatTokenCount(promptInput - inputBudget)} tokens`
-      : `平台输入预算为 ${formatTokenCount(inputBudget)} tokens`
-    : "当前未解析到平台输入预算";
+      ? t("平台输入预算为 {0} tokens，本次超出 {1} tokens", formatTokenCount(inputBudget), formatTokenCount(promptInput - inputBudget))
+      : t("平台输入预算为 {0} tokens", formatTokenCount(inputBudget))
+    : t("当前未解析到平台输入预算");
   return {
-    kicker: `本会话累计 ${formatTokenCount(total)} tokens`,
+    kicker: t("本会话累计 {0} tokens", formatTokenCount(total)),
     label: latestPrompt
       ? comparableWindow
-        ? `上次模型输入 ${formatTokenCount(promptInput)} / ${formatTokenCount(contextWindow)} · ${percentage}`
-        : `上次模型输入 ${formatTokenCount(promptInput)} tokens`
-      : "尚无前台模型请求",
+        ? t("上次模型输入 {0} / {1} · {2}", formatTokenCount(promptInput), formatTokenCount(contextWindow), percentage)
+        : t("上次模型输入 {0} tokens", formatTokenCount(promptInput))
+      : t("尚无前台模型请求"),
     compactLabel: latestPrompt
       ? comparableWindow
-        ? `最近 Prompt ${formatCompactTokenCount(promptInput)} / ${formatCompactTokenCount(contextWindow)}`
-        : `最近 Prompt ${formatCompactTokenCount(promptInput)} tokens`
-      : "等待首轮请求",
+        ? t("最近 Prompt {0} / {1}", formatCompactTokenCount(promptInput), formatCompactTokenCount(contextWindow))
+        : t("最近 Prompt {0} tokens", formatCompactTokenCount(promptInput))
+      : t("等待首轮请求"),
     percentageLabel: latestPrompt
       ? comparableWindow
         ? percentage
-        : contextWindow > 0 ? "不可比" : "无窗口"
+        : contextWindow > 0 ? t("不可比") : t("无窗口")
       : "–",
     meterPercent: Number((Math.min(1, ratio) * 100).toFixed(4)),
     tone: comparableWindow
       ? ratio >= 0.9 ? "error" : ratio >= 0.72 || inputBudgetExceeded ? "warning" : null
       : null,
-    description: `本会话累计消耗 ${formatTokenCount(total)} tokens。${promptDescription}。${windowDescription}。${inputBudgetDescription}。会话历史/摘要另估算为 ${formatTokenCount(estimatedHistory)} tokens，不代表完整 Prompt。`,
+    description: t("本会话累计消耗 {0} tokens。{1}。{2}。{3}。会话历史/摘要另估算为 {4} tokens，不代表完整 Prompt。", formatTokenCount(total), promptDescription, windowDescription, inputBudgetDescription, formatTokenCount(estimatedHistory)),
     ringPercent: Number((Math.min(1, ratio) * 100).toFixed(4)),
     ringLabel: contextRingCenterLabel(ratio, comparableWindow),
     percentage,

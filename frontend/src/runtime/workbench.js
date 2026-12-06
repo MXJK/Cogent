@@ -1,3 +1,4 @@
+import { t } from '../lib/locale';
 import { state } from './state.js';
 import { listen } from '../lib/resources';
 import { $, preferredScrollBehavior } from './format.js';
@@ -38,7 +39,7 @@ export function bindWorkbenchInteractions() {
   });
   // All incumbent tab groups receive the same arrow-key behavior.
   document.querySelectorAll('[role="tablist"]').forEach(list => {
-    if (list.getAttribute('aria-label') === '执行详情') return;
+    if (list.getAttribute('aria-label') === t("执行详情")) return;
     listen(list, 'keydown', event => {
       const tabs = [...list.querySelectorAll('[role="tab"]')];
       const index = tabs.indexOf(event.target);

@@ -8,7 +8,7 @@ import { clearSlots } from '../src/components/ReactSlot';
 
 afterEach(() => { disposeResources(); clearSlots(); vi.unstubAllGlobals(); });
 
-it('keeps all nine routes and preserves drafts when switching panels', () => {
+it('keeps all eight routes and preserves drafts when switching panels', () => {
   const { container } = render(<Workbench />);
   const input = container.querySelector<HTMLTextAreaElement>('#chat-message-input')!;
   fireEvent.change(input, { target: { value: '保留这段草稿' } });

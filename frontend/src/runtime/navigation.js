@@ -1,3 +1,4 @@
+import { t } from '../lib/locale';
 import { managedSetTimeout, managedRequestAnimationFrame, listen } from '../lib/resources';
 import { flushSync } from 'react-dom';
 import { navigation } from '../app/navigation';
@@ -9,7 +10,6 @@ import { saveUiPreferences } from './composer.js';
 import { updateContextSummary } from './context.js';
 import { clearAuditPoll, loadAuditRun, loadAuditRuns } from './audit.js';
 import { loadMCPRegistry, loadSkillRegistry } from './tools.js';
-import { loadEvalDashboard } from './evaluations.js';
 import { loadModelRegistry, syncModelRegistryRefresh } from './model-actions.js';
 import { refreshMemoryWorkbench } from './memory.js';
 import { listWorkspaces, renderWorkspaceManager } from './workspaces.js';
@@ -70,7 +70,7 @@ export function setMobileMoreOpen(open) {
 }
 
 export function updateMobileMoreState() {
-  const overflowActive = ["memory", "models", "tools", "evals", "trace-audit"].includes(state.currentView);
+  const overflowActive = ["memory", "models", "maas", "tools", "trace-audit"].includes(state.currentView);
   const button = $("mobile-more-btn");
   button.classList.toggle("active", overflowActive);
   if (overflowActive) {
@@ -90,7 +90,7 @@ export function switchView(viewName, updateHash = true, { auditRunId } = {}) {
   }
   state.currentView = normalizedView;
   document.body.dataset.activeView = normalizedView;
-  const labels = { chat: '对话', sessions: '会话记录', rag: '知识库', memory: '记忆', models: '模型', tools: '工具', evals: '评测', 'trace-audit': '审计', activity: '运行中心' };
+  const labels = { chat: t("对话"), sessions: t("会话记录"), rag: t("知识库"), memory: t("记忆"), models: t("模型"), maas: t("租户与 MaaS"), tools: t("工具"), 'trace-audit': t("审计"), activity: t("运行中心") };
   $("header-view-label").textContent = labels[normalizedView];
   setInspectorVisible(state.inspectorPreferred && window.innerWidth >= 1200, { persist: false });
   if (window.innerWidth < 900) setSidebarVisible(false);
@@ -119,12 +119,12 @@ export function switchView(viewName, updateHash = true, { auditRunId } = {}) {
   if (normalizedView === "models") {
     loadModelRegistry().catch((error) => showToast(humanizeError(error), "error"));
   }
+  if (normalizedView === "maas" && typeof window !== "undefined" && typeof CustomEvent !== "undefined") {
+    window.dispatchEvent(new CustomEvent("cogent:maas-activated"));
+  }
   if (normalizedView === "tools") {
     Promise.all([loadSkillRegistry(), loadMCPRegistry()])
       .catch((error) => showToast(humanizeError(error), "error"));
-  }
-  if (normalizedView === "evals") {
-    loadEvalDashboard().catch((error) => showToast(humanizeError(error), "error"));
   }
   if (normalizedView === "trace-audit") {
     const runId = auditRunId || state.auditRunId;
@@ -195,8 +195,8 @@ export function syncSidebarPresentation() {
 export function setSidebarVisible(visible) {
   document.body.classList.toggle("sidebar-hidden", !visible);
   $("toggle-sidebar-btn").setAttribute("aria-expanded", String(visible));
-  $("toggle-sidebar-btn").setAttribute("aria-label", visible ? "隐藏主导航" : "显示主导航");
-  $("toggle-sidebar-btn").title = visible ? "隐藏主导航" : "显示主导航";
+  $("toggle-sidebar-btn").setAttribute("aria-label", visible ? t("隐藏主导航") : t("显示主导航"));
+  $("toggle-sidebar-btn").title = visible ? t("隐藏主导航") : t("显示主导航");
   syncSidebarPresentation();
   saveUiPreferences();
 }
@@ -209,10 +209,10 @@ export function setInspectorVisible(visible, { persist = true } = {}) {
   $("toggle-inspector-btn").setAttribute("aria-expanded", String(visible));
   $("toggle-inspector-btn").setAttribute(
     "aria-label",
-    visible ? "收起详情" : "展开详情",
+    visible ? t("收起详情") : t("展开详情"),
   );
-  $("toggle-inspector-btn").title = visible ? "收起详情" : "展开详情";
-  $("inspector-toggle-label").textContent = visible ? "收起详情" : "展开详情";
+  $("toggle-inspector-btn").title = visible ? t("收起详情") : t("展开详情");
+  $("inspector-toggle-label").textContent = visible ? t("收起详情") : t("展开详情");
   $("toggle-inspector-btn").hidden = state.currentView !== "chat";
   panel.setAttribute("aria-hidden", String(!visible));
   panel.inert = !visible;
@@ -269,8 +269,8 @@ export function openSettings() {
   defaultToggle.checked = !state.currentSession;
   defaultToggle.disabled = !state.currentSession;
   $("workspace-default-help").textContent = state.currentSession
-    ? "不勾选时，只切换当前会话。"
-    : "当前没有会话，所选文件夹将成为新会话的默认工作区。";
+    ? t("不勾选时，只切换当前会话。")
+    : t("当前没有会话，所选文件夹将成为新会话的默认工作区。");
   renderWorkspaceManager();
   if (!dialog.open) {
     dialog.showModal();

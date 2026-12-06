@@ -1,3 +1,4 @@
+import { locale, t } from '../lib/locale';
 import { listen } from '../lib/resources';
 import { state } from './state.js';
 import { $, escapeHtml } from './format.js';
@@ -8,26 +9,26 @@ export const MODEL_PROVIDERS = [
   ["deepseek", "DeepSeek"],
   ["anthropic", "Anthropic"],
   ["google", "Google"],
-  ["glm", "智谱 GLM"],
+  ["glm", t("智谱 GLM")],
   ["minimax", "MiniMax"],
-  ["doubao", "豆包 · 火山方舟"],
+  ["doubao", t("豆包 · 火山方舟")],
 ];
 
 export const ROUTING_POLICY_LABELS = {
-  smart: "智能 · 按任务难度",
-  quality: "质量优先",
-  cost: "成本优先",
-  latency: "速度优先",
+  smart: t("智能 · 按任务难度"),
+  quality: t("质量优先"),
+  cost: t("成本优先"),
+  latency: t("速度优先"),
 };
 
 export function modelStatusLabel(status) {
   return {
-    available: "可用",
-    degraded: "不稳定",
-    unavailable: "不可用",
-    disabled: "已停用",
-    unknown: "待观测",
-  }[status] || status || "待观测";
+    available: t("可用"),
+    degraded: t("不稳定"),
+    unavailable: t("不可用"),
+    disabled: t("已停用"),
+    unknown: t("待观测"),
+  }[status] || status || t("待观测");
 }
 
 export function modelStatusClass(status) {
@@ -47,23 +48,23 @@ export function modelLatency(model) {
   if (value != null && Number.isFinite(Number(value))) {
     return {
       milliseconds: Math.max(0, Math.round(Number(value))),
-      source: routing.latency_source === "observed_p50" ? "实测 P50" : "冷启动先验",
+      source: routing.latency_source === "observed_p50" ? t("实测 P50") : t("冷启动先验"),
     };
   }
-  return { milliseconds: null, source: "暂无数据" };
+  return { milliseconds: null, source: t("暂无数据") };
 }
 
 export function latencyTier(milliseconds) {
-  if (milliseconds == null) return { key: "unknown", label: "待观测", symbol: "⚪" };
-  if (milliseconds <= 1000) return { key: "fast", label: "快", symbol: "🟢" };
-  if (milliseconds <= 3000) return { key: "moderate", label: "一般", symbol: "🟡" };
-  return { key: "slow", label: "慢", symbol: "🔴" };
+  if (milliseconds == null) return { key: "unknown", label: t("待观测"), symbol: "⚪" };
+  if (milliseconds <= 1000) return { key: "fast", label: t("快"), symbol: "🟢" };
+  if (milliseconds <= 3000) return { key: "moderate", label: t("一般"), symbol: "🟡" };
+  return { key: "slow", label: t("慢"), symbol: "🔴" };
 }
 
 export function formatLatencyMs(milliseconds) {
   return milliseconds == null
     ? "— ms"
-    : `${new Intl.NumberFormat("zh-CN").format(milliseconds)} ms`;
+    : `${new Intl.NumberFormat(locale).format(milliseconds)} ms`;
 }
 
 export function modelsByLatency(models) {
@@ -72,7 +73,7 @@ export function modelsByLatency(models) {
     const leftLatency = modelLatency(left).milliseconds ?? Number.POSITIVE_INFINITY;
     const rightLatency = modelLatency(right).milliseconds ?? Number.POSITIVE_INFINITY;
     return leftLatency - rightLatency
-      || left.display_name.localeCompare(right.display_name, "zh-CN");
+      || left.display_name.localeCompare(right.display_name, locale);
   });
 }
 
@@ -80,11 +81,11 @@ export function currentModelSelectionLabel() {
   const preference = state.modelPreference;
   if (preference.mode === "manual") {
     const model = registeredModel(preference.preferred_model_id);
-    if (!model) return "手动模型未配置";
+    if (!model) return t("手动模型未配置");
     const latency = modelLatency(model);
     return `${model.display_name} · ${formatLatencyMs(latency.milliseconds)} · ${modelStatusLabel(model.status)}`;
   }
-  return `自动 · ${ROUTING_POLICY_LABELS[preference.routing_policy] || preference.routing_policy}`;
+  return t("自动 · {0}", ROUTING_POLICY_LABELS[preference.routing_policy] || preference.routing_policy);
 }
 
 export function modelOptionLabel(model) {
@@ -107,7 +108,7 @@ export function modelPickerOptionMarkup(model, selectedId) {
       data-model-option="${escapeHtml(model.id)}"
       ${model.enabled ? "" : "disabled"}
     >
-      <span class="latency-dot ${tier.key}" aria-label="延迟${escapeHtml(tier.label)}"></span>
+      <span class="latency-dot ${tier.key}" aria-label="${t("延迟{0}", escapeHtml(tier.label))}"></span>
       <span class="model-picker-copy">
         <strong>${escapeHtml(model.display_name)}</strong>
         <small>${escapeHtml(model.provider)} · ${escapeHtml(model.model)}</small>
@@ -130,12 +131,12 @@ export function renderManualModelPicker(models, selectedId, disabled) {
   menu.hidden = true;
   $("model-picker-options").innerHTML = models.length
     ? models.map((model) => modelPickerOptionMarkup(model, selectedId)).join("")
-    : '<div class="model-picker-empty">请先在模型管理中注册并启用模型</div>';
+    : `<div class="model-picker-empty">${t("请先在模型管理中注册并启用模型")}</div>`;
 
   if (!selected) {
     $("model-picker-trigger-content").innerHTML = `
       <span class="latency-dot unknown"></span>
-      <span class="model-picker-copy"><strong>选择首选模型</strong><small>暂无可用模型</small></span>`;
+      <span class="model-picker-copy"><strong>${t("选择首选模型")}</strong><small>${t("暂无可用模型")}</small></span>`;
     return;
   }
   const latency = modelLatency(selected);
@@ -217,7 +218,7 @@ export function renderSessionModelControls() {
     !automatic,
   );
   $("auto-model-toggle").checked = automatic;
-  $("session-model-label").textContent = automatic ? "路由策略" : "首选模型";
+  $("session-model-label").textContent = automatic ? t("路由策略") : t("首选模型");
   $("model-fallback-control").hidden = automatic;
   $("model-fallback-toggle").checked = preference.fallback_enabled !== false;
   if (automatic) {
@@ -236,7 +237,7 @@ export function renderSessionModelControls() {
     select.hidden = true;
     select.innerHTML = models.length
       ? models.map((model) => `<option value="${escapeHtml(model.id)}" ${model.enabled ? "" : "disabled"}>${escapeHtml(modelOptionLabel(model))}</option>`).join("")
-      : '<option value="">请先在模型管理中注册模型</option>';
+      : `<option value="">${t("请先在模型管理中注册模型")}</option>`;
     const selectedId = preference.preferred_model_id || selectableModels[0]?.id || "";
     select.value = selectedId;
     if (selectedId && !preference.preferred_model_id) {

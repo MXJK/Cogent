@@ -37,6 +37,37 @@ body:not([data-active-view="chat"]) .topbar-context strong { display: none; }
 .app-shell, body.inspector-hidden .app-shell, body.sidebar-hidden .app-shell, body.sidebar-hidden.inspector-hidden .app-shell { height: 100dvh; min-height: 0; padding-top: 48px; transition: none; }
 .sidebar { position: fixed; inset: 0 auto 0 0; width: var(--sidebar-width); height: 100dvh; display: flex; gap: 12px; padding: 0 12px 12px; justify-content: flex-start; background: var(--bg-sidebar); z-index: 71; transition: none; }
 .sidebar-brand { height: 48px; display: flex; align-items: center; padding: 0 4px; flex-shrink: 0; }
+/* Anchor the language menu to the brand row, including in the navigation drawer. */
+.language-menu { position: relative; margin-inline-start: auto; }
+.language-trigger {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-height: 28px; padding: 3px 5px; border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-secondary); font: 500 12px/1 var(--font-body); cursor: pointer;
+}
+.language-trigger:hover, .language-trigger[aria-expanded="true"] {
+  background: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);
+}
+.language-trigger .app-icon { width: 15px; height: 15px; }
+.language-trigger .language-chevron { width: 10px; height: 10px; transition: transform var(--transition-fast); }
+.language-trigger[aria-expanded="true"] .language-chevron { transform: rotate(180deg); }
+.language-popover {
+  position: absolute; inset-inline-end: 0; top: calc(100% + 4px); z-index: var(--z-sticky);
+  width: min(196px, calc(var(--sidebar-width) - 24px)); padding: 5px; border-radius: var(--radius-lg);
+  background: var(--bg-raised); border: 1px solid var(--border-subtle); box-shadow: var(--shadow-md);
+}
+.language-menu-title { padding: 6px 8px 8px; font: 600 12px/1.4 var(--font-body); color: var(--text-secondary); }
+.language-popover button {
+  width: 100%; min-height: 32px; display: flex; align-items: center; justify-content: space-between;
+  padding: 5px 8px; background: transparent; border: 0; border-radius: var(--radius-sm);
+  color: var(--text-primary); font: 500 13px/1.4 var(--font-body); cursor: pointer;
+}
+.language-popover button:hover { background: var(--bg-hover); }
+.language-popover button[aria-checked="true"] { background: var(--bg-selected); color: var(--accent-text); }
+.language-popover button:focus-visible { outline-offset: -2px; }
+.language-popover p { margin: 5px 0 0; padding: 7px 8px 3px; border-top: 1px solid var(--border-subtle); color: var(--text-muted); font: 400 12px/1.4 var(--font-body); }
+@media (max-width: 899px), (pointer: coarse) {
+  .language-trigger, .language-popover button { min-height: 44px; }
+}
 .brand { gap: 8px; }
 .brand strong { font-size: 15px; letter-spacing: -.02em; }
 .brand-mark { width: 22px; height: 22px; font-size: 14px; border: 1px solid var(--border-control); border-radius: 5px; color: var(--text-primary); background: transparent; box-shadow: none; }
@@ -423,3 +454,39 @@ body:not([data-active-view="chat"]) #rename-current-session-btn, body:not([data-
 /* Hidden panels must override the retired mobile bottom-navigation rules. */
 body.sidebar-hidden #primary-sidebar { opacity: 0; transform: translateX(-100%); pointer-events: none; }
 body.inspector-drawer-open #inspector-panel { position: fixed; left: auto; right: 0; top: 48px; z-index: 91; transform: none; opacity: 1; pointer-events: auto; }
+
+/* Tenant Identity & MaaS Management */
+body[data-tenant-role="tenant"] .admin-only-nav,
+body[data-tenant-role="tenant"] #open-workspace-picker-btn { display: none !important; }
+.tenant-modal-backdrop { position: fixed; inset: 0; z-index: 140; background: rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.tenant-auth-shell { width: min(520px, 100%); max-height: 88vh; overflow: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28); }
+.tenant-auth-body { display: grid; gap: 14px; padding: 16px; }
+.tenant-profile-card { padding: 12px; display: grid; gap: 10px; }
+.tenant-profile-header, .maas-item-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.tenant-code-pill { margin-left: 8px; padding: 2px 6px; border-radius: 4px; font-size: 11px; background: var(--surface-subtle, rgba(127, 127, 127, 0.12)); }
+.tenant-usage-note, .maas-muted { margin: 0; font-size: 12px; color: var(--text-muted); }
+.tenant-token-form, .maas-form, .maas-metering-stack { display: grid; gap: 12px; }
+.tenant-auth-actions { justify-content: flex-end; }
+.maas-layout-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; align-items: start; }
+.maas-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; }
+.maas-grant-box { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; margin: 0; display: grid; gap: 8px; }
+.maas-grant-box legend { padding: 0 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.maas-check-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.maas-workspace-grants, .maas-card-list, .maas-request-list, .maas-instances-editor { display: grid; gap: 8px; }
+.maas-ws-grant-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.maas-item-card { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; display: grid; gap: 8px; background: var(--surface-elevated, var(--surface)); }
+.maas-meta-pills { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--text-muted); }
+.maas-meta-pills > span, .maas-meta-pills > code { padding: 2px 7px; border-radius: 4px; background: var(--surface-subtle, rgba(127, 127, 127, 0.1)); }
+.maas-secret-banner { border: 1px solid var(--accent, #2563eb); border-radius: 6px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.maas-secret-banner code { display: block; margin-top: 4px; word-break: break-all; font-weight: 600; }
+.maas-token-panel { border-top: 1px solid var(--border); padding-top: 8px; display: grid; gap: 8px; }
+.maas-inline-form, .maas-filter-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.maas-inline-form input { flex: 1 1 180px; }
+.maas-token-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.maas-token-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+.maas-stat-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 0; }
+.maas-stat-strip > div { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+.maas-stat-strip dt { font-size: 11px; color: var(--text-muted); }
+.maas-stat-strip dd { margin: 4px 0 0; font-size: 16px; font-weight: 600; }
+.maas-mini-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.maas-mini-table th, .maas-mini-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
