@@ -30,3 +30,6 @@ ai_agent_platform/static/.vite/
 
 # Local dev overrides (uvicorn reload + source bind mount)
 docker-compose.override.yml
+
+# Local COMP7608B project deliverables
+/comp7608b-local/
