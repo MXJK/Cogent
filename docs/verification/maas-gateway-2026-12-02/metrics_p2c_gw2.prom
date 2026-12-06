@@ -1,0 +1,120 @@
+# HELP maas_gateway_info Static metadata about this MaaS gateway replica.
+# TYPE maas_gateway_info gauge
+maas_gateway_info{gateway_id="maas-gateway-2",lb_policy="p2c"} 1
+# HELP maas_requests_total Total chat completion requests handled by this gateway replica.
+# TYPE maas_requests_total counter
+maas_requests_total{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",status="completed",http_status="200"} 492
+# HELP maas_request_duration_seconds End-to-end duration of chat completion requests handled by this gateway replica.
+# TYPE maas_request_duration_seconds histogram
+maas_request_duration_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",stream="true",status="completed",le="0.005"} 0
+maas_request_duration_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",stream="true",status="completed",le="0.01"} 0
+maas_request_duration_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",stream="true",status="completed",le="0.025"} 0
+maas_request_duration_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",stream="true",status="completed",le="0.05"} 221
+maas_request_duration_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",stream="true",status="completed",le="0.1"} 366
+maas_request_duration_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",stream="true",status="completed",le="0.25"} 379
+maas_request_duration_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",stream="true",status="completed",le="0.5"} 391
+maas_request_duration_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",stream="true",status="completed",le="1"} 478
+maas_request_duration_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",stream="true",status="completed",le="2.5"} 489
+maas_request_duration_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",stream="true",status="completed",le="5"} 492
+maas_request_duration_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",stream="true",status="completed",le="10"} 492
+maas_request_duration_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",stream="true",status="completed",le="30"} 492
+maas_request_duration_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",stream="true",status="completed",le="+Inf"} 492
+maas_request_duration_seconds_sum{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",stream="true",status="completed"} 105.11698957499986
+maas_request_duration_seconds_count{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",stream="true",status="completed"} 492
+# HELP maas_first_content_delta_seconds Time from request receipt to the first streamed content or tool-call delta.
+# TYPE maas_first_content_delta_seconds histogram
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081",le="0.005"} 0
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081",le="0.01"} 0
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081",le="0.025"} 29
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081",le="0.05"} 144
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081",le="0.1"} 159
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081",le="0.25"} 181
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081",le="0.5"} 183
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081",le="1"} 183
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081",le="2.5"} 183
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081",le="5"} 183
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081",le="10"} 183
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081",le="30"} 183
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081",le="+Inf"} 183
+maas_first_content_delta_seconds_sum{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081"} 9.003738149
+maas_first_content_delta_seconds_count{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081"} 183
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081",le="0.005"} 0
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081",le="0.01"} 0
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081",le="0.025"} 12
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081",le="0.05"} 81
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081",le="0.1"} 83
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081",le="0.25"} 103
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081",le="0.5"} 113
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081",le="1"} 118
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081",le="2.5"} 125
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081",le="5"} 127
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081",le="10"} 127
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081",le="30"} 127
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081",le="+Inf"} 127
+maas_first_content_delta_seconds_sum{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081"} 29.122860542999998
+maas_first_content_delta_seconds_count{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081"} 127
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081",le="0.005"} 0
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081",le="0.01"} 0
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081",le="0.025"} 46
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081",le="0.05"} 139
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081",le="0.1"} 153
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081",le="0.25"} 179
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081",le="0.5"} 181
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081",le="1"} 182
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081",le="2.5"} 182
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081",le="5"} 182
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081",le="10"} 182
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081",le="30"} 182
+maas_first_content_delta_seconds_bucket{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081",le="+Inf"} 182
+maas_first_content_delta_seconds_sum{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081"} 9.256102676000005
+maas_first_content_delta_seconds_count{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081"} 182
+# HELP maas_admission_decisions_total Total Redis admission control decisions per tenant.
+# TYPE maas_admission_decisions_total counter
+maas_admission_decisions_total{gateway_id="maas-gateway-2",tenant="bench-a-3ffb96f1",decision="allowed",reason="ok"} 246
+maas_admission_decisions_total{gateway_id="maas-gateway-2",tenant="bench-b-3ffb96f1",decision="allowed",reason="ok"} 246
+# HELP maas_usage_tokens_total Actual token usage settled by this gateway replica.
+# TYPE maas_usage_tokens_total counter
+maas_usage_tokens_total{gateway_id="maas-gateway-2",tenant="bench-a-3ffb96f1",alias="bench-pool-3ffb96f1",kind="completion"} 846
+maas_usage_tokens_total{gateway_id="maas-gateway-2",tenant="bench-a-3ffb96f1",alias="bench-pool-3ffb96f1",kind="prompt"} 7949
+maas_usage_tokens_total{gateway_id="maas-gateway-2",tenant="bench-a-3ffb96f1",alias="bench-pool-3ffb96f1",kind="total"} 8795
+maas_usage_tokens_total{gateway_id="maas-gateway-2",tenant="bench-b-3ffb96f1",alias="bench-pool-3ffb96f1",kind="completion"} 810
+maas_usage_tokens_total{gateway_id="maas-gateway-2",tenant="bench-b-3ffb96f1",alias="bench-pool-3ffb96f1",kind="prompt"} 7946
+maas_usage_tokens_total{gateway_id="maas-gateway-2",tenant="bench-b-3ffb96f1",alias="bench-pool-3ffb96f1",kind="total"} 8756
+# HELP maas_unknown_usage_requests_total Admitted inference requests that finished without actual upstream token usage.
+# TYPE maas_unknown_usage_requests_total counter
+# HELP maas_upstream_in_flight Current in-flight upstream requests per inference instance on this gateway replica.
+# TYPE maas_upstream_in_flight gauge
+maas_upstream_in_flight{gateway_id="maas-gateway-2",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081"} 0
+maas_upstream_in_flight{gateway_id="maas-gateway-2",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081"} 0
+maas_upstream_in_flight{gateway_id="maas-gateway-2",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081"} 0
+# HELP maas_upstream_in_flight_peak Peak in-flight upstream requests observed per inference instance on this gateway replica.
+# TYPE maas_upstream_in_flight_peak gauge
+maas_upstream_in_flight_peak{gateway_id="maas-gateway-2",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081"} 3
+maas_upstream_in_flight_peak{gateway_id="maas-gateway-2",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081"} 3
+maas_upstream_in_flight_peak{gateway_id="maas-gateway-2",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081"} 3
+# HELP maas_upstream_requests_total Total upstream inference attempts dispatched by this gateway replica.
+# TYPE maas_upstream_requests_total counter
+maas_upstream_requests_total{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081",policy="p2c",status="completed"} 183
+maas_upstream_requests_total{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081",policy="p2c",status="completed"} 127
+maas_upstream_requests_total{gateway_id="maas-gateway-2",alias="bench-pool-3ffb96f1",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081",policy="p2c",status="completed"} 182
+# HELP maas_upstream_retries_total Total pre-first-event failover retries across upstream instances.
+# TYPE maas_upstream_retries_total counter
+# HELP maas_upstream_stream_aborts_total Total committed SSE streams aborted due to upstream truncation or client cancellation.
+# TYPE maas_upstream_stream_aborts_total counter
+# HELP maas_upstream_state Current health state of each upstream instance (1=active state, 0=inactive).
+# TYPE maas_upstream_state gauge
+maas_upstream_state{gateway_id="maas-gateway-2",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081",state="ejected"} 0
+maas_upstream_state{gateway_id="maas-gateway-2",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081",state="half_open"} 0
+maas_upstream_state{gateway_id="maas-gateway-2",instance_id="33f023358801b21e7e8d13b2",upstream_host="maas-fixture:8081",state="healthy"} 1
+maas_upstream_state{gateway_id="maas-gateway-2",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081",state="ejected"} 0
+maas_upstream_state{gateway_id="maas-gateway-2",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081",state="half_open"} 0
+maas_upstream_state{gateway_id="maas-gateway-2",instance_id="35e1841c36988d2f793a5f18",upstream_host="maas-fixture-3:8081",state="healthy"} 1
+maas_upstream_state{gateway_id="maas-gateway-2",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081",state="ejected"} 0
+maas_upstream_state{gateway_id="maas-gateway-2",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081",state="half_open"} 0
+maas_upstream_state{gateway_id="maas-gateway-2",instance_id="9f9652825e22fea6fdc649d7",upstream_host="maas-fixture-2:8081",state="healthy"} 1
+# HELP maas_upstream_ejections_total Total times an upstream instance was ejected after consecutive failures or failed half-open probes.
+# TYPE maas_upstream_ejections_total counter
+# HELP maas_upstream_probes_total Total half-open probe attempts sent to ejected upstream instances.
+# TYPE maas_upstream_probes_total counter
+# HELP maas_upstream_recoveries_total Total times an ejected upstream instance recovered to healthy state.
+# TYPE maas_upstream_recoveries_total counter

@@ -1,0 +1,89 @@
+{
+  "tenant_a_quota_exhaustion": [
+    {
+      "seq": 1,
+      "status": 200,
+      "gateway_id": "maas-gateway-1",
+      "instance": "3",
+      "limit_reason": null,
+      "retry_after": null,
+      "request_id": "3295379d41220afd764098758f56164e"
+    },
+    {
+      "seq": 2,
+      "status": 200,
+      "gateway_id": "maas-gateway-2",
+      "instance": "2",
+      "limit_reason": null,
+      "retry_after": null,
+      "request_id": "025b181bf0624fd53d447455b8d3cb1c"
+    },
+    {
+      "seq": 3,
+      "status": 200,
+      "gateway_id": "maas-gateway-1",
+      "instance": "3",
+      "limit_reason": null,
+      "retry_after": null,
+      "request_id": "cf9cf443a5982e2b0e53c92586bf7033"
+    },
+    {
+      "seq": 4,
+      "status": 429,
+      "gateway_id": "maas-gateway-2",
+      "instance": null,
+      "limit_reason": "rpm_limit_exceeded",
+      "retry_after": "60",
+      "request_id": "e6038afc0163a35df9885a019a14ebb0"
+    }
+  ],
+  "tenant_b_isolation": [
+    {
+      "seq": 1,
+      "status": 200,
+      "gateway_id": "maas-gateway-1",
+      "instance": "1",
+      "request_id": "f546aaed6a35825cc1afa02448e89acb"
+    },
+    {
+      "seq": 2,
+      "status": 200,
+      "gateway_id": "maas-gateway-2",
+      "instance": "1",
+      "request_id": "5477d270d761e35173fe17c55ca5b860"
+    }
+  ],
+  "sdk_truncated_tool_stream_error": "RemoteProtocolError: peer closed connection without sending complete message body (incomplete chunked read)",
+  "tenant_b_slot_released_http_status": 200,
+  "tenant_b_usage_summary": {
+    "total_requests": 4,
+    "admitted_requests": 4,
+    "completed_requests": 3,
+    "failed_requests": 1,
+    "cancelled_requests": 0,
+    "rejected_requests": 0,
+    "in_flight_requests": 0,
+    "known_usage_requests": 3,
+    "unknown_usage_requests": 1,
+    "prompt_tokens": 35,
+    "completion_tokens": 17,
+    "total_tokens": 52,
+    "unknown_reserved_tokens": 170
+  },
+  "workbench_truncate_run_id": "run_5dcb4c36f2bd",
+  "workbench_truncate_status": "failed",
+  "workbench_truncate_tool_executions": 0,
+  "gw1_metrics_excerpt": [
+    "maas_gateway_info{gateway_id=\"maas-gateway-1\",lb_policy=\"p2c\"} 1",
+    "maas_upstream_in_flight{gateway_id=\"maas-gateway-1\",instance_id=\"33f023358801b21e7e8d13b2\",upstream_host=\"maas-fixture:8081\"} 0",
+    "maas_upstream_in_flight{gateway_id=\"maas-gateway-1\",instance_id=\"35e1841c36988d2f793a5f18\",upstream_host=\"maas-fixture-3:8081\"} 0",
+    "maas_upstream_in_flight{gateway_id=\"maas-gateway-1\",instance_id=\"9f9652825e22fea6fdc649d7\",upstream_host=\"maas-fixture-2:8081\"} 0",
+    "maas_upstream_stream_aborts_total{gateway_id=\"maas-gateway-1\",alias=\"fault-pool-0a0e5d23\",instance_id=\"33f023358801b21e7e8d13b2\",upstream_host=\"maas-fixture:8081\",reason=\"client_cancelled\"} 1",
+    "maas_upstream_stream_aborts_total{gateway_id=\"maas-gateway-1\",alias=\"fault-pool-0a0e5d23\",instance_id=\"9f9652825e22fea6fdc649d7\",upstream_host=\"maas-fixture-2:8081\",reason=\"client_cancelled\"} 1",
+    "maas_upstream_stream_aborts_total{gateway_id=\"maas-gateway-1\",alias=\"fault-pool-0a0e5d23\",instance_id=\"9f9652825e22fea6fdc649d7\",upstream_host=\"maas-fixture-2:8081\",reason=\"incomplete_upstream_stream\"} 1",
+    "maas_upstream_stream_aborts_total{gateway_id=\"maas-gateway-1\",alias=\"live-demo-0016215d\",instance_id=\"35e1841c36988d2f793a5f18\",upstream_host=\"maas-fixture-3:8081\",reason=\"incomplete_upstream_stream\"} 1",
+    "maas_upstream_stream_aborts_total{gateway_id=\"maas-gateway-1\",alias=\"live-demo-7e33baea\",instance_id=\"33f023358801b21e7e8d13b2\",upstream_host=\"maas-fixture:8081\",reason=\"incomplete_upstream_stream\"} 1",
+    "maas_upstream_stream_aborts_total{gateway_id=\"maas-gateway-1\",alias=\"workbench-demo\",instance_id=\"33f023358801b21e7e8d13b2\",upstream_host=\"maas-fixture:8081\",reason=\"client_cancelled\"} 1",
+    "maas_upstream_stream_aborts_total{gateway_id=\"maas-gateway-1\",alias=\"workbench-demo\",instance_id=\"33f023358801b21e7e8d13b2\",upstream_host=\"maas-fixture:8081\",reason=\"incomplete_upstream_stream\"} 2"
+  ]
+}

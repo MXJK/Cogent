@@ -1,0 +1,81 @@
+# Run with the base Compose file from the repository root.
+name: cogent-maas-demo
+services:
+  migrate:
+    env_file: !reset []
+  app:
+    env_file: !reset []
+    ports: !override
+      - "127.0.0.1:18000:8000"
+    environment:
+      AUTH_MODE: "${AUTH_MODE:-tenant_token}"
+      COGENT_ADMIN_TOKEN: "${COGENT_ADMIN_TOKEN:-cogent-demo-admin-token-2026}"
+      MAAS_GATEWAY_URL: "http://maas-gateway:8080,http://maas-gateway-2:8080"
+      MAAS_INTERNAL_SECRET: "${MAAS_INTERNAL_SECRET:-cogent-demo-internal-secret-2026}"
+      BACKGROUND_TASK_WORKERS: "32"
+      BACKGROUND_TASK_QUEUE_CAPACITY: "256"
+      MCP_ENABLED: "false"
+      SKILLS_ENABLED: "false"
+      MODEL_PROBE_INTERVAL_SECONDS: "0"
+      EMBEDDING_PROVIDER: local
+      RAG_RERANKER_PROVIDER: none
+    volumes: !override
+      - "${WORKSPACE_HOST_PATH:-./workspaces}:/workspaces"
+      - app_state:/var/lib/ai-agent-platform
+  maas-gateway:
+    environment:
+      MAAS_INTERNAL_SECRET: "${MAAS_INTERNAL_SECRET:-cogent-demo-internal-secret-2026}"
+      MAAS_LEASE_TTL: "${MAAS_LEASE_TTL:-5s}"
+      MAAS_LB_POLICY: "${MAAS_LB_POLICY:-p2c}"
+      MAAS_EJECT_CONSECUTIVE_FAILURES: "${MAAS_EJECT_CONSECUTIVE_FAILURES:-3}"
+      MAAS_EJECT_DURATION: "${MAAS_EJECT_DURATION:-5s}"
+      MAAS_HALF_OPEN_SUCCESSES: "${MAAS_HALF_OPEN_SUCCESSES:-1}"
+    volumes: !override
+      - maas_credentials:/run/maas-credentials:ro
+  maas-gateway-2:
+    environment:
+      MAAS_INTERNAL_SECRET: "${MAAS_INTERNAL_SECRET:-cogent-demo-internal-secret-2026}"
+      MAAS_LEASE_TTL: "${MAAS_LEASE_TTL:-5s}"
+      MAAS_LB_POLICY: "${MAAS_LB_POLICY:-p2c}"
+      MAAS_EJECT_CONSECUTIVE_FAILURES: "${MAAS_EJECT_CONSECUTIVE_FAILURES:-3}"
+      MAAS_EJECT_DURATION: "${MAAS_EJECT_DURATION:-5s}"
+      MAAS_HALF_OPEN_SUCCESSES: "${MAAS_HALF_OPEN_SUCCESSES:-1}"
+    volumes: !override
+      - maas_credentials:/run/maas-credentials:ro
+  maas-fixture:
+    command: ["python", "-B", "/fixture.py", "--host", "0.0.0.0", "--port", "8081", "--name", "fixture-1"]
+    ports:
+      - "127.0.0.1:18081:8081"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/healthz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  maas-fixture-2:
+    profiles: ["maas"]
+    image: python:3.12-alpine
+    user: "65532:65532"
+    command: ["python", "-B", "/fixture.py", "--host", "0.0.0.0", "--port", "8081", "--name", "fixture-2"]
+    volumes:
+      - "./examples/maas/fixture.py:/fixture.py:ro"
+    ports:
+      - "127.0.0.1:18083:8081"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/healthz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  maas-fixture-3:
+    profiles: ["maas"]
+    image: python:3.12-alpine
+    user: "65532:65532"
+    command: ["python", "-B", "/fixture.py", "--host", "0.0.0.0", "--port", "8081", "--name", "fixture-3"]
+    volumes:
+      - "./examples/maas/fixture.py:/fixture.py:ro"
+    ports:
+      - "127.0.0.1:18084:8081"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/healthz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10

@@ -1,0 +1,2548 @@
+{
+  "machine": {
+    "captured_at_utc": "2026-12-02T09:23:47.615183+00:00",
+    "os": "macOS-26.6.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "cpu_count": 10,
+    "python_version": "3.11.15",
+    "cpu_brand": "Apple M4",
+    "mem_bytes": 17179869184,
+    "go_version": "go version go1.27.4 darwin/arm64",
+    "docker_version": "29.4.0",
+    "compose_version": "5.1.2"
+  },
+  "topology": {
+    "gateways": [
+      "http://127.0.0.1:18080/v1",
+      "http://127.0.0.1:18082/v1"
+    ],
+    "fixtures": [
+      "http://maas-fixture:8081/v1",
+      "http://maas-fixture-2:8081/v1",
+      "http://maas-fixture-3:8081/v1"
+    ],
+    "tenants": 2,
+    "rounds_per_scenario": 3,
+    "base_seed": 20261202,
+    "conditions": "Local Docker Compose protocol fixtures (examples/maas/fixture.py); not GPU vLLM cluster throughput."
+  },
+  "scheduling_comparison": {
+    "uniform": {
+      "config": {
+        "name": "uniform",
+        "count": 90,
+        "rate_rps": 30.0,
+        "max_concurrency": 24,
+        "controls": [
+          {
+            "worker_slots": 4,
+            "latency_multiplier": 1.0,
+            "base_ttft_ms": 0.0,
+            "inter_token_ms": 0.0,
+            "fail_mode": "none"
+          },
+          {
+            "worker_slots": 4,
+            "latency_multiplier": 1.0,
+            "base_ttft_ms": 0.0,
+            "inter_token_ms": 0.0,
+            "fail_mode": "none"
+          },
+          {
+            "worker_slots": 4,
+            "latency_multiplier": 1.0,
+            "base_ttft_ms": 0.0,
+            "inter_token_ms": 0.0,
+            "fail_mode": "none"
+          }
+        ]
+      },
+      "policies": {
+        "round_robin": {
+          "aggregate": {
+            "rounds": 3,
+            "total_requests": 270,
+            "succeeded": 270,
+            "failed": 0,
+            "mean_throughput_rps": 29.988,
+            "first_content_delta_ms": {
+              "count": 270,
+              "mean": 39.748,
+              "p50": 39.049,
+              "p95": 48.468,
+              "p99": 56.316,
+              "max": 71.194
+            },
+            "e2e_ms": {
+              "count": 270,
+              "mean": 88.922,
+              "p50": 88.281,
+              "p95": 102.875,
+              "p99": 111.414,
+              "max": 112.624
+            },
+            "short_first_content_delta_ms": null,
+            "short_e2e_ms": null,
+            "requests_by_instance": {
+              "1": 90,
+              "2": 90,
+              "3": 90
+            },
+            "fixture_total_requests": {
+              "fixture-1": 90,
+              "fixture-2": 90,
+              "fixture-3": 90
+            },
+            "fixture_peak_in_flight": {
+              "fixture-1": 3,
+              "fixture-2": 3,
+              "fixture-3": 3
+            }
+          },
+          "rounds": [
+            {
+              "scenario": "uniform",
+              "policy": "round_robin",
+              "round": 1,
+              "total_requests": 90,
+              "succeeded": 90,
+              "failed": 0,
+              "wall_seconds": 2.895,
+              "throughput_rps": 31.084,
+              "first_content_delta_ms": {
+                "count": 90,
+                "mean": 41.215,
+                "p50": 40.299,
+                "p95": 49.415,
+                "p99": 56.83,
+                "max": 71.194
+              },
+              "e2e_ms": {
+                "count": 90,
+                "mean": 90.398,
+                "p50": 89.494,
+                "p95": 101.454,
+                "p99": 109.458,
+                "max": 112.624
+              },
+              "short_first_content_delta_ms": null,
+              "short_e2e_ms": null,
+              "long_first_content_delta_ms": null,
+              "long_e2e_ms": null,
+              "requests_by_instance": {
+                "1": 31,
+                "2": 30,
+                "3": 29
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 46,
+                "maas-gateway-2": 44
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 45,
+                "bench-b-3ffb96f1": 45
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 31,
+                  "completed": 31,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 30,
+                  "completed": 30,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 29,
+                  "completed": 29,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 3.0,
+                "maas-fixture-3:8081": 2.0,
+                "maas-fixture:8081": 3.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 0.88,
+                "maas-fixture-3:8081": 0.8,
+                "maas-fixture:8081": 0.84
+              }
+            },
+            {
+              "scenario": "uniform",
+              "policy": "round_robin",
+              "round": 2,
+              "total_requests": 90,
+              "succeeded": 90,
+              "failed": 0,
+              "wall_seconds": 3.156,
+              "throughput_rps": 28.52,
+              "first_content_delta_ms": {
+                "count": 90,
+                "mean": 39.605,
+                "p50": 38.746,
+                "p95": 47.914,
+                "p99": 50.091,
+                "max": 53.141
+              },
+              "e2e_ms": {
+                "count": 90,
+                "mean": 89.053,
+                "p50": 88.809,
+                "p95": 102.875,
+                "p99": 105.289,
+                "max": 106.798
+              },
+              "short_first_content_delta_ms": null,
+              "short_e2e_ms": null,
+              "long_first_content_delta_ms": null,
+              "long_e2e_ms": null,
+              "requests_by_instance": {
+                "1": 30,
+                "2": 30,
+                "3": 30
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 46,
+                "maas-gateway-2": 44
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 45,
+                "bench-b-3ffb96f1": 45
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 30,
+                  "completed": 30,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 2,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 30,
+                  "completed": 30,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 2,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 30,
+                  "completed": 30,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 2,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 2.0,
+                "maas-fixture-3:8081": 2.0,
+                "maas-fixture:8081": 3.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 0.828,
+                "maas-fixture-3:8081": 0.931,
+                "maas-fixture:8081": 0.69
+              }
+            },
+            {
+              "scenario": "uniform",
+              "policy": "round_robin",
+              "round": 3,
+              "total_requests": 90,
+              "succeeded": 90,
+              "failed": 0,
+              "wall_seconds": 2.964,
+              "throughput_rps": 30.36,
+              "first_content_delta_ms": {
+                "count": 90,
+                "mean": 38.425,
+                "p50": 37.462,
+                "p95": 48.763,
+                "p99": 59.957,
+                "max": 66.71
+              },
+              "e2e_ms": {
+                "count": 90,
+                "mean": 87.314,
+                "p50": 85.558,
+                "p95": 105.302,
+                "p99": 112.242,
+                "max": 112.376
+              },
+              "short_first_content_delta_ms": null,
+              "short_e2e_ms": null,
+              "long_first_content_delta_ms": null,
+              "long_e2e_ms": null,
+              "requests_by_instance": {
+                "1": 29,
+                "2": 30,
+                "3": 31
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 46,
+                "maas-gateway-2": 44
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 45,
+                "bench-b-3ffb96f1": 45
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 29,
+                  "completed": 29,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 2,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 30,
+                  "completed": 30,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 31,
+                  "completed": 31,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 2.0,
+                "maas-fixture-3:8081": 2.0,
+                "maas-fixture:8081": 2.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 0.643,
+                "maas-fixture-3:8081": 0.714,
+                "maas-fixture:8081": 0.786
+              }
+            }
+          ]
+        },
+        "p2c": {
+          "aggregate": {
+            "rounds": 3,
+            "total_requests": 270,
+            "succeeded": 270,
+            "failed": 0,
+            "mean_throughput_rps": 29.958,
+            "first_content_delta_ms": {
+              "count": 270,
+              "mean": 39.718,
+              "p50": 39.519,
+              "p95": 48.532,
+              "p99": 50.897,
+              "max": 58.678
+            },
+            "e2e_ms": {
+              "count": 270,
+              "mean": 88.03,
+              "p50": 87.732,
+              "p95": 99.701,
+              "p99": 107.202,
+              "max": 117.409
+            },
+            "short_first_content_delta_ms": null,
+            "short_e2e_ms": null,
+            "requests_by_instance": {
+              "1": 95,
+              "2": 87,
+              "3": 88
+            },
+            "fixture_total_requests": {
+              "fixture-1": 95,
+              "fixture-2": 87,
+              "fixture-3": 88
+            },
+            "fixture_peak_in_flight": {
+              "fixture-1": 3,
+              "fixture-2": 4,
+              "fixture-3": 3
+            }
+          },
+          "rounds": [
+            {
+              "scenario": "uniform",
+              "policy": "p2c",
+              "round": 1,
+              "total_requests": 90,
+              "succeeded": 90,
+              "failed": 0,
+              "wall_seconds": 2.902,
+              "throughput_rps": 31.016,
+              "first_content_delta_ms": {
+                "count": 90,
+                "mean": 40.475,
+                "p50": 39.791,
+                "p95": 48.857,
+                "p99": 52.754,
+                "max": 58.678
+              },
+              "e2e_ms": {
+                "count": 90,
+                "mean": 89.106,
+                "p50": 88.569,
+                "p95": 101.576,
+                "p99": 106.894,
+                "max": 107.592
+              },
+              "short_first_content_delta_ms": null,
+              "short_e2e_ms": null,
+              "long_first_content_delta_ms": null,
+              "long_e2e_ms": null,
+              "requests_by_instance": {
+                "1": 33,
+                "2": 28,
+                "3": 29
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 46,
+                "maas-gateway-2": 44
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 45,
+                "bench-b-3ffb96f1": 45
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 33,
+                  "completed": 33,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 28,
+                  "completed": 28,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 4,
+                  "active_now": 0,
+                  "peak_active": 4,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 29,
+                  "completed": 29,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 2.0,
+                "maas-fixture-3:8081": 3.0,
+                "maas-fixture:8081": 2.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 0.923,
+                "maas-fixture-3:8081": 0.808,
+                "maas-fixture:8081": 0.769
+              }
+            },
+            {
+              "scenario": "uniform",
+              "policy": "p2c",
+              "round": 2,
+              "total_requests": 90,
+              "succeeded": 90,
+              "failed": 0,
+              "wall_seconds": 3.149,
+              "throughput_rps": 28.577,
+              "first_content_delta_ms": {
+                "count": 90,
+                "mean": 40.167,
+                "p50": 40.46,
+                "p95": 48.298,
+                "p99": 50.793,
+                "max": 54.048
+              },
+              "e2e_ms": {
+                "count": 90,
+                "mean": 89.135,
+                "p50": 89.201,
+                "p95": 102.542,
+                "p99": 109.808,
+                "max": 117.409
+              },
+              "short_first_content_delta_ms": null,
+              "short_e2e_ms": null,
+              "long_first_content_delta_ms": null,
+              "long_e2e_ms": null,
+              "requests_by_instance": {
+                "1": 30,
+                "2": 31,
+                "3": 29
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 46,
+                "maas-gateway-2": 44
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 45,
+                "bench-b-3ffb96f1": 45
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 30,
+                  "completed": 30,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 31,
+                  "completed": 31,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 29,
+                  "completed": 29,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 3.0,
+                "maas-fixture-3:8081": 2.0,
+                "maas-fixture:8081": 3.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 0.862,
+                "maas-fixture-3:8081": 0.655,
+                "maas-fixture:8081": 0.931
+              }
+            },
+            {
+              "scenario": "uniform",
+              "policy": "p2c",
+              "round": 3,
+              "total_requests": 90,
+              "succeeded": 90,
+              "failed": 0,
+              "wall_seconds": 2.972,
+              "throughput_rps": 30.28,
+              "first_content_delta_ms": {
+                "count": 90,
+                "mean": 38.512,
+                "p50": 38.261,
+                "p95": 47.513,
+                "p99": 49.864,
+                "max": 49.884
+              },
+              "e2e_ms": {
+                "count": 90,
+                "mean": 85.849,
+                "p50": 86.321,
+                "p95": 97.374,
+                "p99": 100.072,
+                "max": 101.651
+              },
+              "short_first_content_delta_ms": null,
+              "short_e2e_ms": null,
+              "long_first_content_delta_ms": null,
+              "long_e2e_ms": null,
+              "requests_by_instance": {
+                "1": 32,
+                "2": 28,
+                "3": 30
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 46,
+                "maas-gateway-2": 44
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 45,
+                "bench-b-3ffb96f1": 45
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 32,
+                  "completed": 32,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 28,
+                  "completed": 28,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 2,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 30,
+                  "completed": 30,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 2.0,
+                "maas-fixture-3:8081": 3.0,
+                "maas-fixture:8081": 2.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 0.75,
+                "maas-fixture-3:8081": 0.786,
+                "maas-fixture:8081": 0.786
+              }
+            }
+          ]
+        }
+      }
+    },
+    "mixed_short_long": {
+      "config": {
+        "name": "mixed_short_long",
+        "count": 120,
+        "rate_rps": 22.0,
+        "max_concurrency": 24,
+        "controls": [
+          {
+            "worker_slots": 2,
+            "latency_multiplier": 1.0,
+            "base_ttft_ms": 0.0,
+            "inter_token_ms": 0.0,
+            "fail_mode": "none"
+          },
+          {
+            "worker_slots": 2,
+            "latency_multiplier": 1.0,
+            "base_ttft_ms": 0.0,
+            "inter_token_ms": 0.0,
+            "fail_mode": "none"
+          },
+          {
+            "worker_slots": 2,
+            "latency_multiplier": 1.0,
+            "base_ttft_ms": 0.0,
+            "inter_token_ms": 0.0,
+            "fail_mode": "none"
+          }
+        ]
+      },
+      "policies": {
+        "round_robin": {
+          "aggregate": {
+            "rounds": 3,
+            "total_requests": 360,
+            "succeeded": 360,
+            "failed": 0,
+            "mean_throughput_rps": 20.224,
+            "first_content_delta_ms": {
+              "count": 360,
+              "mean": 81.826,
+              "p50": 36.691,
+              "p95": 239.547,
+              "p99": 473.958,
+              "max": 1022.028
+            },
+            "e2e_ms": {
+              "count": 360,
+              "mean": 206.55,
+              "p50": 55.57,
+              "p95": 559.304,
+              "p99": 820.116,
+              "max": 1089.196
+            },
+            "short_first_content_delta_ms": {
+              "count": 267,
+              "mean": 64.485,
+              "p50": 32.846,
+              "p95": 233.643,
+              "p99": 429.391,
+              "max": 1022.028
+            },
+            "short_e2e_ms": {
+              "count": 267,
+              "mean": 81.226,
+              "p50": 50.236,
+              "p95": 249.005,
+              "p99": 444.461,
+              "max": 1036.096
+            },
+            "requests_by_instance": {
+              "1": 120,
+              "2": 120,
+              "3": 120
+            },
+            "fixture_total_requests": {
+              "fixture-1": 120,
+              "fixture-2": 120,
+              "fixture-3": 120
+            },
+            "fixture_peak_in_flight": {
+              "fixture-1": 8,
+              "fixture-2": 5,
+              "fixture-3": 5
+            }
+          },
+          "rounds": [
+            {
+              "scenario": "mixed_short_long",
+              "policy": "round_robin",
+              "round": 1,
+              "total_requests": 120,
+              "succeeded": 120,
+              "failed": 0,
+              "wall_seconds": 5.717,
+              "throughput_rps": 20.99,
+              "first_content_delta_ms": {
+                "count": 120,
+                "mean": 60.711,
+                "p50": 34.933,
+                "p95": 125.096,
+                "p99": 275.483,
+                "max": 392.037
+              },
+              "e2e_ms": {
+                "count": 120,
+                "mean": 169.091,
+                "p50": 53.556,
+                "p95": 548.316,
+                "p99": 565.198,
+                "max": 575.322
+              },
+              "short_first_content_delta_ms": {
+                "count": 94,
+                "mean": 48.493,
+                "p50": 32.584,
+                "p95": 178.873,
+                "p99": 286.435,
+                "max": 392.037
+              },
+              "short_e2e_ms": {
+                "count": 94,
+                "mean": 65.861,
+                "p50": 50.912,
+                "p95": 196.907,
+                "p99": 300.196,
+                "max": 418.15
+              },
+              "long_first_content_delta_ms": {
+                "count": 26,
+                "mean": 104.882,
+                "p50": 104.356,
+                "p95": 110.006,
+                "p99": 115.192,
+                "max": 116.852
+              },
+              "long_e2e_ms": {
+                "count": 26,
+                "mean": 542.306,
+                "p50": 541.182,
+                "p95": 564.435,
+                "p99": 573.395,
+                "max": 575.322
+              },
+              "requests_by_instance": {
+                "1": 40,
+                "2": 40,
+                "3": 40
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 60,
+                "maas-gateway-2": 60
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 60,
+                "bench-b-3ffb96f1": 60
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 5,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 4,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 5.0,
+                "maas-fixture-3:8081": 2.0,
+                "maas-fixture:8081": 3.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 1.528,
+                "maas-fixture-3:8081": 0.868,
+                "maas-fixture:8081": 0.887
+              }
+            },
+            {
+              "scenario": "mixed_short_long",
+              "policy": "round_robin",
+              "round": 2,
+              "total_requests": 120,
+              "succeeded": 120,
+              "failed": 0,
+              "wall_seconds": 6.067,
+              "throughput_rps": 19.778,
+              "first_content_delta_ms": {
+                "count": 120,
+                "mean": 108.977,
+                "p50": 64.585,
+                "p95": 367.584,
+                "p99": 726.004,
+                "max": 1022.028
+              },
+              "e2e_ms": {
+                "count": 120,
+                "mean": 250.456,
+                "p50": 78.759,
+                "p95": 655.076,
+                "p99": 1019.248,
+                "max": 1089.196
+              },
+              "short_first_content_delta_ms": {
+                "count": 84,
+                "mean": 90.945,
+                "p50": 32.014,
+                "p95": 319.64,
+                "p99": 788.541,
+                "max": 1022.028
+              },
+              "short_e2e_ms": {
+                "count": 84,
+                "mean": 106.993,
+                "p50": 48.858,
+                "p95": 335.18,
+                "p99": 801.496,
+                "max": 1036.096
+              },
+              "long_first_content_delta_ms": {
+                "count": 36,
+                "mean": 151.05,
+                "p50": 107.042,
+                "p95": 424.574,
+                "p99": 609.148,
+                "max": 663.278
+              },
+              "long_e2e_ms": {
+                "count": 36,
+                "mean": 585.204,
+                "p50": 542.282,
+                "p95": 845.37,
+                "p99": 1039.575,
+                "max": 1089.196
+              },
+              "requests_by_instance": {
+                "1": 40,
+                "2": 40,
+                "3": 40
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 60,
+                "maas-gateway-2": 60
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 60,
+                "bench-b-3ffb96f1": 60
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 8,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 5,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 5,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 4.0,
+                "maas-fixture-3:8081": 5.0,
+                "maas-fixture:8081": 7.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 1.536,
+                "maas-fixture-3:8081": 1.286,
+                "maas-fixture:8081": 1.911
+              }
+            },
+            {
+              "scenario": "mixed_short_long",
+              "policy": "round_robin",
+              "round": 3,
+              "total_requests": 120,
+              "succeeded": 120,
+              "failed": 0,
+              "wall_seconds": 6.029,
+              "throughput_rps": 19.905,
+              "first_content_delta_ms": {
+                "count": 120,
+                "mean": 75.79,
+                "p50": 37.363,
+                "p95": 237.652,
+                "p99": 385.042,
+                "max": 449.87
+              },
+              "e2e_ms": {
+                "count": 120,
+                "mean": 200.103,
+                "p50": 55.326,
+                "p95": 554.866,
+                "p99": 703.998,
+                "max": 832.727
+              },
+              "short_first_content_delta_ms": {
+                "count": 89,
+                "mean": 56.403,
+                "p50": 33.725,
+                "p95": 210.079,
+                "p99": 309.176,
+                "max": 449.87
+              },
+              "short_e2e_ms": {
+                "count": 89,
+                "mean": 73.134,
+                "p50": 50.68,
+                "p95": 229.673,
+                "p99": 324.525,
+                "max": 465.737
+              },
+              "long_first_content_delta_ms": {
+                "count": 31,
+                "mean": 131.447,
+                "p50": 107.856,
+                "p95": 251.45,
+                "p99": 364.722,
+                "max": 407.338
+              },
+              "long_e2e_ms": {
+                "count": 31,
+                "mean": 564.626,
+                "p50": 544.026,
+                "p95": 693.497,
+                "p99": 796.039,
+                "max": 832.727
+              },
+              "requests_by_instance": {
+                "1": 40,
+                "2": 40,
+                "3": 40
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 60,
+                "maas-gateway-2": 60
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 60,
+                "bench-b-3ffb96f1": 60
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 5,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 5,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 5.0,
+                "maas-fixture-3:8081": 4.0,
+                "maas-fixture:8081": 3.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 1.236,
+                "maas-fixture-3:8081": 1.836,
+                "maas-fixture:8081": 0.691
+              }
+            }
+          ]
+        },
+        "p2c": {
+          "aggregate": {
+            "rounds": 3,
+            "total_requests": 360,
+            "succeeded": 360,
+            "failed": 0,
+            "mean_throughput_rps": 20.227,
+            "first_content_delta_ms": {
+              "count": 360,
+              "mean": 72.653,
+              "p50": 33.822,
+              "p95": 250.554,
+              "p99": 429.236,
+              "max": 509.04
+            },
+            "e2e_ms": {
+              "count": 360,
+              "mean": 198.195,
+              "p50": 51.316,
+              "p95": 559.233,
+              "p99": 811.414,
+              "max": 917.244
+            },
+            "short_first_content_delta_ms": {
+              "count": 267,
+              "mean": 54.331,
+              "p50": 31.43,
+              "p95": 245.737,
+              "p99": 370.303,
+              "max": 509.04
+            },
+            "short_e2e_ms": {
+              "count": 267,
+              "mean": 70.605,
+              "p50": 48.051,
+              "p95": 262.657,
+              "p99": 384.366,
+              "max": 527.841
+            },
+            "requests_by_instance": {
+              "1": 126,
+              "2": 120,
+              "3": 114
+            },
+            "fixture_total_requests": {
+              "fixture-1": 126,
+              "fixture-2": 120,
+              "fixture-3": 114
+            },
+            "fixture_peak_in_flight": {
+              "fixture-1": 4,
+              "fixture-2": 4,
+              "fixture-3": 4
+            }
+          },
+          "rounds": [
+            {
+              "scenario": "mixed_short_long",
+              "policy": "p2c",
+              "round": 1,
+              "total_requests": 120,
+              "succeeded": 120,
+              "failed": 0,
+              "wall_seconds": 5.706,
+              "throughput_rps": 21.03,
+              "first_content_delta_ms": {
+                "count": 120,
+                "mean": 54.014,
+                "p50": 31.739,
+                "p95": 110.813,
+                "p99": 298.866,
+                "max": 488.283
+              },
+              "e2e_ms": {
+                "count": 120,
+                "mean": 160.854,
+                "p50": 48.219,
+                "p95": 551.19,
+                "p99": 599.51,
+                "max": 643.771
+              },
+              "short_first_content_delta_ms": {
+                "count": 94,
+                "mean": 38.15,
+                "p50": 30.359,
+                "p95": 43.975,
+                "p99": 329.99,
+                "max": 488.283
+              },
+              "short_e2e_ms": {
+                "count": 94,
+                "mean": 54.202,
+                "p50": 45.331,
+                "p95": 60.248,
+                "p99": 341.768,
+                "max": 503.672
+              },
+              "long_first_content_delta_ms": {
+                "count": 26,
+                "mean": 111.369,
+                "p50": 104.205,
+                "p95": 153.846,
+                "p99": 204.656,
+                "max": 216.971
+              },
+              "long_e2e_ms": {
+                "count": 26,
+                "mean": 546.446,
+                "p50": 540.417,
+                "p95": 596.47,
+                "p99": 635.112,
+                "max": 643.771
+              },
+              "requests_by_instance": {
+                "1": 37,
+                "2": 41,
+                "3": 42
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 60,
+                "maas-gateway-2": 60
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 60,
+                "bench-b-3ffb96f1": 60
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 37,
+                  "completed": 37,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 41,
+                  "completed": 41,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 42,
+                  "completed": 42,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 4,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 2.0,
+                "maas-fixture-3:8081": 3.0,
+                "maas-fixture:8081": 3.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 0.887,
+                "maas-fixture-3:8081": 1.396,
+                "maas-fixture:8081": 0.981
+              }
+            },
+            {
+              "scenario": "mixed_short_long",
+              "policy": "p2c",
+              "round": 2,
+              "total_requests": 120,
+              "succeeded": 120,
+              "failed": 0,
+              "wall_seconds": 6.064,
+              "throughput_rps": 19.789,
+              "first_content_delta_ms": {
+                "count": 120,
+                "mean": 91.411,
+                "p50": 41.251,
+                "p95": 315.839,
+                "p99": 405.677,
+                "max": 461.639
+              },
+              "e2e_ms": {
+                "count": 120,
+                "mean": 235.365,
+                "p50": 60.998,
+                "p95": 589.683,
+                "p99": 838.953,
+                "max": 894.155
+              },
+              "short_first_content_delta_ms": {
+                "count": 84,
+                "mean": 74.465,
+                "p50": 33.74,
+                "p95": 298.974,
+                "p99": 360.924,
+                "max": 406.718
+              },
+              "short_e2e_ms": {
+                "count": 84,
+                "mean": 90.41,
+                "p50": 49.475,
+                "p95": 317.138,
+                "p99": 374.532,
+                "max": 422.546
+              },
+              "long_first_content_delta_ms": {
+                "count": 36,
+                "mean": 130.953,
+                "p50": 106.262,
+                "p95": 337.064,
+                "p99": 440.5,
+                "max": 461.639
+              },
+              "long_e2e_ms": {
+                "count": 36,
+                "mean": 573.594,
+                "p50": 543.073,
+                "p95": 800.398,
+                "p99": 879.413,
+                "max": 894.155
+              },
+              "requests_by_instance": {
+                "1": 46,
+                "2": 37,
+                "3": 37
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 60,
+                "maas-gateway-2": 60
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 60,
+                "bench-b-3ffb96f1": 60
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 46,
+                  "completed": 46,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 4,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 37,
+                  "completed": 37,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 4,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 37,
+                  "completed": 37,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 4,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 4.0,
+                "maas-fixture-3:8081": 4.0,
+                "maas-fixture:8081": 4.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 1.518,
+                "maas-fixture-3:8081": 1.589,
+                "maas-fixture:8081": 1.321
+              }
+            },
+            {
+              "scenario": "mixed_short_long",
+              "policy": "p2c",
+              "round": 3,
+              "total_requests": 120,
+              "succeeded": 120,
+              "failed": 0,
+              "wall_seconds": 6.041,
+              "throughput_rps": 19.863,
+              "first_content_delta_ms": {
+                "count": 120,
+                "mean": 72.533,
+                "p50": 34.001,
+                "p95": 229.992,
+                "p99": 453.496,
+                "max": 509.04
+              },
+              "e2e_ms": {
+                "count": 120,
+                "mean": 198.367,
+                "p50": 52.014,
+                "p95": 560.48,
+                "p99": 810.483,
+                "max": 917.244
+              },
+              "short_first_content_delta_ms": {
+                "count": 89,
+                "mean": 52.419,
+                "p50": 32.003,
+                "p95": 203.654,
+                "p99": 365.186,
+                "max": 509.04
+              },
+              "short_e2e_ms": {
+                "count": 89,
+                "mean": 69.239,
+                "p50": 49.216,
+                "p95": 219.118,
+                "p99": 382.497,
+                "max": 527.841
+              },
+              "long_first_content_delta_ms": {
+                "count": 31,
+                "mean": 130.278,
+                "p50": 107.05,
+                "p95": 288.804,
+                "p99": 445.953,
+                "max": 466.525
+              },
+              "long_e2e_ms": {
+                "count": 31,
+                "mean": 569.089,
+                "p50": 549.294,
+                "p95": 742.416,
+                "p99": 897.731,
+                "max": 917.244
+              },
+              "requests_by_instance": {
+                "1": 43,
+                "2": 42,
+                "3": 35
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 60,
+                "maas-gateway-2": 60
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 60,
+                "bench-b-3ffb96f1": 60
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 43,
+                  "completed": 43,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 42,
+                  "completed": 42,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 4,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 35,
+                  "completed": 35,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 4,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 4.0,
+                "maas-fixture-3:8081": 4.0,
+                "maas-fixture:8081": 3.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 1.232,
+                "maas-fixture-3:8081": 1.268,
+                "maas-fixture:8081": 1.107
+              }
+            }
+          ]
+        }
+      }
+    },
+    "slow_instance": {
+      "config": {
+        "name": "slow_instance",
+        "count": 120,
+        "rate_rps": 22.0,
+        "max_concurrency": 24,
+        "controls": [
+          {
+            "worker_slots": 3,
+            "latency_multiplier": 1.0,
+            "base_ttft_ms": 0.0,
+            "inter_token_ms": 0.0,
+            "fail_mode": "none"
+          },
+          {
+            "worker_slots": 3,
+            "latency_multiplier": 1.0,
+            "base_ttft_ms": 0.0,
+            "inter_token_ms": 0.0,
+            "fail_mode": "none"
+          },
+          {
+            "worker_slots": 2,
+            "latency_multiplier": 4.0,
+            "base_ttft_ms": 120.0,
+            "inter_token_ms": 20.0,
+            "fail_mode": "none"
+          }
+        ]
+      },
+      "policies": {
+        "round_robin": {
+          "aggregate": {
+            "rounds": 3,
+            "total_requests": 360,
+            "succeeded": 360,
+            "failed": 0,
+            "mean_throughput_rps": 6.701,
+            "first_content_delta_ms": {
+              "count": 360,
+              "mean": 1964.371,
+              "p50": 41.382,
+              "p95": 11355.977,
+              "p99": 13857.007,
+              "max": 14956.757
+            },
+            "e2e_ms": {
+              "count": 360,
+              "mean": 2230.305,
+              "p50": 59.614,
+              "p95": 11537.351,
+              "p99": 15113.174,
+              "max": 15911.423
+            },
+            "short_first_content_delta_ms": {
+              "count": 275,
+              "mean": 1829.976,
+              "p50": 33.159,
+              "p95": 10876.97,
+              "p99": 12905.912,
+              "max": 14956.757
+            },
+            "short_e2e_ms": {
+              "count": 275,
+              "mean": 1860.036,
+              "p50": 50.415,
+              "p95": 10938.296,
+              "p99": 12967.511,
+              "max": 15016.451
+            },
+            "requests_by_instance": {
+              "1": 120,
+              "2": 120,
+              "3": 120
+            },
+            "fixture_total_requests": {
+              "fixture-1": 120,
+              "fixture-2": 120,
+              "fixture-3": 120
+            },
+            "fixture_peak_in_flight": {
+              "fixture-1": 7,
+              "fixture-2": 5,
+              "fixture-3": 24
+            }
+          },
+          "rounds": [
+            {
+              "scenario": "slow_instance",
+              "policy": "round_robin",
+              "round": 1,
+              "total_requests": 120,
+              "succeeded": 120,
+              "failed": 0,
+              "wall_seconds": 17.377,
+              "throughput_rps": 6.905,
+              "first_content_delta_ms": {
+                "count": 120,
+                "mean": 1899.992,
+                "p50": 99.05,
+                "p95": 10794.148,
+                "p99": 13161.22,
+                "max": 13827.123
+              },
+              "e2e_ms": {
+                "count": 120,
+                "mean": 2164.763,
+                "p50": 255.115,
+                "p95": 10855.28,
+                "p99": 13772.103,
+                "max": 15252.361
+              },
+              "short_first_content_delta_ms": {
+                "count": 89,
+                "mean": 1942.113,
+                "p50": 34.817,
+                "p95": 10757.498,
+                "p99": 12334.831,
+                "max": 13827.123
+              },
+              "short_e2e_ms": {
+                "count": 89,
+                "mean": 1973.652,
+                "p50": 51.979,
+                "p95": 10817.841,
+                "p99": 12404.137,
+                "max": 13888.437
+              },
+              "long_first_content_delta_ms": {
+                "count": 31,
+                "mean": 1779.061,
+                "p50": 108.381,
+                "p95": 9479.703,
+                "p99": 12809.337,
+                "max": 13402.797
+              },
+              "long_e2e_ms": {
+                "count": 31,
+                "mean": 2713.435,
+                "p50": 550.772,
+                "p95": 11323.859,
+                "p99": 14659.499,
+                "max": 15252.361
+              },
+              "requests_by_instance": {
+                "1": 40,
+                "2": 40,
+                "3": 40
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 60,
+                "maas-gateway-2": 60
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 60,
+                "bench-b-3ffb96f1": 60
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 7,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 24,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 3.0,
+                "maas-fixture-3:8081": 24.0,
+                "maas-fixture:8081": 7.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 0.38,
+                "maas-fixture-3:8081": 14.076,
+                "maas-fixture:8081": 0.392
+              }
+            },
+            {
+              "scenario": "slow_instance",
+              "policy": "round_robin",
+              "round": 2,
+              "total_requests": 120,
+              "succeeded": 120,
+              "failed": 0,
+              "wall_seconds": 18.656,
+              "throughput_rps": 6.432,
+              "first_content_delta_ms": {
+                "count": 120,
+                "mean": 2089.45,
+                "p50": 35.889,
+                "p95": 11571.858,
+                "p99": 13881.641,
+                "max": 14956.757
+              },
+              "e2e_ms": {
+                "count": 120,
+                "mean": 2358.773,
+                "p50": 57.094,
+                "p95": 12719.9,
+                "p99": 14710.671,
+                "max": 15911.423
+              },
+              "short_first_content_delta_ms": {
+                "count": 94,
+                "mean": 1876.737,
+                "p50": 31.732,
+                "p95": 11488.076,
+                "p99": 13214.307,
+                "max": 14956.757
+              },
+              "short_e2e_ms": {
+                "count": 94,
+                "mean": 1905.988,
+                "p50": 49.88,
+                "p95": 11549.695,
+                "p99": 13275.316,
+                "max": 15016.451
+              },
+              "long_first_content_delta_ms": {
+                "count": 26,
+                "mean": 2858.49,
+                "p50": 301.818,
+                "p95": 11396.607,
+                "p99": 13442.456,
+                "max": 14068.94
+              },
+              "long_e2e_ms": {
+                "count": 26,
+                "mean": 3995.764,
+                "p50": 1441.191,
+                "p95": 13234.824,
+                "p99": 15285.337,
+                "max": 15911.423
+              },
+              "requests_by_instance": {
+                "1": 40,
+                "2": 40,
+                "3": 40
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 60,
+                "maas-gateway-2": 60
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 60,
+                "bench-b-3ffb96f1": 60
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 3,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 24,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 2.0,
+                "maas-fixture-3:8081": 24.0,
+                "maas-fixture:8081": 3.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 0.224,
+                "maas-fixture-3:8081": 14.5,
+                "maas-fixture:8081": 0.294
+              }
+            },
+            {
+              "scenario": "slow_instance",
+              "policy": "round_robin",
+              "round": 3,
+              "total_requests": 120,
+              "succeeded": 120,
+              "failed": 0,
+              "wall_seconds": 17.734,
+              "throughput_rps": 6.767,
+              "first_content_delta_ms": {
+                "count": 120,
+                "mean": 1903.67,
+                "p50": 37.284,
+                "p95": 10756.586,
+                "p99": 13576.445,
+                "max": 13971.965
+              },
+              "e2e_ms": {
+                "count": 120,
+                "mean": 2167.38,
+                "p50": 57.338,
+                "p95": 10898.936,
+                "p99": 15081.236,
+                "max": 15816.921
+              },
+              "short_first_content_delta_ms": {
+                "count": 92,
+                "mean": 1673.718,
+                "p50": 32.459,
+                "p95": 10313.518,
+                "p99": 12135.617,
+                "max": 12197.035
+              },
+              "short_e2e_ms": {
+                "count": 92,
+                "mean": 1703.173,
+                "p50": 49.254,
+                "p95": 10373.291,
+                "p99": 12194.171,
+                "max": 12266.064
+              },
+              "long_first_content_delta_ms": {
+                "count": 28,
+                "mean": 2659.227,
+                "p50": 108.858,
+                "p95": 12189.971,
+                "p99": 13952.537,
+                "max": 13971.965
+              },
+              "long_e2e_ms": {
+                "count": 28,
+                "mean": 3692.635,
+                "p50": 543.608,
+                "p95": 14033.372,
+                "p99": 15796.58,
+                "max": 15816.921
+              },
+              "requests_by_instance": {
+                "1": 40,
+                "2": 40,
+                "3": 40
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 60,
+                "maas-gateway-2": 60
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 60,
+                "bench-b-3ffb96f1": 60
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 2,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 5,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 24,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 5.0,
+                "maas-fixture-3:8081": 24.0,
+                "maas-fixture:8081": 2.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 0.401,
+                "maas-fixture-3:8081": 13.895,
+                "maas-fixture:8081": 0.216
+              }
+            }
+          ]
+        },
+        "p2c": {
+          "aggregate": {
+            "rounds": 3,
+            "total_requests": 360,
+            "succeeded": 360,
+            "failed": 0,
+            "mean_throughput_rps": 15.417,
+            "first_content_delta_ms": {
+              "count": 360,
+              "mean": 159.422,
+              "p50": 33.41,
+              "p95": 669.299,
+              "p99": 2200.241,
+              "max": 2722.233
+            },
+            "e2e_ms": {
+              "count": 360,
+              "mean": 333.356,
+              "p50": 51.545,
+              "p95": 2085.157,
+              "p99": 2604.637,
+              "max": 4467.858
+            },
+            "short_first_content_delta_ms": {
+              "count": 275,
+              "mean": 138.083,
+              "p50": 31.088,
+              "p95": 562.513,
+              "p99": 2172.358,
+              "max": 2722.233
+            },
+            "short_e2e_ms": {
+              "count": 275,
+              "mean": 160.008,
+              "p50": 47.782,
+              "p95": 619.479,
+              "p99": 2239.71,
+              "max": 2779.267
+            },
+            "requests_by_instance": {
+              "1": 151,
+              "2": 158,
+              "3": 51
+            },
+            "fixture_total_requests": {
+              "fixture-1": 151,
+              "fixture-2": 158,
+              "fixture-3": 51
+            },
+            "fixture_peak_in_flight": {
+              "fixture-1": 6,
+              "fixture-2": 5,
+              "fixture-3": 7
+            }
+          },
+          "rounds": [
+            {
+              "scenario": "slow_instance",
+              "policy": "p2c",
+              "round": 1,
+              "total_requests": 120,
+              "succeeded": 120,
+              "failed": 0,
+              "wall_seconds": 9.412,
+              "throughput_rps": 12.75,
+              "first_content_delta_ms": {
+                "count": 120,
+                "mean": 166.636,
+                "p50": 35.936,
+                "p95": 686.744,
+                "p99": 1926.783,
+                "max": 2631.241
+              },
+              "e2e_ms": {
+                "count": 120,
+                "mean": 355.707,
+                "p50": 52.45,
+                "p95": 1635.704,
+                "p99": 2546.386,
+                "max": 4467.858
+              },
+              "short_first_content_delta_ms": {
+                "count": 89,
+                "mean": 135.23,
+                "p50": 31.129,
+                "p95": 575.191,
+                "p99": 1603.519,
+                "max": 2015.798
+              },
+              "short_e2e_ms": {
+                "count": 89,
+                "mean": 159.721,
+                "p50": 49.14,
+                "p95": 631.797,
+                "p99": 1668.294,
+                "max": 2077.997
+              },
+              "long_first_content_delta_ms": {
+                "count": 31,
+                "mean": 256.802,
+                "p50": 105.706,
+                "p95": 708.481,
+                "p99": 2061.65,
+                "max": 2631.241
+              },
+              "long_e2e_ms": {
+                "count": 31,
+                "mean": 918.374,
+                "p50": 542.712,
+                "p95": 2538.346,
+                "p99": 3892.894,
+                "max": 4467.858
+              },
+              "requests_by_instance": {
+                "1": 40,
+                "2": 57,
+                "3": 23
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 60,
+                "maas-gateway-2": 60
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 60,
+                "bench-b-3ffb96f1": 60
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 40,
+                  "completed": 40,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 5,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 57,
+                  "completed": 57,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 5,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 23,
+                  "completed": 23,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 6,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 4.0,
+                "maas-fixture-3:8081": 5.0,
+                "maas-fixture:8081": 4.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 0.965,
+                "maas-fixture-3:8081": 2.616,
+                "maas-fixture:8081": 0.884
+              }
+            },
+            {
+              "scenario": "slow_instance",
+              "policy": "p2c",
+              "round": 2,
+              "total_requests": 120,
+              "succeeded": 120,
+              "failed": 0,
+              "wall_seconds": 7.966,
+              "throughput_rps": 15.065,
+              "first_content_delta_ms": {
+                "count": 120,
+                "mean": 142.312,
+                "p50": 32.977,
+                "p95": 673.839,
+                "p99": 2014.381,
+                "max": 2181.458
+              },
+              "e2e_ms": {
+                "count": 120,
+                "mean": 310.176,
+                "p50": 51.181,
+                "p95": 1522.201,
+                "p99": 2581.411,
+                "max": 4015.612
+              },
+              "short_first_content_delta_ms": {
+                "count": 94,
+                "mean": 108.841,
+                "p50": 30.767,
+                "p95": 398.832,
+                "p99": 1474.246,
+                "max": 2153.064
+              },
+              "short_e2e_ms": {
+                "count": 94,
+                "mean": 129.04,
+                "p50": 47.659,
+                "p95": 457.71,
+                "p99": 1536.916,
+                "max": 2221.19
+              },
+              "long_first_content_delta_ms": {
+                "count": 26,
+                "mean": 263.326,
+                "p50": 107.243,
+                "p95": 748.504,
+                "p99": 1829.886,
+                "max": 2181.458
+              },
+              "long_e2e_ms": {
+                "count": 26,
+                "mean": 965.054,
+                "p50": 539.769,
+                "p95": 2574.803,
+                "p99": 3662.294,
+                "max": 4015.612
+              },
+              "requests_by_instance": {
+                "1": 62,
+                "2": 45,
+                "3": 13
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 60,
+                "maas-gateway-2": 60
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 60,
+                "bench-b-3ffb96f1": 60
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 62,
+                  "completed": 62,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 6,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 45,
+                  "completed": 45,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 4,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 13,
+                  "completed": 13,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 5,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 4.0,
+                "maas-fixture-3:8081": 5.0,
+                "maas-fixture:8081": 6.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 0.945,
+                "maas-fixture-3:8081": 2.671,
+                "maas-fixture:8081": 0.973
+              }
+            },
+            {
+              "scenario": "slow_instance",
+              "policy": "p2c",
+              "round": 3,
+              "total_requests": 120,
+              "succeeded": 120,
+              "failed": 0,
+              "wall_seconds": 6.509,
+              "throughput_rps": 18.435,
+              "first_content_delta_ms": {
+                "count": 120,
+                "mean": 169.318,
+                "p50": 33.569,
+                "p95": 553.481,
+                "p99": 2487.038,
+                "max": 2722.233
+              },
+              "e2e_ms": {
+                "count": 120,
+                "mean": 334.185,
+                "p50": 50.916,
+                "p95": 2293.45,
+                "p99": 2582.411,
+                "max": 2779.267
+              },
+              "short_first_content_delta_ms": {
+                "count": 92,
+                "mean": 170.721,
+                "p50": 31.296,
+                "p95": 896.247,
+                "p99": 2563.655,
+                "max": 2722.233
+              },
+              "short_e2e_ms": {
+                "count": 92,
+                "mean": 191.927,
+                "p50": 47.451,
+                "p95": 956.434,
+                "p99": 2623.364,
+                "max": 2779.267
+              },
+              "long_first_content_delta_ms": {
+                "count": 28,
+                "mean": 164.708,
+                "p50": 104.716,
+                "p95": 494.472,
+                "p99": 605.99,
+                "max": 646.873
+              },
+              "long_e2e_ms": {
+                "count": 28,
+                "mean": 801.606,
+                "p50": 543.081,
+                "p95": 2335.805,
+                "p99": 2437.055,
+                "max": 2473.557
+              },
+              "requests_by_instance": {
+                "1": 49,
+                "2": 56,
+                "3": 15
+              },
+              "requests_by_gateway": {
+                "maas-gateway-1": 60,
+                "maas-gateway-2": 60
+              },
+              "requests_by_tenant": {
+                "bench-a-3ffb96f1": 60,
+                "bench-b-3ffb96f1": 60
+              },
+              "fixture_stats": [
+                {
+                  "instance_name": "fixture-1",
+                  "requests_total": 49,
+                  "completed": 49,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 5,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-2",
+                  "requests_total": 56,
+                  "completed": 56,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 4,
+                  "active_now": 0,
+                  "peak_active": 3,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                },
+                {
+                  "instance_name": "fixture-3",
+                  "requests_total": 15,
+                  "completed": 15,
+                  "failed": 0,
+                  "cancelled": 0,
+                  "in_flight_now": 0,
+                  "peak_in_flight": 7,
+                  "active_now": 0,
+                  "peak_active": 2,
+                  "client_closed": 0,
+                  "tool_fragments": 0
+                }
+              ],
+              "sampled_inflight_peak_by_host": {
+                "maas-fixture-2:8081": 4.0,
+                "maas-fixture-3:8081": 7.0,
+                "maas-fixture:8081": 5.0
+              },
+              "sampled_inflight_mean_by_host": {
+                "maas-fixture-2:8081": 1.167,
+                "maas-fixture-3:8081": 3.417,
+                "maas-fixture:8081": 1.467
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "fault_experiments": {
+    "pre_first_frame_failure": {
+      "phase_a_requests": 42,
+      "phase_a_succeeded": 42,
+      "phase_a_failovers_to_attempt_2": 6,
+      "retries_503_metric": 6,
+      "ejections_total_metric": 2,
+      "gateways_marking_fixture3_ejected": 2,
+      "phase_b_requests_while_ejected": 12,
+      "phase_b_hits_to_ejected_fixture3": 0,
+      "phase_b_attempt1_ok": 12,
+      "cooldown_wait_seconds": 5.8,
+      "phase_c_requests_after_recovery": 18,
+      "phase_c_hits_to_recovered_fixture3": 6,
+      "half_open_probe_successes_metric": 2,
+      "recoveries_total_metric": 2,
+      "gateways_marking_fixture3_healthy": 2,
+      "sample_failover_request_id": "dbed6813797c0da667384b3b83e9c648",
+      "sample_failover_attempts": [
+        {
+          "attempt": 1,
+          "instance_index": 3,
+          "instance_id": "35e1841c36988d2f793a5f18",
+          "upstream_host": "maas-fixture-3:8081",
+          "status": "failed",
+          "http_status": 503,
+          "error_code": "upstream_error",
+          "started_at": "2026-12-02T09:23:36.799930+00:00",
+          "completed_at": "2026-12-02T09:23:36.801957+00:00"
+        },
+        {
+          "attempt": 2,
+          "instance_index": 1,
+          "instance_id": "33f023358801b21e7e8d13b2",
+          "upstream_host": "maas-fixture:8081",
+          "status": "completed",
+          "http_status": 200,
+          "error_code": null,
+          "started_at": "2026-12-02T09:23:36.803423+00:00",
+          "completed_at": "2026-12-02T09:23:36.805277+00:00"
+        }
+      ]
+    },
+    "mid_stream_tool_truncate": {
+      "sdk_error_observed": "RemoteProtocolError: peer closed connection without sending complete message body (incomplete chunked read)",
+      "concurrency_limit": 1,
+      "followup_after_truncation_succeeded": true,
+      "tenant_unknown_usage_requests": 1,
+      "tenant_unknown_reserved_tokens": 250,
+      "stream_aborts_incomplete_metric": 2,
+      "workbench_tool_run_id": "run_91f91276ba00",
+      "workbench_tool_status": "completed",
+      "workbench_truncate_run_id": "run_967c1fbb4a8c",
+      "workbench_truncate_status": "failed",
+      "workbench_truncate_tool_executions": 0
+    },
+    "client_cancel": {
+      "sdk_cancelled_requests": 4,
+      "upstream_client_closed_observed": 4,
+      "ejections_before_cancel": 2,
+      "ejections_after_cancel": 2,
+      "in_flight_after_cancel": 0,
+      "slot_freed_immediately": true,
+      "tenant_cancelled_requests": 4,
+      "tenant_unknown_usage_requests": 4,
+      "workbench_cancel_run_id": "run_559f6477b8e9",
+      "workbench_cancel_status": "cancelled",
+      "workbench_cancel_tool_executions": 0
+    }
+  }
+}
