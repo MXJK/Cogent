@@ -11,7 +11,7 @@ export function applyTheme(theme: Theme) {
   const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#19191c' : '#fcfcfd');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#18181d' : '#fcfcfe');
 }
 let preference = readTheme();
 export function bindTheme() {

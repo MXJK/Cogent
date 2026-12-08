@@ -147,27 +147,29 @@
 
 | Token | 深色 | 浅色 | 用途 |
 | --- | --- | --- | --- |
-| `--bg-app` | `#19191C` | `#FCFCFD` | 主工作区 |
-| `--bg-sidebar` | `#141416` | `#F4F4F5` | 导航 |
-| `--bg-inspector` | `#171719` | `#F8F8FA` | 详情 |
-| `--bg-raised` | `#222226` | `#FFFFFF` | 输入、弹层 |
-| `--bg-hover` | `#29292E` | `#EEEEF2` | 悬停 |
-| `--bg-selected` | `#302D3E` | `#ECE9F8` | 当前项 |
-| `--border-subtle` | `#303036` | `#DFDFE5` | 装饰性分隔线 |
-| `--border-control` | `#777781` | `#888892` | 需要清楚辨认的输入边界 |
-| `--text-primary` | `#E8E8ED` | `#24242B` | 正文与标题 |
-| `--text-secondary` | `#A3A3AE` | `#666670` | 次要信息 |
-| `--text-muted` | `#92929E` | `#686874` | 元数据，仍需可读 |
-| `--accent-text` | `#B4A7F0` | `#6255B8` | 选中标签与链接 |
-| `--accent-solid` | `#7563C5` | `#6255B8` | 主要按钮 |
+| `--bg-app` | `#18181D` | `#FCFCFE` | 主工作区 |
+| `--bg-sidebar` | `#121215` | `#F4F4F7` | 导航 |
+| `--bg-inspector` | `#151519` | `#F8F8FB` | 详情 |
+| `--surface-card` | `#1D1D23` | `#FFFFFF` | 卡片、工具条表面 |
+| `--bg-raised` | `#22222A` | `#FFFFFF` | 输入、弹层 |
+| `--bg-hover` | `#2A2A34` | `#ECECF2` | 悬停 |
+| `--bg-selected` | `#2D2A3F` | `#EEEBFA` | 当前项 |
+| `--border-subtle` | `#2A2A33` | `#E3E3EC` | 装饰性分隔线 |
+| `--border-input` | `#3B3B47` | `#CFCFD9` | 控件与输入框细边框 |
+| `--border-control` | `#4E4E5E` | `#B4B4C2` | 悬停/强化输入边界 |
+| `--text-primary` | `#ECECF1` | `#1C1C24` | 正文与标题 |
+| `--text-secondary` | `#A6A6B4` | `#5A5A68` | 次要信息 |
+| `--text-muted` | `#8A8A99` | `#6C6C7B` | 元数据，仍需可读 |
+| `--accent-text` | `#B8ACF5` | `#5B4DB4` | 选中标签与链接 |
+| `--accent-solid` | `#6E5DC6` | `#5E50B8` | 主要按钮 |
 | `--text-on-accent` | `#FFFFFF` | `#FFFFFF` | 主要按钮文字 |
-| `--focus-ring` | `#B4A7F0` | `#6255B8` | 键盘焦点 |
-| `--success-text` | `#85C89A` | `#287044` | 成功与增加 |
-| `--warning-text` | `#D8B36C` | `#855600` | 待审批、警告 |
-| `--danger-text` | `#E79A9A` | `#B33D46` | 错误、删除 |
-| `--diff-add-bg` | `#203329` | `#EAF4ED` | 新增行底色 |
-| `--diff-remove-bg` | `#3A262B` | `#FAECEE` | 删除行底色 |
-| `--code-bg` | `#151518` | `#F6F6F8` | 代码区 |
+| `--focus-ring` | `#B8ACF5` | `#5E50B8` | 键盘焦点 |
+| `--success-text` | `#72CE97` | `#1F7A45` | 成功与增加 |
+| `--warning-text` | `#E2B563` | `#915B00` | 待审批、警告 |
+| `--danger-text` | `#EE8E94` | `#C23540` | 错误、删除 |
+| `--diff-add-bg` | `#1B2F24` | `#E8F6EE` | 新增行底色 |
+| `--diff-remove-bg` | `#351F25` | `#FDECEF` | 删除行底色 |
+| `--code-bg` | `#131317` | `#F5F5F9` | 代码区 |
 
 浅色模式不是反色处理：重新指定代码高亮、diff、disabled、tooltip、表单、弹窗、滚动条和焦点颜色。
 状态不能只靠红绿区分，需同时有图标、文字或 `+ / −` 标记。
@@ -191,7 +193,7 @@
 | 字号 | 页面标题 18px/600；区域标题 14px/600；UI 13px；正文 14px；元数据/代码 12px 起 |
 | 行高 | UI 1.4–1.5；中文正文 1.6；代码约 1.6 |
 | 间距 | 4/8/12/16/24px，内容区常用 16px，不为每行加 24px padding |
-| 圆角 | 控件 5px；浮层 8px；不使用大圆角胶囊承载所有内容 |
+| 圆角 | 控件 6px；卡片/面板 8px；弹层/输入框容器 10px；不使用大圆角胶囊承载所有内容 |
 | 行高 | 导航 32px；列表/表格 36px 起；多行内容允许增长 |
 | 控件 | 普通按钮高 28–32px，图标 16px；图标按钮有独立可访问名称 |
 | 边框与阴影 | 1px 细线为主；常驻面板无阴影；只有浮层使用轻量阴影 |

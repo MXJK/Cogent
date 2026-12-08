@@ -158,6 +158,7 @@ export const TenantAuthControl = memo(function TenantAuthControl() {
         }}
         title={t('查看当前租户配额或切换访问凭证')}
       >
+        <svg className="app-icon" aria-hidden="true"><use href="#icon-shield"></use></svg>
         <span className="scope-chip-copy">
           <small>{roleLabel}</small>
           <strong id="topbar-tenant-label">{displayLabel}</strong>
