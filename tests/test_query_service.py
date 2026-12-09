@@ -63,7 +63,7 @@ class QueryContractTests(unittest.TestCase):
         allowed = {
             QueryCommand.RESUME: {"waiting_approval"},
             QueryCommand.CONTINUE: {"waiting_input", "paused"},
-            QueryCommand.PAUSE: {"running"},
+            QueryCommand.PAUSE: {"queued", "running"},
             QueryCommand.COMPACT: {"running", "paused"},
             QueryCommand.STEER: set(QueryLifecycle.ACTIVE_STATUSES)
             | set(QueryLifecycle.SUSPENDED_STATUSES),

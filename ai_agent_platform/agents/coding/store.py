@@ -41,6 +41,9 @@ class InMemoryAgentRunStore:
         finally:
             lock.release()
 
+    def get_control_action(self, run_id: str) -> str | None:
+        return self.get(run_id).control_action
+
     def request_eval_stop(self, run_id: str) -> None:
         with self._lock:
             record = self.get(run_id)
@@ -185,10 +188,13 @@ class InMemoryAgentRunStore:
             snapshots.append(snapshot)
             del snapshots[:-100]
 
-    def save_runtime_boundary(self, record, snapshot) -> None:
+    def update_run(self, run_id, update, *, snapshot=None) -> AgentRunRecord:
         with self._lock:
+            record = update(self.get(run_id))
             self.save(record)
-            self.save_runtime_snapshot(snapshot)
+            if snapshot is not None:
+                self.save_runtime_snapshot(snapshot)
+            return record
 
     def list_runtime_snapshots(
         self,

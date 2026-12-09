@@ -24,6 +24,9 @@ class QueryUnitOfWork(Protocol):
     ) -> Message:
         ...
 
+    def persist_steering(self, run_id: str, message: str) -> AgentRunRecord:
+        ...
+
     def persist_assistant_once(
         self,
         *,
@@ -73,6 +76,13 @@ class InMemoryQueryUnitOfWork:
                 self._restore(snapshot)
                 raise
         return messages[0]
+
+    def persist_steering(self, run_id: str, message: str) -> AgentRunRecord:
+        with self._sessions._lock, self._runs._lock:
+            record = self._runs.get(run_id).with_steering(message)
+            self._session_service.add_message(session_id=record.conversation_id, role="user", content=message.strip())
+            self._runs.save(record)
+            return record
 
     def persist_assistant_once(
         self,
@@ -243,6 +253,14 @@ class PostgresQueryUnitOfWork:
                 )
         return stored
 
+    def persist_steering(self, run_id: str, message: str) -> AgentRunRecord:
+        with self._runs._connect() as conn:
+            record = self._runs._read_run(conn, run_id, for_update=True).with_steering(message)
+            self._sessions.add_message_in_transaction(conn, session_id=record.conversation_id,
+                                                      role="user", content=message.strip())
+            self._runs.save_in_transaction(conn, record)
+            return record
+
     def persist_assistant_once(
         self,
         *,
@@ -305,6 +323,16 @@ class SQLiteQueryUnitOfWork:
                     ),
                 )
         return stored
+
+    def persist_steering(self, run_id: str, message: str) -> AgentRunRecord:
+        with self._runs.database.transaction(immediate=True) as conn:
+            record = self._runs._read_run(conn, run_id).with_steering(message)
+            stored = self._sessions.add_message_in_transaction(conn, session_id=record.conversation_id,
+                                                               role="user", content=message.strip())
+            if stored is None:
+                raise RuntimeError("could not persist steering message")
+            self._runs.save_in_transaction(conn, record)
+            return record
 
     def persist_assistant_once(
         self,

@@ -180,3 +180,23 @@ def test_bash_exposes_configured_allowlist_and_inspection_tools(tmp_path):
     assert 'python3' in spec.description and 'pytest' in spec.description
     assert 'Glob' in spec.description and 'repo.list_files' not in spec.description
     assert 'shell pipelines' in spec.description
+
+
+def test_steering_arriving_during_checkpoint_is_preserved(tmp_path, monkeypatch):
+    store = SQLiteAgentRunRepository(database=LocalStateDatabase(str(tmp_path / 'controls.sqlite')))
+    model = ScriptedClient(response('Both instructions received'))
+    runtime = runtime_for(tmp_path, model, store=store)
+    record = start(runtime, tmp_path)
+    runtime.request_control(run_id=record.run_id, action='steer', message='First')
+    persist = runtime._persist
+
+    def on_checkpoint(current, state, *, boundary):
+        if boundary == 'steering_applied' and current.steering_messages == ['First']:
+            runtime.request_control(run_id=current.run_id, action='steer', message='Second')
+        return persist(current, state, boundary=boundary)
+
+    monkeypatch.setattr(runtime, '_persist', on_checkpoint)
+    assert execute(runtime, tmp_path, record).status == 'completed'
+    assert len(model.requests) == 1
+    assert [m['content'] for m in model.requests[0][-2:]] == ['First', 'Second']
+    assert store.get(record.run_id).steering_messages == []

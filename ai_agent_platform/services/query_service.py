@@ -1047,7 +1047,10 @@ class QueryService:
         request_control = getattr(self._runtime, "request_control", None)
         if not callable(request_control):
             raise RuntimeError("Agent runtime does not support lifecycle controls")
-        updated = request_control(run_id=run_id, action=action, message=message)
+        if action == "steer" and self._query_uow is not None:
+            updated = self._query_uow.persist_steering(run_id, message)
+        else:
+            updated = request_control(run_id=run_id, action=action, message=message)
         self._metrics.increment(f"agent_run_control_{action}_total")
         return updated
 
@@ -1497,9 +1500,7 @@ class QueryService:
     ) -> None:
         started_at = perf_counter()
         record = self.get_run(run_id)
-        resume_pending = (
-            record.status == "running" and record.control_action == "resume"
-        )
+        resume_pending = record.resume_pending
         cogent_replay = broker_redelivered and record.runtime_engine == "cogent-v1"
         recovery = cogent_replay and record.status == "running" and not resume_pending
         if broker_redelivered and (

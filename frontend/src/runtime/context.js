@@ -278,11 +278,10 @@ export function updateComposerAvailability() {
   cancel.classList.toggle("hidden", !cancellable && !streaming);
   cancel.disabled = state.composerCancelBusy;
   cancel.setAttribute("aria-busy", String(state.composerCancelBusy));
-  $("send-chat-btn").disabled = Boolean(runControl)
-    || archived
-    || streaming
-    || agentNeedsWorkspace
-    || empty;
+  const steering = runControl?.action === "pause";
+  $("send-chat-btn").disabled = archived || empty || (steering
+    ? state.composerSteerPendingRunId === state.latestRunId
+    : Boolean(runControl) || streaming || agentNeedsWorkspace);
   if (archived) {
     setChatStatus(t("已归档 · 恢复后可继续"), "warning");
   }
@@ -297,7 +296,7 @@ export function composerRunControlPresentation({ archived = false } = {}) {
   ) {
     return null;
   }
-  if (state.latestRunStatus === "running") {
+  if (["queued", "running"].includes(state.latestRunStatus)) {
     const pending = state.composerPauseRequestedRunId === state.latestRunId;
     return {
       action: "pause",
@@ -320,7 +319,7 @@ export function composerRunControlPresentation({ archived = false } = {}) {
 export function updateComposerRunControl({ archived = false } = {}) {
   if (
     state.composerPauseRequestedRunId
-    && state.latestRunStatus !== "running"
+    && !["queued", "running"].includes(state.latestRunStatus)
   ) {
     state.composerPauseRequestedRunId = "";
   }
@@ -332,10 +331,12 @@ export function updateComposerRunControl({ archived = false } = {}) {
     input.dataset.defaultPlaceholder = input.placeholder;
   }
   button.hidden = !presentation;
-  sendButton.hidden = Boolean(presentation);
+  sendButton.hidden = presentation?.action === "continue";
   input.placeholder = presentation?.action === "continue"
     ? t("补充要求（可选），点击右侧继续…")
-    : input.dataset.defaultPlaceholder;
+    : presentation?.action === "pause"
+      ? t("补充要求，Enter 发送给当前任务的下一轮模型调用…")
+      : input.dataset.defaultPlaceholder;
   if (!presentation) {
     button.disabled = true;
     button.removeAttribute("data-action");

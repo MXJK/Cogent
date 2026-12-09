@@ -12,7 +12,7 @@ import { fetchJson } from './http.js';
 import { refreshModelRegistryTelemetry } from './model-actions.js';
 import { refreshCurrentSessionMetadata, refreshRecentSessions } from './sessions.js';
 import { appendChatMessage, failureRecoveryMarkup, setMessageDeliveryState } from './conversation.js';
-import { agentChangeSetId, agentRunConversationId, agentRunId, agentRunStatus, agentRunTrace, chatContentForRun, loadInlineChangeSet, renderInlineAgentCheckpoint, setChatStatusFromRun } from './checkpoints.js';
+import { agentChangeSetId, agentRunConversationId, agentRunId, agentRunTrace, chatContentForRun, loadInlineChangeSet, renderInlineAgentCheckpoint, setChatStatusFromRun } from './checkpoints.js';
 import { renderAgentRun, renderInlineRunFooter, runAgent, watchRunUntilTerminal } from './runs.js';
 
 export async function stopChat() {
@@ -71,17 +71,16 @@ export async function handleComposerRunControl() {
       return;
     }
     pauseAccepted = presentation.action === "pause";
-    if (presentation.action === "continue" && message) {
+    if (pauseAccepted) {
+      // The live stream may already have advanced past this HTTP response.
+      showToast(t("暂停请求已发送，将在安全边界生效"), "success");
+      return;
+    }
+    if (message && input.value.trim() === message) {
       clearComposerInput();
     }
     renderAgentRun(nextBody);
-    if (
-      contentNode
-      && (
-        presentation.action === "continue"
-        || agentRunStatus(nextBody) !== "running"
-      )
-    ) {
+    if (contentNode) {
       renderAgentChatResponse(
         contentNode,
         nextBody,
@@ -89,10 +88,6 @@ export async function handleComposerRunControl() {
       );
     }
     setChatStatusFromRun(nextBody);
-    if (presentation.action === "pause") {
-      showToast(t("暂停请求已发送，将在安全边界生效"), "success");
-      return;
-    }
 
     const startedAt = performance.now() - (nextBody?.result?.metrics?.elapsed_ms || 0);
     const presenter = contentNode
@@ -160,7 +155,28 @@ export async function submitComposerMessage() {
     if (runControl.action === "continue") {
       await handleComposerRunControl();
     } else {
-      showToast(t("Agent 仍在运行；可使用输入框右侧按钮先暂停"), "warning");
+      const runId = state.latestRunId;
+      const conversationId = state.conversationId;
+      const input = $("chat-message-input");
+      const draft = input.value;
+      if (!submission.message || state.composerSteerPendingRunId === runId) return;
+      state.composerSteerPendingRunId = runId;
+      updateComposerAvailability();
+      try {
+        await fetchJson(`/agent/runs/${encodeURIComponent(runId)}/steer`, {
+          method: "POST", body: JSON.stringify({ message: submission.message }),
+        });
+        if (state.conversationId !== conversationId || state.latestRunId !== runId) return;
+        if (input.value === draft) clearComposerInput();
+        const message = appendChatMessage("user", submission.message).closest(".chat-message");
+        chatContentForRun(runId)?.closest(".chat-message")?.before(message);
+        showToast(t("补充要求已发送，将在下一轮模型调用时使用"), "success");
+      } catch (error) {
+        if (state.conversationId === conversationId) showToast(humanizeError(error), "error");
+      } finally {
+        if (state.composerSteerPendingRunId === runId) state.composerSteerPendingRunId = "";
+        updateComposerAvailability();
+      }
     }
     return;
   }

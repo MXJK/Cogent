@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any, Literal, Optional, Protocol, TypedDict
+from dataclasses import dataclass, field, replace
+from typing import Any, Callable, Literal, Optional, Protocol, TypedDict
 
-from ai_agent_platform.domain import RunContextSnapshot
+from ai_agent_platform.domain import QueryLifecycle, RunContextSnapshot
 from ai_agent_platform.integrations.tools import ToolCall, ToolSpec
 
 
@@ -177,6 +177,21 @@ class AgentRunRecord:
     runtime_state_version: int = 0
     runtime_state: dict[str, Any] = field(default_factory=dict)
 
+    @property
+    def resume_pending(self) -> bool:
+        return self.status == "running" and (
+            self.control_action == "resume"
+            or bool(self.pending_approval) and self.control_action in {"pause", "cancel"}
+        )
+
+    def with_steering(self, message: str) -> AgentRunRecord:
+        if self.status in QueryLifecycle.TERMINAL_STATUSES or self.control_action in {"cancel", "finish"}:
+            raise AgentRunInvalidStateError(self.run_id, self.control_action or self.status)
+        text = message.strip()
+        if not text:
+            raise ValueError("steering requires a non-empty message")
+        return replace(self, steering_messages=[*self.steering_messages, text])
+
 
 @dataclass(frozen=True)
 class AgentRunEvent:
@@ -255,6 +270,16 @@ class AgentCheckpointRestoreError(RuntimeError):
 
 
 class AgentRunStore(Protocol):
+    def get_control_action(self, run_id: str) -> str | None:
+        ...
+
+    def update_run(
+        self, run_id: str, update: Callable[[AgentRunRecord], AgentRunRecord],
+        *, snapshot: AgentRuntimeSnapshot | None = None,
+    ) -> AgentRunRecord:
+        """Apply an update to the latest record and optionally checkpoint it atomically."""
+        ...
+
     def save(self, record: AgentRunRecord) -> None:
         ...
 

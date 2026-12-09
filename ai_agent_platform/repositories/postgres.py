@@ -805,6 +805,13 @@ class PostgresAgentRunRepository:
             finally:
                 conn.execute('SELECT pg_advisory_unlock(%s)', (key,))
 
+    def get_control_action(self, run_id: str) -> str | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT control_action FROM agent_runs WHERE id = %s", (run_id,)).fetchone()
+        if row is None:
+            raise KeyError(run_id)
+        return row[0]
+
     def request_eval_stop(self, run_id: str) -> None:
         with self._connect() as conn:
             conn.execute(
@@ -980,35 +987,39 @@ class PostgresAgentRunRepository:
 
     def get(self, run_id: str) -> AgentRunRecord:
         with self._connect() as conn:
-            row = conn.execute(
-                """
-                SELECT
-                    id,
-                    thread_id,
-                    conversation_id,
-                    workspace_id,
-                    workspace_root,
-                    status,
-                    checkpoint_id,
-                    latest_node,
-                    next_nodes,
-                    trace,
-                    result,
-                    error,
-                    pending_approval,
-                    errors,
-                    control_action,
-                    steering_messages,
-                    pending_compaction,
-                    run_context_snapshot,
-                    runtime_engine,
-                    runtime_state_version,
-                    runtime_state_json
-                FROM agent_runs
-                WHERE id = %s
-                """,
-                (run_id,),
-            ).fetchone()
+            return self._read_run(conn, run_id)
+
+    @staticmethod
+    def _read_run(conn, run_id: str, *, for_update=False) -> AgentRunRecord:
+        query = """
+            SELECT
+                id,
+                thread_id,
+                conversation_id,
+                workspace_id,
+                workspace_root,
+                status,
+                checkpoint_id,
+                latest_node,
+                next_nodes,
+                trace,
+                result,
+                error,
+                pending_approval,
+                errors,
+                control_action,
+                steering_messages,
+                pending_compaction,
+                run_context_snapshot,
+                runtime_engine,
+                runtime_state_version,
+                runtime_state_json
+            FROM agent_runs
+            WHERE id = %s
+        """
+        if for_update:
+            query += " FOR UPDATE"
+        row = conn.execute(query, (run_id,)).fetchone()
         if row is None:
             raise KeyError(run_id)
         return _agent_run_from_row(row)
@@ -1261,10 +1272,13 @@ class PostgresAgentRunRepository:
             (snapshot.run_id, snapshot.run_id),
         )
 
-    def save_runtime_boundary(self, record, snapshot) -> None:
+    def update_run(self, run_id, update, *, snapshot=None) -> AgentRunRecord:
         with self._connect() as conn:
+            record = update(self._read_run(conn, run_id, for_update=True))
             self.save_in_transaction(conn, record)
-            self._save_snapshot_in_transaction(conn, snapshot)
+            if snapshot is not None:
+                self._save_snapshot_in_transaction(conn, snapshot)
+            return record
 
     def list_runtime_snapshots(
         self,

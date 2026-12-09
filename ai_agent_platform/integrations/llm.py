@@ -25,6 +25,8 @@ from ai_agent_platform.core import Settings, parse_llm_retry_policy_json
 from ai_agent_platform.integrations.maas_transport import (
     GatewaySession,
     current_gateway_session,
+    current_model_run,
+    GatewayRunCancelled,
     gateway_for,
     workbench_session,
 )
@@ -1956,25 +1958,38 @@ class LLMClient:
                 parts = []
                 usage_metadata = None
                 finish_reason = None
-                stream = client.models.generate_content_stream(**request)
-                try:
-                    for chunk in stream:
-                        candidates = getattr(chunk, "candidates", None) or []
-                        current = candidates[0] if candidates else None
-                        content = getattr(current, "content", None)
-                        for part in getattr(content, "parts", None) or []:
-                            parts.append(part)
-                            if part.text and getattr(part, 'thought', False):
-                                from .public_reasoning import publish_summary
-                                publish_summary('google', part.text)
-                            elif part.text:
-                                on_delta(part.text)
-                        usage_metadata = getattr(chunk, "usage_metadata", None) or usage_metadata
-                        finish_reason = _google_candidate_finish_reason(current) or finish_reason
-                finally:
-                    close_stream = getattr(stream, "close", None)
-                    if callable(close_stream):
-                        close_stream()
+                def accept_chunk(chunk):
+                    nonlocal usage_metadata, finish_reason
+                    candidates = getattr(chunk, "candidates", None) or []
+                    current = candidates[0] if candidates else None
+                    content = getattr(current, "content", None)
+                    for part in getattr(content, "parts", None) or []:
+                        parts.append(part)
+                        if part.text and getattr(part, 'thought', False):
+                            from .public_reasoning import publish_summary
+                            publish_summary('google', part.text)
+                        elif part.text:
+                            on_delta(part.text)
+                    usage_metadata = getattr(chunk, "usage_metadata", None) or usage_metadata
+                    finish_reason = _google_candidate_finish_reason(current) or finish_reason
+
+                run = current_model_run()
+                if run is not None:
+                    async def receive():
+                        async with client.aio as async_client:
+                            stream = await async_client.models.generate_content_stream(**request)
+                            async for chunk in stream:
+                                accept_chunk(chunk)
+                    asyncio.run(run.while_active(receive))
+                else:
+                    stream = client.models.generate_content_stream(**request)
+                    try:
+                        for chunk in stream:
+                            accept_chunk(chunk)
+                    finally:
+                        close_stream = getattr(stream, "close", None)
+                        if callable(close_stream):
+                            close_stream()
                 if not finish_reason:
                     raise LLMProviderError(
                         "native tool stream ended before its terminal event",
@@ -1988,7 +2003,7 @@ class LLMClient:
                     )],
                     usage_metadata=usage_metadata,
                 )
-        except LLMProviderError:
+        except (LLMProviderError, GatewayRunCancelled):
             raise
         except Exception as exc:
             request_error = _classify_wrapped_request_error(exc)
@@ -2926,11 +2941,27 @@ class LLMClient:
         if provider == "deepseek":
             payload["stream_options"] = {"include_usage": True}
         try:
+            run = current_model_run()
+            if run is not None:
+                async def receive():
+                    frames = _SSEFrames(accumulator.parse)
+                    async with httpx.AsyncClient(timeout=self._settings.llm_timeout_seconds) as client:
+                        async with client.stream("POST", url, headers=headers, json=payload) as response:
+                            if response.status_code >= 400:
+                                await response.aread()
+                                _raise_stream_http_error(response)
+                            async for line in response.aiter_lines():
+                                for _ in frames.feed(line):
+                                    pass
+                asyncio.run(run.while_active(receive))
+                return accumulator.result()
             for _ in self._stream_http_sse(
                 url, headers=headers, payload=payload, parser=accumulator.parse,
             ):
                 pass
             return accumulator.result()
+        except httpx.RequestError as exc:
+            raise _classify_httpx_request_error(exc) from exc
         except (KeyError, TypeError, ValueError) as exc:
             raise LLMProviderError(
                 "invalid native tool stream", code="llm_invalid_response",
@@ -3235,45 +3266,44 @@ class LLMClient:
                     "POST", url, headers=headers, json=payload
                 ) as response:
                     if response.status_code >= 400:
-                        retryable = response.status_code in {408, 409, 429} or (
-                            response.status_code >= 500
-                        )
                         read = getattr(response, "read", None)
                         if callable(read):
                             read()
-                        detail = _safe_provider_error_detail(response)
-                        raise LLMProviderError(
-                            f"llm provider returned HTTP {response.status_code}"
-                            + (f": {detail}" if detail else ""),
-                            retryable=retryable,
-                            code=_http_error_code(
-                                response.status_code,
-                                detail=detail,
-                            ),
-                            retry_after_seconds=_retry_after_seconds_from_headers(
-                                getattr(response, "headers", None)
-                            ),
-                        )
-
-                    event_name = ""
-                    data_lines: list[str] = []
-                    for raw_line in response.iter_lines():
-                        line = raw_line.strip()
-                        if not line:
-                            yield from _parse_sse_event(
-                                event_name=event_name,
-                                data_lines=data_lines,
-                                parser=parser,
-                            )
-                            event_name = ""
-                            data_lines = []
-                            continue
-                        if line.startswith("event:"):
-                            event_name = line.removeprefix("event:").strip()
-                        elif line.startswith("data:"):
-                            data_lines.append(line.removeprefix("data:").strip())
+                        _raise_stream_http_error(response)
+                    frames = _SSEFrames(parser)
+                    for line in response.iter_lines():
+                        yield from frames.feed(line)
         except httpx.RequestError as exc:
             raise _classify_httpx_request_error(exc) from exc
+
+
+class _SSEFrames:
+    def __init__(self, parser):
+        self.parser = parser
+        self.event_name = ""
+        self.data_lines = []
+
+    def feed(self, line):
+        line = line.strip()
+        if not line:
+            yield from _parse_sse_event(self.event_name, self.data_lines, self.parser)
+            self.event_name = ""
+            self.data_lines = []
+        elif line.startswith("event:"):
+            self.event_name = line[6:].strip()
+        elif line.startswith("data:"):
+            self.data_lines.append(line[5:].strip())
+
+
+def _raise_stream_http_error(response):
+    status = response.status_code
+    detail = _safe_provider_error_detail(response)
+    raise LLMProviderError(
+        f"llm provider returned HTTP {status}" + (f": {detail}" if detail else ""),
+        retryable=status in {408, 409, 429} or status >= 500,
+        code=_http_error_code(status, detail=detail),
+        retry_after_seconds=_retry_after_seconds_from_headers(getattr(response, "headers", None)),
+    )
 
 
 def _classify_httpx_request_error(exc: httpx.RequestError) -> LLMProviderError:

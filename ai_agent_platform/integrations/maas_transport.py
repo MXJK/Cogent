@@ -20,6 +20,21 @@ class GatewayRun:
     cancelled: Callable[[], bool]
     trace: Callable[[dict], None]
 
+    async def while_active(self, receive):
+        if self.cancelled():
+            raise GatewayRunCancelled
+        request = asyncio.create_task(receive())
+        try:
+            while not request.done():
+                await asyncio.wait({request}, timeout=0.25)
+                if self.cancelled():
+                    raise GatewayRunCancelled
+            return await request
+        finally:
+            if not request.done():
+                request.cancel()
+            await asyncio.gather(request, return_exceptions=True)
+
 
 class GatewayRunCancelled(Exception):
     """The persisted Run cancellation interrupted an in-flight model request."""
@@ -244,15 +259,8 @@ class GatewaySession:
             assert last_connect_exc is not None
             raise last_connect_exc
 
-        if self.run and self.run.cancelled():
-            raise GatewayRunCancelled
-        request = asyncio.create_task(receive())
         try:
-            while self.run and not request.done():
-                await asyncio.wait({request}, timeout=0.25)
-                if self.run.cancelled():
-                    raise GatewayRunCancelled
-            return await request
+            return await self.run.while_active(receive) if self.run else await receive()
         except httpx.RequestError as exc:
             raise LLMProviderError(
                 "MaaS gateway connection interrupted",
@@ -263,11 +271,13 @@ class GatewaySession:
                 "invalid MaaS stream event",
                 code="maas_invalid_response",
             ) from exc
-        finally:
-            if not request.done():
-                request.cancel()
-            # Closing the HTTP response also interrupts a silent upstream.
-            await asyncio.gather(request, return_exceptions=True)
+
+
+_active_run: ContextVar[GatewayRun | None] = ContextVar("workbench_model_run", default=None)
+
+
+def current_model_run():
+    return _active_run.get()
 
 
 _session: ContextVar[GatewaySession | None] = ContextVar(
@@ -278,6 +288,16 @@ _session: ContextVar[GatewaySession | None] = ContextVar(
 
 @contextmanager
 def workbench_session(settings, registry, run: GatewayRun | None):
+    token = _active_run.set(run)
+    try:
+        with _publication_session(settings, registry, run):
+            yield
+    finally:
+        _active_run.reset(token)
+
+
+@contextmanager
+def _publication_session(settings, registry, run):
     from ai_agent_platform.usage_ledger import current_model_usage_context
 
     urls = getattr(settings, "maas_gateway_urls", None)

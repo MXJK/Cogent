@@ -152,7 +152,7 @@ class AgentUserQuestionAnswer(BaseModel):
 class AgentRunControlRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    message: str = Field(default="", max_length=4000)
+    message: str = Field(default="", max_length=8000)
     answers: list[AgentUserQuestionAnswer] = Field(default_factory=list, max_length=3)
 
 

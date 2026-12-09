@@ -212,3 +212,32 @@ it('drops the previous ChangeSet when a new Run becomes current', async () => {
   expect(inspector.getSnapshot().run).toBe('new-run');
   expect(inspector.getSnapshot().changes).toBeNull();
 });
+
+it('keeps pause separate from sending instructions while a run is active', async () => {
+  const { updateComposerAvailability } = await import('../src/runtime/context.js');
+  const { handleComposerRunControl, submitComposerMessage } = await import('../src/runtime/chat.js');
+  const { container } = render(<Workbench />);
+  Object.assign(state, { conversationId: 'live', latestRunConversationId: 'live', latestRunId: 'r',
+    latestRunStatus: 'running', currentSession: null, composerPauseRequestedRunId: '' });
+  const input = container.querySelector<HTMLTextAreaElement>('#chat-message-input')!;
+  const send = container.querySelector<HTMLButtonElement>('#send-chat-btn')!;
+  const pause = container.querySelector<HTMLButtonElement>('#agent-run-control-btn')!;
+  input.value = '先检查测试';
+  updateComposerAvailability();
+  expect([send.disabled, send.hidden, pause.disabled, pause.hidden]).toEqual([false, false, false, false]);
+  const request = vi.fn().mockImplementation(async () => new Response('{}'));
+  vi.stubGlobal('fetch', request);
+  try {
+    await act(async () => { await handleComposerRunControl(); });
+    expect(pause.disabled).toBe(true);
+    expect(input.value).toBe('先检查测试');
+    expect(send.disabled).toBe(false);
+    await act(async () => { await submitComposerMessage(); });
+    expect(request.mock.calls.map(([url]) => url)).toEqual(['/api/v1/agent/runs/r/pause', '/api/v1/agent/runs/r/steer']);
+    expect(JSON.parse(request.mock.calls[1][1].body)).toEqual({ message: '先检查测试' });
+    expect(input.value).toBe('');
+    expect(container.querySelector('.chat-message.user')?.textContent).toContain('先检查测试');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

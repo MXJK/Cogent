@@ -429,6 +429,8 @@ def create_agent_runs_router(
             )
         except AgentRunNotFoundError as exc:
             raise HTTPException(status_code=404, detail="agent run not found") from exc
+        except SessionArchivedError as exc:
+            raise HTTPException(status_code=409, detail="archived conversation must be restored before continuing") from exc
         except AgentRunInvalidStateError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         except (RuntimeError, ValueError) as exc:

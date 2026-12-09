@@ -53,7 +53,7 @@ from ai_agent_platform.integrations.model_router import (
 )
 from ai_agent_platform.cogent.tools import CogentToolAdapter, PreparedCall
 from ai_agent_platform.cogent.commands.catalog import LOCAL_COMMANDS, command_capabilities
-from ai_agent_platform.domain import QueryLifecycle, RunContextSnapshot
+from ai_agent_platform.domain import QueryLifecycle, QueryStateError, RunContextSnapshot
 from ai_agent_platform.integrations.permissions import (
     PermissionDecision,
     ToolApproval,
@@ -409,7 +409,7 @@ class CogentRuntime:
             record = self.get_run(run_id)
             if record.runtime_engine != RUNTIME_ENGINE:
                 raise LegacyRunReadOnlyError(run_id, record.status)
-            resume_pending = record.status == "running" and record.control_action == "resume"
+            resume_pending = record.resume_pending
             if record.status not in QueryLifecycle.SUSPENDED_STATUSES and not resume_pending:
                 raise AgentRunInvalidStateError(run_id, record.status)
             state = CogentState.from_mapping(record.runtime_state)
@@ -427,6 +427,8 @@ class CogentRuntime:
                 from .rewind import RewindCoordinator
                 return RewindCoordinator(self).resume(record, state, adapter, context,
                     approved=approved, approved_by=approved_by or self._actor(record))
+            for instruction in record.steering_messages:
+                self._append_user_message(state, instruction)
             if record.status == "waiting_input" or pending.get("type") == "input_required":
                 self._resume_input(state, pending, input_response, feedback)
             elif pending.get("type") == "run_pause":
@@ -471,10 +473,13 @@ class CogentRuntime:
             return self._loop(record, state, adapter, context)
 
     def mark_resume_queued(self, run_id: str) -> AgentRunRecord:
-        record = self.get_run(run_id)
-        self.require_writable(record)
-        updated = replace(record, status="running", control_action="resume")
-        self._run_store.save(updated)
+        def queue(record):
+            self.require_writable(record)
+            if record.status not in QueryLifecycle.SUSPENDED_STATUSES or record.control_action == "cancel":
+                raise AgentRunInvalidStateError(run_id, record.status)
+            return replace(record, status="running", control_action="resume")
+
+        updated = self._run_store.update_run(run_id, queue)
         self._emit(run_id, 'run_resume_requested', 'running', 'Cogent resume was queued.', {})
         return updated
 
@@ -653,44 +658,42 @@ class CogentRuntime:
         self._emit(run_id, kind, "running", "Evaluation provider attempt.", payload)
 
     def request_control(self, *, run_id: str, action: str, message: str = "") -> AgentRunRecord:
-        record = self.get_run(run_id)
-        self.require_writable(record)
-        if action == "cancel":
-            updated = replace(record, control_action="cancel")
-            if record.status != "running":
-                state = CogentState.from_mapping(record.runtime_state)
-                tools = self._restore_tools(record, record.context_snapshot)
-                context = self._base_tool_context(record, record.context_snapshot, actor_user_id=self._actor(record))
-                self._complete(updated, state, status="cancelled", answer="",
-                               terminal_reason="user_cancelled", tool_access=tools, context=context)
-                return self.get_run(run_id)
-        elif action == "pause":
-            updated = replace(record, control_action="pause")
-        elif action == "steer":
-            text = message.strip()
-            if not text:
-                raise ValueError("steering requires a non-empty message")
-            updated = replace(
-                record,
-                steering_messages=[*record.steering_messages, text],
-            )
-        else:
+        if action not in {"steer", "pause", "cancel"}:
             raise ValueError(f"unsupported control action: {action}")
-        self._run_store.save(updated)
+
+        def apply(current):
+            self._validate_control(current, action)
+            if action == "steer":
+                return current.with_steering(message)
+            if action == "pause" and current.control_action == "cancel":
+                raise AgentRunInvalidStateError(run_id, current.status)
+            return replace(current, control_action=action)
+
+        updated = self._run_store.update_run(run_id, apply)
+        if action == "cancel" and updated.status != "running":
+            state = CogentState.from_mapping(updated.runtime_state)
+            tools = self._restore_tools(updated, updated.context_snapshot)
+            context = self._base_tool_context(updated, updated.context_snapshot, actor_user_id=self._actor(updated))
+            self._complete(updated, state, status="cancelled", answer="",
+                           terminal_reason="user_cancelled", tool_access=tools, context=context)
+            return self.get_run(run_id)
         return updated
 
-    def request_compaction(self, *, run_id: str, instruction: str = "") -> AgentRunRecord:
-        record = self.get_run(run_id)
+    def _validate_control(self, record, action):
         self.require_writable(record)
-        updated = replace(
-            record,
-            pending_compaction={
-                "requested": True,
-                "instruction": instruction.strip(),
-            },
-        )
-        self._run_store.save(updated)
-        return updated
+        if record.control_action == "finish":
+            raise AgentRunInvalidStateError(record.run_id, "finishing")
+        try:
+            QueryLifecycle.assert_command(action, record.status)
+        except QueryStateError as exc:
+            raise AgentRunInvalidStateError(record.run_id, record.status) from exc
+
+    def request_compaction(self, *, run_id: str, instruction: str = "") -> AgentRunRecord:
+        def apply(record):
+            self._validate_control(record, "compact")
+            return replace(record, pending_compaction={"requested": True, "instruction": instruction.strip()})
+
+        return self._run_store.update_run(run_id, apply)
 
     def list_checkpoints(self, run_id: str, *, limit: int = 100) -> list[AgentCheckpoint]:
         record = self.get_run(run_id)
@@ -831,6 +834,8 @@ class CogentRuntime:
                     state.messages[0] = {"role": "system", "content": state.system_prompt}
                 state.retry_on_resume = True
                 record = self._persist(record, state, boundary="model_request")
+                if record.control_action in {"pause", "cancel"} or record.steering_messages:
+                    continue
                 visible_summary = []
 
                 def on_summary(text):
@@ -851,9 +856,14 @@ class CogentRuntime:
                         on_thinking=on_summary, offline_evaluation=self._is_offline_eval(record),
                     )
                 except GatewayRunCancelled:
-                    # Re-enter the durable control boundary before accepting any tool calls.
+                    self._reset_answer_stream(record.run_id, reason="model_interrupted",
+                                              request_index=state.request_count + 1, checkpoint_id=record.checkpoint_id)
                     continue
                 except LLMProviderError as exc:
+                    if self.get_run(record.run_id).control_action in {"pause", "cancel"}:
+                        self._reset_answer_stream(record.run_id, reason="model_interrupted",
+                                                  request_index=state.request_count + 1, checkpoint_id=record.checkpoint_id)
+                        continue
                     if self._is_offline_eval(record) and exc.route_trace:
                         self._emit(record.run_id, "route", "running", "Model routing failed.", exc.route_trace)
                     self._run_hooks(record, state, "error", f"model:{state.request_count + 1}", error=str(exc))
@@ -978,20 +988,23 @@ class CogentRuntime:
                 else:
                     self._emit_displayable_thinking(record.run_id, decision.provider, decision.provider_items or [])
 
-            if self._is_offline_eval(record):
+            if state.pending_calls or self._is_offline_eval(record):
                 controlled = self._control_boundary(record, state, adapter, context)
                 if controlled is not None:
                     return controlled
+                if not state.response_ready:
+                    continue
             self._run_hooks(record, state, "post_receive", str(state.request_count),
                             message=str(state.messages[-1].get("content") or ""))
             if not state.pending_calls:
                 latest = self.get_run(record.run_id)
                 if (
-                    latest.control_action
+                    latest.control_action in {"pause", "cancel"}
                     or latest.steering_messages
                     or latest.pending_compaction
                 ):
                     state.response_ready = False
+                    self._reset_answer_stream(record.run_id, reason="run_control", request_index=state.request_count)
                     continue
                 self._run_hooks(record, state, "turn_end", str(state.request_count))
                 if state.last_stop_reason.casefold() in {"length", "max_tokens", "max_output_tokens"} and state.recovery_count < MAX_MODEL_OUTPUT_RETRIES:
@@ -1020,6 +1033,18 @@ class CogentRuntime:
                         },
                     )
                     record = self._persist(record, state, boundary="output_recovery")
+                    continue
+                # Close admission before session-end hooks and ChangeSet capture. A
+                # concurrent instruction either wins this transaction or receives 409.
+                def finish_if_idle(current):
+                    if current.control_action in {"pause", "cancel"} or current.steering_messages or current.pending_compaction:
+                        return current
+                    return replace(current, control_action="finish")
+
+                record = self._run_store.update_run(record.run_id, finish_if_idle)
+                if record.control_action != "finish":
+                    state.response_ready = False
+                    self._reset_answer_stream(record.run_id, reason="run_control", request_index=state.request_count)
                     continue
                 answer = self._final_answer(state.messages)
                 if state.last_stop_reason.casefold() in {"length", "max_tokens", "max_output_tokens"}:
@@ -1056,7 +1081,7 @@ class CogentRuntime:
 
     def _gateway_run(self, run_id: str) -> GatewayRun:
         return GatewayRun(
-            run_id, lambda: self._run_store.get(run_id).control_action == "cancel",
+            run_id, lambda: self._run_store.get_control_action(run_id) in {"cancel", "pause"},
             lambda trace: self._emit(run_id, "maas_request", "running", "MaaS gateway request.", trace),
         )
 
@@ -1645,30 +1670,30 @@ class CogentRuntime:
             )
         if current.control_action == "pause":
             pending = {"type": "run_pause"}
+            paused = replace(current, status="paused", control_action=None, pending_approval=pending)
             paused = self._persist(
-                replace(
-                    current,
-                    status="paused",
-                    control_action=None,
-                    pending_approval=pending,
-                    result=self._result(current, state, answer=""),
-                ),
+                replace(paused, result=self._result(paused, state, answer="")),
                 state,
                 boundary="paused",
             )
-            return self._result(paused, state, answer="")
+            if paused.control_action == "cancel":
+                return self._complete(paused, state, status="cancelled", answer="", terminal_reason="user_cancelled",
+                                      tool_access=adapter._tools, context=context)
+            return paused.result
         if current.steering_messages:
+            if state.response_ready and not state.pending_calls:
+                state.response_ready = False
             for item in current.steering_messages:
                 self._append_user_message(state, item)
             current = self._persist(
-                replace(current, steering_messages=[]),
+                current,
                 state,
                 boundary="steering_applied",
             )
         if current.pending_compaction:
             self._compact(current, state, current.pending_compaction)
             current = self._persist(
-                replace(current, pending_compaction=None),
+                current,
                 state,
                 boundary="compact",
             )
@@ -1913,13 +1938,6 @@ class CogentRuntime:
         *,
         boundary: str,
     ) -> AgentRunRecord:
-        current = self._run_store.get(record.run_id)
-        if boundary not in {"paused", "resume"} and not boundary.startswith("terminal:"):
-            record = replace(record, control_action=current.control_action)
-        if boundary != "steering_applied":
-            record = replace(record, steering_messages=list(current.steering_messages))
-        if boundary != "compact":
-            record = replace(record, pending_compaction=current.pending_compaction)
         payload = state.to_dict()
         sequence = 1
         list_snapshots = getattr(self._run_store, "list_runtime_snapshots", None)
@@ -1939,11 +1957,24 @@ class CogentRuntime:
             boundary=boundary, runtime_engine=RUNTIME_ENGINE,
             runtime_state_version=RUNTIME_STATE_VERSION, state=payload,
         )
-        save_boundary = getattr(self._run_store, 'save_runtime_boundary', None)
-        if not callable(save_boundary):
-            raise RuntimeError('Cogent requires atomic state and snapshot persistence')
-        save_boundary(updated, snapshot)
-        return updated
+
+        def merge_controls(current):
+            action = current.control_action
+            if (boundary == "paused" and action == "pause"
+                    or boundary == "resume" and action == "resume"
+                    or boundary.startswith("terminal:")):
+                action = None
+            steering = current.steering_messages
+            if boundary in {"resume", "steering_applied"}:
+                # Only acknowledge the prefix included in this checkpoint.
+                steering = steering[len(record.steering_messages):]
+            compaction = current.pending_compaction
+            if boundary == "compact" and compaction == record.pending_compaction:
+                compaction = None
+            return replace(updated, control_action=action, steering_messages=steering,
+                           pending_compaction=compaction)
+
+        return self._run_store.update_run(record.run_id, merge_controls, snapshot=snapshot)
 
     def _restore_tools(
         self,
@@ -2147,6 +2178,7 @@ class CogentRuntime:
         reason: str,
         request_index: int,
         tool_call_count: int | None = None,
+        checkpoint_id: str | None = None,
     ) -> None:
         output: dict[str, Any] = {
             "reason": reason,
@@ -2154,9 +2186,12 @@ class CogentRuntime:
         }
         if tool_call_count is not None:
             output["tool_call_count"] = tool_call_count
+        event_key = f"answer-reset:{reason}:{request_index}"
+        if checkpoint_id:
+            event_key += f":{checkpoint_id}"
         self._run_store.append_event_once(
             run_id,
-            f"answer-reset:{reason}:{request_index}",
+            event_key,
             AgentRunEvent(
                 sequence=0,
                 type="answer_reset",

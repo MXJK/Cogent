@@ -616,6 +616,13 @@ class SQLiteAgentRunRepository:
         from ai_agent_platform.cogent.leases import file_run_lease
         return file_run_lease(self.database.path.parent / (self.database.path.name + '.run-locks'), run_id)
 
+    def get_control_action(self, run_id: str) -> str | None:
+        with self.database.connect() as conn:
+            row = conn.execute("SELECT control_action FROM agent_runs WHERE id = ?", (run_id,)).fetchone()
+        if row is None:
+            raise KeyError(run_id)
+        return row[0]
+
     def request_eval_stop(self, run_id: str) -> None:
         with self.database.transaction(immediate=True) as conn:
             conn.execute(
@@ -729,7 +736,11 @@ class SQLiteAgentRunRepository:
 
     def get(self, run_id: str) -> AgentRunRecord:
         with self.database.connect() as conn:
-            row = conn.execute("SELECT * FROM agent_runs WHERE id = ?", (run_id,)).fetchone()
+            return self._read_run(conn, run_id)
+
+    @staticmethod
+    def _read_run(conn, run_id):
+        row = conn.execute("SELECT * FROM agent_runs WHERE id = ?", (run_id,)).fetchone()
         if row is None:
             raise KeyError(run_id)
         return _run_from_row(row)
@@ -905,10 +916,13 @@ class SQLiteAgentRunRepository:
             (snapshot.run_id, snapshot.run_id),
         )
 
-    def save_runtime_boundary(self, record, snapshot) -> None:
+    def update_run(self, run_id, update, *, snapshot=None) -> AgentRunRecord:
         with self.database.transaction(immediate=True) as conn:
+            record = update(self._read_run(conn, run_id))
             self.save_in_transaction(conn, record)
-            self._save_snapshot_in_transaction(conn, snapshot)
+            if snapshot is not None:
+                self._save_snapshot_in_transaction(conn, snapshot)
+            return record
 
     def list_runtime_snapshots(
         self,

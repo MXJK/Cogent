@@ -127,7 +127,7 @@ class QueryLifecycle:
         QueryCommand.RESUME: frozenset({"waiting_approval"}),
         QueryCommand.CONTINUE: frozenset({"waiting_input", "paused"}),
         QueryCommand.STEER: ACTIVE_STATUSES | SUSPENDED_STATUSES,
-        QueryCommand.PAUSE: frozenset({"running"}),
+        QueryCommand.PAUSE: ACTIVE_STATUSES,
         QueryCommand.CANCEL: ACTIVE_STATUSES | SUSPENDED_STATUSES,
         QueryCommand.COMPACT: frozenset({"running", "paused"}),
     }

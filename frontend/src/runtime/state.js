@@ -21,6 +21,7 @@ export const state = {
   latestRunConversationId: "",
   latestRunBody: null,
   composerRunControlBusy: false,
+  composerSteerPendingRunId: "",
   composerCancelBusy: false,
   composerPauseRequestedRunId: "",
   checkpointHistory: [],

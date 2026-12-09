@@ -182,7 +182,19 @@ class CogentApp(App):
                 self.show_activity(str(exc))
                 return
         if self.busy:
-            self.show_activity("Run in progress · pause or cancel before submitting another request")
+            if self.active_run_id and self.run_status in QueryLifecycle.ACTIVE_STATUSES and not text.startswith("/"):
+                try:
+                    await self.application.control(self.active_run_id, QueryCommand.STEER, message=text)
+                except (ValueError, RuntimeError, PermissionError) as exc:
+                    self.show_activity(str(exc))
+                else:
+                    await self.query_one("#chat-area").mount(
+                        Static(f"❯ {text}", classes="message user-message", markup=False)
+                    )
+                    self.show_activity("Instructions queued for the next model call")
+                    return
+            else:
+                self.show_activity("Wait for the current request to be ready")
             self.query_one(ChatInput).load_text(text)
             return
         if self.run_status == "waiting_input" and not text.startswith("/"):
@@ -201,6 +213,7 @@ class CogentApp(App):
         except (ValueError, RuntimeError, PermissionError) as exc:
             self.show_activity(str(exc))
             return
+        self.active_run_id = None
         self.busy = True
         self.consume(events)
 
@@ -368,7 +381,7 @@ class CogentApp(App):
                 self.show_activity(str(exc))
 
     async def action_pause_run(self):
-        if self.active_run_id and self.run_status == "running":
+        if self.active_run_id and self.run_status in QueryLifecycle.ACTIVE_STATUSES:
             try:
                 await self.application.control(
                     self.active_run_id,

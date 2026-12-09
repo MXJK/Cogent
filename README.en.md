@@ -55,7 +55,7 @@ Organize documents by knowledge base, inspect indexing status and chunks, and op
 
 | Capability | What it provides |
 | --- | --- |
-| **Recoverable task execution** | Streamed events, approvals, questions, pause/resume, cancellation, context compaction, and restart recovery backed by Run/Event records. |
+| **Recoverable task execution** | Send instructions during a run with Enter. The next model turn receives them in order. Pause closes an active native model stream or waits for the current tool group, then Resume continues the same run. Run/Event records support approvals, questions, cancellation, compaction and restart recovery. |
 | **Controlled code operations** | Workspace-scoped reading, search, patches, writes, and commands; permission modes, approvals, ChangeSets, and file history for review and rewind. |
 | **Central model management** | Connections and models for OpenAI, DeepSeek, Anthropic, Google, Zhipu GLM, MiniMax, and Doubao, with automatic routing or manual selection. |
 | **Agent collaboration** | Subagents, Agent Teams, shared tasks, and mailboxes; background and team work can use isolated Git worktrees and report to the lead Run. |

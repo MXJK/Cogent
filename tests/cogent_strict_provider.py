@@ -59,12 +59,14 @@ class StrictDeepSeekTransport:
                               content=''.join('data: ' + json.dumps(e, ensure_ascii=False) + '\n\n' for e in events) + 'data: [DONE]\n\n')
 
     def install(self, monkeypatch):
-        original = httpx.Client
-        def client(*args, **kwargs):
-            if 'transport' not in kwargs:
-                kwargs['transport'] = httpx.MockTransport(self.respond)
-            return original(*args, **kwargs)
-        monkeypatch.setattr(httpx, 'Client', client)
+        for name in ('Client', 'AsyncClient'):
+            original = getattr(httpx, name)
+
+            def client(*args, _original=original, **kwargs):
+                kwargs.setdefault('transport', httpx.MockTransport(self.respond))
+                return _original(*args, **kwargs)
+
+            monkeypatch.setattr(httpx, name, client)
 
 
 def strict_app(root: Path):
