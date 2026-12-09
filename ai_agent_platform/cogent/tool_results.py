@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from ai_agent_platform.text_paging import read_text_page
 
 from .managed_files import ManagedFiles
 
@@ -45,7 +46,7 @@ class ToolResultFiles:
             return None
         return relative
 
-    def read(self, path: str, *, offset=0, limit=2000) -> dict:
+    def read(self, path: str, *, offset=0, limit=2000, char_offset=None) -> dict:
         relative = self.relative(path)
         if relative is None:
             raise PermissionError('The tool result is not in this conversation')
@@ -53,8 +54,6 @@ class ToolResultFiles:
         raw = self.files.read(relative, limit=int(ref['bytes']))
         if raw is None or hashlib.sha256(raw).hexdigest() != ref['sha256']:
             raise ValueError('The persisted tool result is missing or has changed')
-        lines = raw.decode().splitlines(keepends=True)
         offset, limit = max(0, int(offset)), max(1, min(int(limit), 2000))
-        content = ''.join(lines[offset:offset + limit])[:50_000]
-        return {'path': relative, 'content': content, 'start_line': offset + 1,
-                'total_lines': len(lines), 'truncated': len(content) < len(''.join(lines[offset:]))}
+        return {'path': relative, **read_text_page(raw.decode(), offset=offset, limit=limit,
+                                                   max_chars=50_000, char_offset=char_offset)}

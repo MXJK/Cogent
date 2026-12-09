@@ -851,8 +851,25 @@ class EvalService:
         agent = self._query_service.get_run(agent_id) if body else None
         snapshot = getattr(agent, "context_snapshot", None)
         runtime_state = getattr(agent, "runtime_state", {})
+        exec_ws = getattr(snapshot, "execution_workspace", None) if snapshot is not None else None
+        trial_paths = {
+            str(root),
+            str(Path(root)),
+            str(getattr(agent, "workspace_root", root)),
+        }
+        for extra_path in (
+            getattr(exec_ws, "execution_root", None),
+            getattr(exec_ws, "worktree_path", None),
+            getattr(exec_ws, "source_root", None),
+            body.get("execution_root"),
+            body.get("worktree_path"),
+            result.get("execution_root"),
+        ):
+            if extra_path:
+                trial_paths.add(str(extra_path))
+                trial_paths.add(str(Path(str(extra_path))))
         normalized_prompt = runtime_state.get("system_prompt") or ""
-        for path in sorted({str(root), str(getattr(agent, "workspace_root", root))}, key=len, reverse=True):
+        for path in sorted((item for item in trial_paths if item), key=len, reverse=True):
             normalized_prompt = normalized_prompt.replace(path, "<TRIAL_WORKSPACE>")
         for key in ("workspace_id", "session_id", "agent_run_id", "actor_user_id"):
             normalized_prompt = normalized_prompt.replace(pending[key], f"<{key.upper()}>")

@@ -158,6 +158,264 @@ class RepositoryToolTests(unittest.TestCase):
             self.assertEqual(result.result['engine'], 'python')
             self.assertEqual(result.result['matches'][0]['path'], 'app.xyz')
 
+    def test_glob_filters_before_truncation_and_supports_globstar_and_braces(self) -> None:
+        from ai_agent_platform.cogent.tools import CogentToolAdapter
+        from ai_agent_platform.integrations.permissions import ToolUseContext
+
+        with TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            # Create >1,200 files so unfiltered listing exceeds max_results and output cap.
+            for folder_idx in range(25):
+                folder = root / f'aa_bulk_{folder_idx:02d}'
+                folder.mkdir()
+                for file_idx in range(50):
+                    (folder / f'item_{file_idx:02d}.txt').write_text('bulk\n', encoding='utf-8')
+            (root / 'src' / '_pytest').mkdir(parents=True)
+            (root / 'src' / '_pytest' / 'logging.py').write_text('def clear(): pass\n', encoding='utf-8')
+            (root / 'test_requests.py').write_text('def test_root(): pass\n', encoding='utf-8')
+            (root / 'tests' / 'sub').mkdir(parents=True)
+            (root / 'tests' / 'test_blueprints.py').write_text('def test_bp(): pass\n', encoding='utf-8')
+            (root / 'tests' / 'sub' / 'extra_blueprint.py').write_text('pass\n', encoding='utf-8')
+            (root / 'pyproject.toml').write_text('[project]\n', encoding='utf-8')
+            (root / 'tox.ini').write_text('[tox]\n', encoding='utf-8')
+            (root / 'examples' / 'celery').mkdir(parents=True)
+            (root / 'examples' / 'celery' / 'pyproject.toml').write_text('[project]\n', encoding='utf-8')
+
+            registry = ToolRegistry()
+            register_repository_tools(registry)
+            adapter = CogentToolAdapter(registry)
+            context = ToolUseContext(
+                run_id='run_glob',
+                conversation_id='sess_glob',
+                workspace_id='ws_glob',
+                workspace_root=str(root),
+            )
+
+            call_seq = 0
+
+            def run_glob(**args):
+                nonlocal call_seq
+                call_seq += 1
+                prepared = adapter.prepare(ToolCall('Glob', args, f'call_glob_{call_seq}'), context=context)
+                return adapter.execute(prepared, context)
+
+            exact = run_glob(pattern='src/_pytest/logging.py')
+            self.assertTrue(exact.ok)
+            self.assertEqual(exact.result['files'], ['src/_pytest/logging.py'])
+            self.assertEqual(exact.result['count'], 1)
+
+            for path in ('src/_pytest', 'src/./_pytest', 'src//_pytest'):
+                with self.subTest(path=path):
+                    result = run_glob(path=path, pattern='logging.py')
+                    self.assertTrue(result.ok, result.error)
+                    self.assertEqual(result.result['files'], ['src/_pytest/logging.py'])
+
+            globstar_root = run_glob(pattern='**/test*.py')
+            self.assertTrue(globstar_root.ok)
+            self.assertIn('test_requests.py', globstar_root.result['files'])
+            self.assertIn('tests/test_blueprints.py', globstar_root.result['files'])
+
+            nested_zero = run_glob(pattern='tests/**/*blueprint*')
+            self.assertTrue(nested_zero.ok)
+            self.assertEqual(
+                sorted(nested_zero.result['files']),
+                ['tests/sub/extra_blueprint.py', 'tests/test_blueprints.py'],
+            )
+
+            braces = run_glob(pattern='{pyproject.toml,setup.cfg,tox.ini,setup.py}')
+            self.assertTrue(braces.ok)
+            self.assertEqual(sorted(braces.result['files']), ['pyproject.toml', 'tox.ini'])
+
+            # Star pattern still matches nested files (required by offline_model.py).
+            star_toml = run_glob(pattern='*.toml')
+            self.assertTrue(star_toml.ok)
+            self.assertEqual(
+                sorted(star_toml.result['files']),
+                ['examples/celery/pyproject.toml', 'pyproject.toml'],
+            )
+
+            # Even when output exceeds max_output_chars, structured files list is preserved.
+            oversized = run_glob(pattern='**/*', max_results=5000)
+            self.assertTrue(oversized.ok)
+            self.assertIsInstance(oversized.result['files'], list)
+            self.assertGreater(len(oversized.result['files']), 0)
+            self.assertEqual(oversized.result['count'], len(oversized.result['files']))
+            self.assertTrue(oversized.result['truncated'])
+
+    def test_grep_passes_include_and_uses_regex_phrase_matching(self) -> None:
+        from ai_agent_platform.cogent.tools import CogentToolAdapter
+        from ai_agent_platform.integrations.permissions import ToolUseContext
+
+        with TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / 'CHANGES.rst').write_text(
+                ''.join(f'- Mention Blueprint release note {i}\n' for i in range(150)),
+                encoding='utf-8',
+            )
+            (root / 'src' / 'flask').mkdir(parents=True)
+            (root / 'src' / 'flask' / 'blueprints.py').write_text(
+                'class Blueprint:\n    pass\n',
+                encoding='utf-8',
+            )
+            (root / 'tests').mkdir()
+            (root / 'tests' / 'conftest.py').write_text(
+                ''.join(f'# may not be relevant {i}\n' for i in range(150)),
+                encoding='utf-8',
+            )
+            (root / 'tests' / 'test_blueprints.py').write_text(
+                'def test_dot():\n    raise ValueError("\'name\' may not contain a dot.")\n',
+                encoding='utf-8',
+            )
+
+            registry = ToolRegistry()
+            register_repository_tools(registry)
+            adapter = CogentToolAdapter(registry)
+            context = ToolUseContext(
+                run_id='run_grep',
+                conversation_id='sess_grep',
+                workspace_id='ws_grep',
+                workspace_root=str(root),
+            )
+
+            call_seq = 0
+
+            def run_grep(**args):
+                nonlocal call_seq
+                call_seq += 1
+                prepared = adapter.prepare(ToolCall('Grep', args, f'call_grep_{call_seq}'), context=context)
+                return adapter.execute(prepared, context)
+
+            for force_python in (False, True):
+                patcher = (
+                    patch('ai_agent_platform.tools.repository.shutil.which', return_value=None)
+                    if force_python
+                    else patch('ai_agent_platform.tools.repository.shutil.which', wraps=__import__('shutil').which)
+                )
+                with patcher:
+                    cls_res = run_grep(pattern='class Blueprint', include='*.py')
+                    self.assertTrue(cls_res.ok)
+                    self.assertEqual(
+                        [m['path'] for m in cls_res.result['matches']],
+                        ['src/flask/blueprints.py'],
+                    )
+                    phrase_res = run_grep(pattern='may not contain a dot', path='tests')
+                    self.assertTrue(phrase_res.ok)
+                    self.assertEqual(
+                        [m['path'] for m in phrase_res.result['matches']],
+                        ['tests/test_blueprints.py'],
+                    )
+
+    def test_grep_scoped_include_and_ignored_directories(self) -> None:
+        import shutil
+
+        from ai_agent_platform.cogent.tools import CogentToolAdapter
+        from ai_agent_platform.integrations.permissions import ToolUseContext
+
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ('src/core/mod.py', 'src/build/core/output.py', 'build/generated.py', 'notes.md'):
+                file = root / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text('needle', encoding='utf-8')
+            engines = [('python', None)]
+            if binary := shutil.which('rg'):
+                engines.append(('rg', binary))
+            for engine, executable in engines:
+                registry = ToolRegistry()
+                register_repository_tools(registry)
+                adapter = CogentToolAdapter(registry)
+                ctx = ToolUseContext(run_id='grep', conversation_id='chat', workspace_id='ws', workspace_root=folder)
+                for path, include in (('src', 'core/*.py'), ('src', 'src/core/*.py'), ('.', '*.py')):
+                    with self.subTest(engine=engine, path=path, include=include), patch(
+                        'ai_agent_platform.tools.repository.shutil.which', return_value=executable
+                    ):
+                        call = ToolCall('Grep', {'path': path, 'pattern': 'needle', 'include': include},
+                                        f'{engine}:{path}:{include}')
+                        result = adapter.execute(adapter.prepare(call, context=ctx), ctx)
+                        self.assertTrue(result.ok, result.error)
+                        self.assertEqual(result.result['engine'], engine)
+                        self.assertEqual([m['path'] for m in result.result['matches']], ['src/core/mod.py'])
+
+    def test_read_file_cursor_round_trips_partial_lines_and_registry_truncation(self) -> None:
+        from ai_agent_platform.cogent.tools import CogentToolAdapter
+        from ai_agent_platform.integrations.permissions import ToolUseContext
+
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            # The first page ends inside CRLF. Escaped characters on later pages
+            # exceed the registry's JSON budget before reaching the file read cap.
+            content = '甲' * 49999 + '\r\n' + '"\t' * 60000 + '\n尾'
+            (root / 'data.txt').write_bytes(content.encode())
+            registry = ToolRegistry()
+            register_repository_tools(registry)
+            adapter = CogentToolAdapter(registry)
+            ctx = ToolUseContext(run_id='read', conversation_id='chat', workspace_id='ws', workspace_root=folder)
+            pieces = []
+            start = 0
+            registry_truncated = False
+            while start < len(content):
+                args = {'file_path': 'data.txt', 'limit': 2}
+                if start:
+                    args['char_offset'] = start
+                call = ToolCall('ReadFile', args, f'read-{start}')
+                result = adapter.execute(adapter.prepare(call, context=ctx), ctx)
+                self.assertTrue(result.ok, result.error)
+                page = result.result
+                self.assertEqual(page['start_char'], start)
+                self.assertTrue(page['content'])
+                pieces.append(page['content'])
+                start += len(page['content'])
+                self.assertEqual(page['next_char_offset'], start if start < len(content) else None)
+                registry_truncated |= result.output_truncated
+            self.assertTrue(registry_truncated)
+            self.assertEqual(''.join(pieces), content)
+
+    def test_read_file_large_source_and_structured_truncation(self) -> None:
+        from ai_agent_platform.cogent.tools import CogentToolAdapter
+        from ai_agent_platform.integrations.permissions import ToolUseContext
+        from ai_agent_platform.integrations.tools import _truncate_output
+
+        with TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            lines = [f'line_{i:04d} = "value_{i:04d}_padding_text"\n' for i in range(1, 701)]
+            (root / 'models.py').write_text(''.join(lines), encoding='utf-8')
+            registry = ToolRegistry()
+            register_repository_tools(registry)
+            adapter = CogentToolAdapter(registry)
+            context = ToolUseContext(
+                run_id='run_read',
+                conversation_id='sess_read',
+                workspace_id='ws_read',
+                workspace_root=str(root),
+            )
+            prepared = adapter.prepare(
+                ToolCall('ReadFile', {'file_path': 'models.py'}, 'call_read'),
+                context=context,
+            )
+            result = adapter.execute(prepared, context)
+            self.assertTrue(result.ok)
+            self.assertFalse(result.output_truncated)
+            self.assertEqual(result.result['path'], 'models.py')
+            self.assertEqual(result.result['total_lines'], 700)
+            self.assertEqual(result.result['end_line'], 700)
+            self.assertFalse(result.result['truncated'])
+            self.assertIn('line_0700', result.result['content'])
+            self.assertEqual(len(result.result['content_hash']), 64)
+
+            # Forced structured truncation preserves path, content_hash, content prefix, and accurate end_line.
+            truncated_payload, was_truncated = _truncate_output(result.result, max_chars=500)
+            self.assertTrue(was_truncated)
+            self.assertTrue(truncated_payload['truncated'])
+            self.assertEqual(truncated_payload['path'], 'models.py')
+            self.assertEqual(truncated_payload['content_hash'], result.result['content_hash'])
+            self.assertIsInstance(truncated_payload['content'], str)
+            self.assertGreater(len(truncated_payload['content']), 0)
+            self.assertLess(truncated_payload['end_line'], 700)
+            self.assertEqual(
+                truncated_payload['end_line'],
+                truncated_payload['start_line'] + max(0, len(truncated_payload['content'].splitlines()) - 1),
+            )
+
 class ProjectInstructionTests(unittest.TestCase):
 
     def test_nested_cogent_and_agents_multi_directory_scopes(self) -> None:

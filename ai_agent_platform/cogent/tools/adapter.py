@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 import difflib
-import fnmatch
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from ai_agent_platform.cogent.tools.base import Tool, ToolCategory
 from ai_agent_platform.integrations.permissions import ToolUseContext
 from ai_agent_platform.integrations.tools import ToolCall, ToolResult, ToolSpec
+from ai_agent_platform.tools.repository import match_workspace_glob
 
 
 @dataclass(frozen=True)
@@ -147,15 +147,34 @@ class CogentToolAdapter:
         source = self._tools.get_spec(actual_name)
         if source is None:
             raise ValueError(f"tool unavailable for this run: {call.name}")
+        normalized_args = self.normalize_arguments(
+            call.name,
+            call.arguments,
+            context=context,
+        )
         if call.name == 'ReadFile' and self.result_files is not None:
-            relative = self.result_files.relative(str(call.arguments.get('file_path') or ''))
+            raw_file_path = str(call.arguments.get('file_path') or '')
+            normalized_file_path = str(normalized_args.get('file_path') or '')
+            relative = self.result_files.relative(raw_file_path)
+            if relative is None and normalized_file_path != raw_file_path:
+                relative = self.result_files.relative(normalized_file_path)
             if relative is not None:
-                return PreparedCall(call, ToolCall(actual_name, {'path': relative}, call.call_id, call.source),
-                    Tool(call.name, 'read', source.description), source, 'result_read',
-                    permission_arguments={**call.arguments, 'file_path': relative})
+                return PreparedCall(
+                    call,
+                    ToolCall(actual_name, {'path': relative}, call.call_id, call.source),
+                    Tool(call.name, 'read', source.description),
+                    source,
+                    'result_read',
+                    permission_arguments={**normalized_args, 'file_path': relative},
+                )
+        normalized_call = replace(call, arguments=normalized_args)
         execution = ToolCall(
             name=actual_name,
-            arguments=self._translate_arguments(call, context=context),
+            arguments=self._translate_arguments(
+                normalized_call,
+                context=context,
+                source=source,
+            ),
             call_id=call.call_id,
             source=call.source,
         )
@@ -164,13 +183,15 @@ class CogentToolAdapter:
             execution,
             Tool(call.name, _category(source), source.description),
             source,
+            permission_arguments=normalized_args,
         )
 
     def execute(self, prepared: PreparedCall, context: ToolUseContext) -> ToolResult:
         if prepared.internal == 'result_read':
-            args = prepared.visible_call.arguments
+            args = prepared.permission_arguments or prepared.visible_call.arguments
             return _internal_result(prepared.visible_call, self.result_files.read(
-                str(args.get('file_path') or ''), offset=args.get('offset', 0), limit=args.get('limit', 2000)))
+                str(args.get('file_path') or ''), offset=args.get('offset', 0),
+                limit=args.get('limit', 2000), char_offset=args.get('char_offset')))
         if prepared.internal == "tool_search":
             return _internal_result(
                 prepared.visible_call,
@@ -190,7 +211,11 @@ class CogentToolAdapter:
             call_id=raw.call_id,
             name=prepared.visible_call.name,
             ok=raw.ok,
-            result=self._postprocess(prepared.visible_call, raw.result),
+            result=self._postprocess(
+                prepared.visible_call,
+                raw.result,
+                normalized_arguments=prepared.permission_arguments,
+            ),
             error=raw.error,
             provider=raw.provider,
             permission_level=raw.permission_level,
@@ -204,6 +229,41 @@ class CogentToolAdapter:
             cached=raw.cached,
             permission_decision=raw.permission_decision,
         )
+
+    @staticmethod
+    def normalize_arguments(
+        tool_name: str,
+        arguments: Mapping[str, Any],
+        *,
+        context: ToolUseContext,
+    ) -> dict[str, Any]:
+        """Lexically normalize in-workspace absolute paths to workspace-relative paths."""
+        normalized = dict(arguments)
+        if tool_name in {"ReadFile", "WriteFile", "EditFile"}:
+            raw_path = normalized.get("file_path")
+            if isinstance(raw_path, str):
+                normalized["file_path"] = _normalize_in_workspace_path(
+                    raw_path,
+                    context=context,
+                    allow_root=False,
+                )
+        elif tool_name in {"Glob", "Grep"}:
+            raw_path = normalized.get("path")
+            if isinstance(raw_path, str):
+                normalized["path"] = _normalize_in_workspace_path(
+                    raw_path,
+                    context=context,
+                    allow_root=True,
+                )
+        elif tool_name == "Bash":
+            raw_cwd = normalized.get("cwd")
+            if isinstance(raw_cwd, str):
+                normalized["cwd"] = _normalize_in_workspace_path(
+                    raw_cwd,
+                    context=context,
+                    allow_root=True,
+                )
+        return normalized
 
     def _search(self, arguments: dict[str, Any]) -> dict[str, Any]:
         query = str(arguments.get("query") or "").casefold()
@@ -231,6 +291,7 @@ class CogentToolAdapter:
         call: ToolCall,
         *,
         context: ToolUseContext,
+        source: ToolSpec | None = None,
     ) -> dict[str, Any]:
         args = dict(call.arguments)
         if call.name == "ReadFile":
@@ -241,6 +302,7 @@ class CogentToolAdapter:
                 "start_line": offset + 1,
                 "end_line": offset + limit,
                 "max_chars": 50_000,
+                **({"char_offset": args["char_offset"]} if "char_offset" in args else {}),
             }
         if call.name == "WriteFile":
             translated: dict[str, Any] = {
@@ -253,15 +315,18 @@ class CogentToolAdapter:
         if call.name == "EditFile":
             return {"patch": self._edit_patch(args, context=context)}
         if call.name == "Glob":
-            return {
+            translated = {
                 "path": str(args.get("path") or "."),
                 "max_results": max(
                     1,
                     min(int(args.get("max_results") or 1000), 5000),
                 ),
             }
+            if _source_accepts_property(source, "pattern"):
+                translated["pattern"] = str(args.get("pattern") or "*")
+            return translated
         if call.name == "Grep":
-            return {
+            translated = {
                 "query": str(args.get("pattern") or ""),
                 "path": str(args.get("path") or "."),
                 "max_results": max(
@@ -273,6 +338,12 @@ class CogentToolAdapter:
                     min(int(args.get("context_lines") or 0), 20),
                 ),
             }
+            if _source_accepts_property(source, "regex"):
+                translated["regex"] = True
+            include = str(args.get("include") or "").strip()
+            if include and _source_accepts_property(source, "include"):
+                translated["include"] = include
+            return translated
         if call.name == "Bash":
             return {
                 "command": str(args.get("command") or ""),
@@ -329,16 +400,77 @@ class CogentToolAdapter:
         )
 
     @staticmethod
-    def _postprocess(call: ToolCall, value: Any) -> Any:
+    def _postprocess(
+        call: ToolCall,
+        value: Any,
+        *,
+        normalized_arguments: Mapping[str, Any] | None = None,
+    ) -> Any:
         if call.name != "Glob" or not isinstance(value, dict):
             return value
-        pattern = str(call.arguments.get("pattern") or "*")
+        raw_files = value.get("files")
+        if not isinstance(raw_files, list):
+            return value
+        args = normalized_arguments if normalized_arguments is not None else call.arguments
+        pattern = str(args.get("pattern") or "*")
+        base_rel = str(args.get("path") or ".")
         files = [
             item
-            for item in value.get("files", [])
-            if fnmatch.fnmatch(str(item), pattern)
+            for item in raw_files
+            if match_workspace_glob(
+                str(item),
+                pattern,
+                base_rel=base_rel,
+                basename_when_no_slash=False,
+            )
         ]
         return {**value, "files": files, "count": len(files)}
+
+
+def _workspace_roots(context: ToolUseContext) -> tuple[Path, ...]:
+    candidates: list[Path] = []
+    seen: set[str] = set()
+    for raw in (context.execution_root, context.workspace_root):
+        if not raw:
+            continue
+        raw_path = Path(raw)
+        for item in (raw_path, raw_path.expanduser().resolve()):
+            key = str(item)
+            if key not in seen:
+                seen.add(key)
+                candidates.append(item)
+    return tuple(candidates)
+
+
+def _normalize_in_workspace_path(
+    raw: str,
+    *,
+    context: ToolUseContext,
+    allow_root: bool,
+) -> str:
+    if not raw:
+        return raw
+    candidate = Path(raw)
+    if not candidate.is_absolute() or ".." in candidate.parts:
+        return raw
+    for base in _workspace_roots(context):
+        try:
+            rel = candidate.relative_to(base)
+        except ValueError:
+            continue
+        if rel == Path("."):
+            return "." if allow_root else raw
+        return rel.as_posix()
+    return raw
+
+
+def _source_accepts_property(source: ToolSpec | None, name: str) -> bool:
+    if source is None:
+        return True
+    properties = source.input_schema.get("properties")
+    if not isinstance(properties, dict):
+        return True
+    return name in properties
 
 
 _ALIASES = {
@@ -380,6 +512,8 @@ def _visible_spec(name: str, source: ToolSpec) -> ToolSpec:
             "properties": {
                 "file_path": {"type": "string"},
                 "offset": {"type": "integer", "minimum": 0},
+                "char_offset": {"type": "integer", "minimum": 0,
+                                "description": "Pass the previous next_char_offset to resume at the first unread character. Overrides offset."},
                 "limit": {"type": "integer", "minimum": 1},
             },
             "additionalProperties": False,

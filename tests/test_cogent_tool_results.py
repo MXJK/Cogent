@@ -21,6 +21,41 @@ def test_result_files_are_durable_scoped_and_hash_verified(tmp_path):
         restored.read(preview['path'])
 
 
+def test_persisted_result_can_resume_inside_a_long_json_line(tmp_path):
+    store = ToolResultFiles(str(tmp_path), {}, 'session_fixture')
+    path = store.persist('run_fixture', {'call_id': 'long', 'message': '甲' * 70000})['path']
+    first = store.read(path)
+    second = store.read(path, char_offset=first['next_char_offset'])
+    assert second['next_char_offset'] is None
+    assert first['content'] + second['content'] == (tmp_path / path).read_text()
+
+
+def test_model_can_finish_long_line_from_the_cursor_in_its_tool_message(tmp_path):
+    from ai_agent_platform.tools import register_repository_tools
+
+    text = 'a' * 51000 + '尾'
+    (tmp_path / 'source.txt').write_text(text)
+    registry = ToolRegistry()
+    register_repository_tools(registry)
+    pieces = []
+
+    def next_page(messages, tools, kwargs):
+        payload = messages[-1]['content']
+        page = payload['result']
+        pieces.append(page['content'])
+        cursor = page['next_char_offset']
+        if cursor is None:
+            return response('Done.')
+        assert cursor == len(''.join(pieces)) < 50000
+        return response('', ToolCall('ReadFile', {'file_path': 'source.txt', 'char_offset': cursor}, 'second'))
+
+    model = ScriptedClient(response('', ToolCall('ReadFile', {'file_path': 'source.txt'}, 'first')),
+                           next_page, next_page)
+    runtime = runtime_for(tmp_path, model, registry=registry)
+    assert execute(runtime, tmp_path, start(runtime, tmp_path)).status == 'completed'
+    assert ''.join(pieces) == text
+
+
 @pytest.mark.parametrize('parent', [
     '.cogent',
     '.cogent/sessions/run_fixture',

@@ -1153,17 +1153,101 @@ def _truncate_output(result: Any, *, max_chars: int) -> tuple[Any, bool]:
     if len(encoded) <= max_chars:
         return result, False
     if isinstance(result, dict):
-        metadata = {
+        metadata: dict[str, Any] = {
             name: value
             for name, value in result.items()
-            if value is None or isinstance(value, (bool, int, float))
+            if (
+                value is None
+                or isinstance(value, (bool, int, float))
+                or (
+                    isinstance(value, str)
+                    and name not in {"content", "stdout", "stderr", "diff", "patch"}
+                    and len(value) <= 256
+                )
+            )
         }
+        if "truncated" in result:
+            metadata["truncated"] = True
         for name in ("changed_files", "command"):
             value = result.get(name)
             if isinstance(value, list):
                 candidate = json.dumps(value, ensure_ascii=False)
                 if len(candidate) <= max_chars // 2:
                     metadata[name] = value
+
+        list_key = (
+            "files"
+            if isinstance(result.get("files"), list)
+            else ("matches" if isinstance(result.get("matches"), list) else None)
+        )
+        if list_key is not None:
+            original_list = result[list_key]
+            metadata["truncated"] = True
+            metadata["total_count"] = len(original_list)
+            metadata[list_key] = []
+            metadata["count"] = len(original_list)
+            base_size = len(json.dumps(metadata, ensure_ascii=False))
+            kept: list[Any] = []
+            used = base_size
+            for item in original_list:
+                try:
+                    item_size = len(json.dumps(item, ensure_ascii=False))
+                except TypeError:
+                    item_size = len(json.dumps(str(item), ensure_ascii=False))
+                extra = item_size + (2 if kept else 0)
+                if used + extra > max_chars:
+                    break
+                kept.append(item)
+                used += extra
+            metadata[list_key] = kept
+            metadata["count"] = len(kept)
+            while kept and len(json.dumps(metadata, ensure_ascii=False)) > max_chars:
+                kept.pop()
+                metadata["count"] = len(kept)
+            return metadata, True
+
+        if isinstance(result.get("content"), str):
+            raw_content = result["content"]
+            has_line_range = (
+                isinstance(metadata.get("start_line"), int)
+                and not isinstance(metadata.get("start_line"), bool)
+                and isinstance(metadata.get("end_line"), int)
+                and not isinstance(metadata.get("end_line"), bool)
+            )
+            start_line = int(metadata["start_line"]) if has_line_range else 1
+            metadata["truncated"] = True
+            metadata["content"] = ""
+            metadata["chars"] = 0
+
+            def _apply_content(prefix_len: int) -> int:
+                kept_text = raw_content[:prefix_len]
+                metadata["content"] = kept_text
+                metadata["chars"] = len(kept_text)
+                if has_line_range and isinstance(result.get("start_char"), int) and "next_char_offset" in result:
+                    metadata["next_char_offset"] = (
+                        result["start_char"] + len(kept_text) if len(kept_text) < len(raw_content)
+                        else result["next_char_offset"]
+                    )
+                if has_line_range:
+                    metadata["end_line"] = (
+                        start_line + max(0, len(kept_text.splitlines()) - 1)
+                        if kept_text
+                        else start_line
+                    )
+                return len(json.dumps(metadata, ensure_ascii=False))
+
+            lo, hi = 0, min(len(raw_content), max_chars)
+            best = 0
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                if _apply_content(mid) <= max_chars:
+                    best = mid
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            _apply_content(best)
+            return metadata, True
+
         metadata_size = len(json.dumps(metadata, ensure_ascii=False))
         preview_size = max(0, max_chars - metadata_size - 40)
         metadata["truncated_output_preview"] = encoded[:preview_size]

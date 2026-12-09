@@ -60,8 +60,7 @@ from ai_agent_platform.integrations.permissions import (
     ToolUseContext,
     canonical_arguments_hash,
 )
-from ai_agent_platform.integrations.tools import ToolCall, ToolResult
-from ai_agent_platform.integrations.tools import summarize_tool_arguments
+from ai_agent_platform.integrations.tools import ToolCall, ToolResult, _truncate_output, summarize_tool_arguments
 
 
 class LegacyRunReadOnlyError(AgentRunInvalidStateError):
@@ -312,7 +311,7 @@ class CogentRuntime:
                     state.recalled_memory = ''
             state.system_prompt = build_system_prompt(
                 snapshot=run_context,
-                workspace_root=workspace_root,
+                workspace_root=self._effective_workspace_root(record, run_context),
                 permission_mode=state.permission_mode,
                 sandbox_status=str(state.sandbox.get("status") or "unavailable"),
                 tools=adapter.list_specs(),
@@ -807,7 +806,8 @@ class CogentRuntime:
                 if self._is_offline_eval(record):
                     state.eval_tool_schema_hash = hashlib.sha256(schema_json.encode()).hexdigest()
                 state.system_prompt = build_system_prompt(
-                    snapshot=record.context_snapshot, workspace_root=record.workspace_root,
+                    snapshot=record.context_snapshot,
+                    workspace_root=self._effective_workspace_root(record),
                     permission_mode=state.permission_mode,
                     sandbox_status=str(state.sandbox.get("status") or "unavailable"),
                     tools=specs, memory=state.recalled_memory, active_skill=state.active_skill,
@@ -1148,7 +1148,8 @@ class CogentRuntime:
             try:
                 if call.name == 'EditFile':
                     from ai_agent_platform.cogent.tools.base import Tool
-                    initial = self._checker(record, state).check(Tool('EditFile', 'write'), call.arguments)
+                    edit_args = adapter.normalize_arguments('EditFile', call.arguments, context=context)
+                    initial = self._checker(record, state).check(Tool('EditFile', 'write'), edit_args)
                     if initial.effect == 'deny':
                         raise PermissionError(initial.reason)
                 item = adapter.prepare(call, context=context)
@@ -1923,12 +1924,7 @@ class CogentRuntime:
             change_set_id=change_set_id,
             pending_approval=record.pending_approval,
             workspace_mode=workspace_mode or "patch_only",
-            execution_root=(
-                record.context_snapshot.execution_workspace.execution_root
-                if record.context_snapshot is not None
-                and record.context_snapshot.execution_workspace is not None
-                else record.workspace_root
-            ),
+            execution_root=self._effective_workspace_root(record),
         )
 
     def _persist(
@@ -2097,13 +2093,22 @@ class CogentRuntime:
         )
         return replace(context, approvals=approvals)
 
+    @staticmethod
+    def _effective_workspace_root(
+        record: AgentRunRecord,
+        snapshot: RunContextSnapshot | None = None,
+    ) -> str:
+        snap = snapshot if snapshot is not None else record.context_snapshot
+        if (
+            snap is not None
+            and snap.execution_workspace is not None
+            and snap.execution_workspace.execution_root
+        ):
+            return str(snap.execution_workspace.execution_root)
+        return str(record.workspace_root)
+
     def _checker(self, record: AgentRunRecord, state: CogentState) -> PermissionChecker:
-        root = Path(
-            record.context_snapshot.execution_workspace.execution_root
-            if record.context_snapshot is not None
-            and record.context_snapshot.execution_workspace is not None
-            else record.workspace_root
-        )
+        root = Path(self._effective_workspace_root(record))
         checker = PermissionChecker(
             DangerousCommandDetector(),
             PathSandbox(str(root)),
@@ -2119,14 +2124,9 @@ class CogentRuntime:
             checker.plan_file_path = self._plan_file_path(record)
         return checker
 
-    @staticmethod
-    def _plan_file_path(record: AgentRunRecord) -> str:
-        root = Path(
-            record.context_snapshot.execution_workspace.execution_root
-            if record.context_snapshot is not None
-            and record.context_snapshot.execution_workspace is not None
-            else record.workspace_root
-        )
+    @classmethod
+    def _plan_file_path(cls, record: AgentRunRecord) -> str:
+        root = Path(cls._effective_workspace_root(record))
         return str(root / ".cogent" / "plans" / f"{record.conversation_id}.md")
 
     @staticmethod
@@ -2147,6 +2147,17 @@ class CogentRuntime:
         raw = json.dumps(response, ensure_ascii=False, default=str)
         if not force_spill and len(raw) <= self._tool_result_max_chars:
             return response
+        page = response.get("result")
+        if (not force_spill and response.get("name") == "ReadFile"
+                and isinstance(page, dict) and "next_char_offset" in page):
+            # Keep the cursor alongside the exact prefix delivered to the model.
+            envelope = {**response, "result": {}, "output_truncated": True}
+            overhead = len(json.dumps(envelope, ensure_ascii=False, default=str)) - len("{}")
+            bounded, _ = _truncate_output(page, max_chars=self._tool_result_max_chars - overhead)
+            if bounded.get("content") and (
+                len(json.dumps(bounded, ensure_ascii=False)) + overhead <= self._tool_result_max_chars
+            ):
+                return {**envelope, "result": bounded}
         from .tool_results import ToolResultFiles
         return ToolResultFiles(record.workspace_root, state.tool_result_files,
                                record.conversation_id).persist(record.run_id, response)

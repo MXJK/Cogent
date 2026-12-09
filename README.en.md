@@ -65,6 +65,8 @@ Organize documents by knowledge base, inspect indexing status and chunks, and op
 | **Execution visibility** | Current Run details, full Trace audit, and usage ledgers; evaluations run via backend APIs and CLI scripts. |
 | **Native tenants and MaaS** | Optional `tenant_token` auth (`cgt_...`), per-tenant model/workspace/session/Run/memory isolation, and an internal dual-replica Go MaaS data plane with Redis admission, P2C scheduling, ejection, and metering. |
 
+In a repository subdirectory, `Glob` accepts equivalent relative paths. `Grep` matches `include` against the search directory or workspace root and excludes directories such as `build/`. To continue a `ReadFile` page, pass its `next_char_offset` as `char_offset`. This resumes at the first unread Unicode character, even within a line. The cursor is `null` at EOF.
+
 ## Quickstart
 
 Use Docker Desktop or a compatible Docker Compose environment. Run these commands from

@@ -586,3 +586,237 @@ def test_mcp_permissions_match_identity_not_filesystem_path(tmp_path):
     permission = checker(tmp_path, rules=[Rule("mcp_call", "notes__write", "deny")])
     assert permission.check(Tool("mcp_call", "write"), {"server": "notes", "tool": "write", "arguments": {}}).effect == "deny"
     assert permission.check(Tool("mcp_call", "read"), {"server": "notes", "tool": "read", "arguments": {}}).effect == "allow"
+
+
+def test_system_prompt_and_path_sandbox_align_on_execution_root_and_normalize_in_workspace_paths(tmp_path):
+    import json
+    import sys
+
+    from ai_agent_platform.domain.run_context import (
+        ExecutionWorkspaceContext,
+        GitContext,
+        GitDirtySummary,
+        IdentityContext,
+        InstructionContext,
+        ModelSelectionSnapshot,
+        ProjectContext,
+        RunContextSnapshot,
+        RunMetadata,
+        SessionContext,
+        ToolSelectionContext,
+    )
+    from ai_agent_platform.integrations.execution_workspace import ExecutionWorkspaceRuntime
+    from ai_agent_platform.tools.repository import register_repository_tools
+    from ai_agent_platform.tools.sandbox import register_sandbox_tools
+
+    source_root = tmp_path / "source_repo"
+    source_root.mkdir()
+    (source_root / "src").mkdir()
+    (source_root / "src" / "app.py").write_text("def greet():\n    return 'old'\n", encoding="utf-8")
+    (source_root / ".env").write_text("SECRET=1\n", encoding="utf-8")
+    outside_dir = tmp_path / "outside"
+    outside_dir.mkdir()
+    outside_file = outside_dir / "secret.txt"
+    outside_file.write_text("do-not-read\n", encoding="utf-8")
+
+    sandbox_parent = tmp_path / "sandbox_parent"
+    exec_runtime = ExecutionWorkspaceRuntime(runtime_parent=sandbox_parent)
+    registry = ToolRegistry(PermissionResolver())
+    register_repository_tools(registry)
+    register_sandbox_tools(
+        registry,
+        mode="local",
+        workspace_parent=str(sandbox_parent),
+        execution_workspace_runtime=exec_runtime,
+    )
+
+    store = InMemoryAgentRunStore()
+    captured_prompt: list[str] = []
+
+    def step_one(messages, tools, kwargs):
+        captured_prompt.append(messages[0]["content"])
+        env_block = messages[0]["content"].split("# Environment\n", 1)[1].split("\n\n# Tools", 1)[0]
+        env_data = json.loads(env_block)
+        ws = env_data["workspace"]
+        return response(
+            "",
+            ToolCall("ReadFile", {"file_path": f"{ws}/src/app.py"}, "c_read_exec"),
+            ToolCall("Glob", {"path": ws, "pattern": "**/*.py"}, "c_glob_exec"),
+            ToolCall("Grep", {"path": ws, "pattern": "def greet", "include": "*.py"}, "c_grep_exec"),
+            ToolCall("ReadFile", {"file_path": str(outside_file)}, "c_read_outside"),
+            ToolCall("EditFile", {"file_path": f"{ws}/.cogent/permissions.yaml", "old_string": "a", "new_string": "b"}, "c_edit_protected"),
+            ToolCall("ReadFile", {"file_path": f"{ws}/.env"}, "c_read_env"),
+        )
+
+    def step_two(messages, tools, kwargs):
+        import shlex
+
+        env_block = messages[0]["content"].split("# Environment\n", 1)[1].split("\n\n# Tools", 1)[0]
+        ws = json.loads(env_block)["workspace"]
+        return response(
+            "",
+            ToolCall("EditFile", {"file_path": f"{ws}/src/app.py", "old_string": "old", "new_string": "new"}, "c_edit_exec"),
+            ToolCall("WriteFile", {"file_path": f"{source_root}/notes.txt", "content": "ok\n"}, "c_write_source_alias"),
+            ToolCall("Bash", {"command": f"{shlex.quote(sys.executable)} -c \"print('aligned')\"", "cwd": ws}, "c_bash_exec"),
+            ToolCall("Diff", {}, "c_diff_exec"),
+        )
+
+    client = ScriptedClient(step_one, step_two, response("Done."))
+    runtime = CogentRuntime(
+        llm_client=client,
+        run_store=store,
+        tool_registry=registry,
+        tool_pool_builder=ToolPoolBuilder(registry),
+        approval_policy="auto_approve",
+        execution_workspace_runtime=exec_runtime,
+    )
+
+    record = runtime.create_queued_run(
+        conversation_id="conv-aligned",
+        workspace_id="ws-aligned",
+        workspace_root=str(source_root),
+    )
+    exec_ws = exec_runtime.prepare(
+        run_id=record.run_id,
+        workspace_id="ws-aligned",
+        source_root=source_root,
+        mode="patch_only",
+    )
+    # Create an inside-sandbox symlink pointing outside to confirm symlink escape is still blocked.
+    (exec_ws.execution_root / "escape_link.py").symlink_to(outside_file)
+
+    from ai_agent_platform.integrations.permissions import ToolUseContext
+
+    exec_ctx = ToolUseContext(
+        run_id=record.run_id,
+        conversation_id="conv-aligned",
+        workspace_id="ws-aligned",
+        workspace_root=str(source_root),
+        authorized_workspace_root=str(source_root),
+        execution_root=str(exec_ws.execution_root),
+        approval_policy="auto_approve",
+    )
+    exec_dict = exec_ws.to_dict()
+    pool = ToolPoolBuilder(registry).build(tool_use_context=exec_ctx)
+    snapshot = RunContextSnapshot(
+        identity=IdentityContext(actor_user_id="owner", auth_mode="single_user", workspace_role="admin"),
+        session=SessionContext(
+            conversation_id="conv-aligned",
+            user_message="Inspect and update app.py.",
+            controlled_history=(),
+            summary=None,
+            model_selection=ModelSelectionSnapshot(
+                mode="auto",
+                routing_policy="smart",
+                preferred_model_id=None,
+                preferred_provider=None,
+                preferred_model=None,
+                thinking_level=None,
+                fallback_enabled=True,
+            ),
+        ),
+        project=ProjectContext(
+            workspace_id="ws-aligned",
+            workspace_root=str(source_root),
+            workspace_revision=1,
+            cwd=str(exec_ws.execution_root),
+            git=GitContext(
+                available=False,
+                is_repository=False,
+                head=None,
+                branch=None,
+                dirty=GitDirtySummary(False, 0, 0, 0, 0, (), False),
+                diagnostics=(),
+            ),
+            _project_config_json="{}",
+        ),
+        instructions=InstructionContext(sources=(), focus_files=(), max_chars=4000),
+        additional_directories=(),
+        tools=ToolSelectionContext(
+            enabled_tools=pool.allowed_names,
+            source="test",
+            version=pool.pool_version,
+            catalog_version=pool.catalog_version,
+            catalog_hash=pool.catalog_hash,
+            catalog_summary=pool.catalog_summary,
+            pool_hash=pool.pool_hash,
+            normalized_summary=pool.normalized_summary,
+            selection_provenance=pool.selection_provenance,
+            exclusions=tuple((item.name, item.reason) for item in pool.exclusions),
+            diagnostics=pool.diagnostics,
+        ),
+        metadata=RunMetadata(
+            run_id=record.run_id,
+            created_at=str(exec_dict["created_at"]),
+            entrypoint_type="test",
+            config_version="sha256:44136fa355b3678a",
+        ),
+        execution_workspace=ExecutionWorkspaceContext(
+            run_id=str(exec_dict["run_id"]),
+            workspace_id=str(exec_dict["workspace_id"]),
+            source_root=str(exec_dict["source_root"]),
+            execution_root=str(exec_dict["execution_root"]),
+            mode=str(exec_dict["mode"]),
+            baseline=str(exec_dict["baseline"]),
+            base_git_head=None,
+            branch_name=None,
+            worktree_path=None,
+            cleanup_policy=str(exec_dict["cleanup_policy"]),
+            created_at=str(exec_dict["created_at"]),
+            status=str(exec_dict["status"]),
+        ),
+    )
+    state = CogentState.from_mapping(record.runtime_state)
+    state.permission_mode = "bypassPermissions"
+    state.sandbox = {"enabled": False, "available": False, "status": "disabled", "network_enabled": False}
+    record = replace(record, context_snapshot=snapshot, runtime_state=state.to_dict())
+    store.save(record)
+
+    # Also test symlink escape directly via adapter + checker.
+    adapter = CogentToolAdapter(registry)
+    link_prepared = adapter.prepare(
+        ToolCall("ReadFile", {"file_path": f"{exec_ws.execution_root}/escape_link.py"}, "c_link"),
+        context=exec_ctx,
+    )
+    link_res = adapter.execute(link_prepared, exec_ctx)
+    assert link_res.ok is False
+
+    result = runtime.run(
+        run_id=record.run_id,
+        conversation_id=record.conversation_id,
+        workspace_id=record.workspace_id,
+        workspace_root=str(source_root),
+        user_input="Inspect and update app.py.",
+        history=[],
+        focus_files=[],
+        actor_user_id="owner",
+        run_context=snapshot,
+    )
+
+    assert result.status == "completed"
+    env_block = captured_prompt[0].split("# Environment\n", 1)[1].split("\n\n# Tools", 1)[0]
+    assert json.loads(env_block)["workspace"] == str(exec_ws.execution_root)
+
+    by_id = {item["call_id"]: item for item in result.tool_results}
+    assert by_id["c_read_exec"]["ok"] is True
+    assert "return 'old'" in by_id["c_read_exec"]["result"]["content"]
+    assert by_id["c_glob_exec"]["ok"] is True
+    assert "src/app.py" in by_id["c_glob_exec"]["result"]["files"]
+    assert by_id["c_grep_exec"]["ok"] is True
+    assert by_id["c_grep_exec"]["result"]["matches"][0]["path"] == "src/app.py"
+    assert by_id["c_read_outside"]["ok"] is False
+    assert "超出沙箱范围" in str(by_id["c_read_outside"].get("error") or "")
+    assert by_id["c_edit_protected"]["ok"] is False
+    assert by_id["c_read_env"]["ok"] is False
+    assert by_id["c_edit_exec"]["ok"] is True
+    assert by_id["c_write_source_alias"]["ok"] is True
+    assert by_id["c_bash_exec"]["ok"] is True
+    assert "aligned" in by_id["c_bash_exec"]["result"]["stdout"]
+    assert by_id["c_diff_exec"]["ok"] is True
+    assert "+    return 'new'" in by_id["c_diff_exec"]["result"]["diff"]
+    assert "notes.txt" in by_id["c_diff_exec"]["result"]["diff"]
+
+    # Patch-only execution workspace recorded both changes and left host source_root untouched.
+    assert set(by_id["c_diff_exec"]["result"]["changed_files"]) >= {"src/app.py", "notes.txt"}
+    assert "return 'old'" in (source_root / "src" / "app.py").read_text(encoding="utf-8")
+    assert not (source_root / "notes.txt").exists()
