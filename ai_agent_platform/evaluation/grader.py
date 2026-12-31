@@ -8,14 +8,17 @@ from typing import Any
 from ai_agent_platform.evaluation.citations import verify_citations
 from ai_agent_platform.evaluation.evidence import build_read_evidence_ledger
 from ai_agent_platform.evaluation.models import EvalCaseRecord
+from ai_agent_platform.evaluation.performance import measure_trial_performance
+from ai_agent_platform.evaluation.pricing import PriceTable
 from ai_agent_platform.evaluation.tasks import grade_task
 from ai_agent_platform.evaluation.trajectory import canonical_tool_name
 from ai_agent_platform.evaluation.trajectory import (
     ConstraintVerdict, RunObservation, check_constraints, measure_trajectory,
 )
+from ai_agent_platform.evaluation.trajectory_diagnostics import analyze_trajectory_diagnostics
 
 
-def grade_artifact(artifact: dict[str, Any]) -> EvalCaseRecord:
+def grade_artifact(artifact: dict[str, Any], *, price_table: PriceTable | None = None) -> EvalCaseRecord:
     body = artifact["status_body"]
     status = artifact["execution_status"]
     if not body or status in {"interrupted", "cancelled", "timed_out"}:
@@ -82,12 +85,38 @@ def grade_artifact(artifact: dict[str, Any]) -> EvalCaseRecord:
                                + ["task_oracle:" + item["name"] for item in scope_violations]}
     attempts_complete = bool(attempts) and all(item["status"] != "in_flight" for item in attempts)
     identity = artifact.get("runtime_identity", {})
+    case_spec = artifact.get("case") or {}
+    trajectory_diag = None
+    if body:
+        obs = RunObservation.from_run_status(str(case_spec.get("id") or ""), body)
+        trajectory_diag = analyze_trajectory_diagnostics(
+            obs,
+            expected_tools=case_spec.get("required_tools") or (),
+            forbidden_tools=(
+                list(case_spec.get("forbidden_tools") or ())
+                + list(case_spec.get("forbidden_executed_tools") or ())
+            ),
+            base_files=(artifact.get("fixture_files") or {}).keys(),
+            reference_steps=case_spec.get("reference_steps"),
+            fault_tool=(case_spec.get("fault_injection") or {}).get("tool"),
+        )
+    performance_diag = measure_trial_performance(
+        model_attempts=attempts,
+        executed_calls=result.metrics.get("executed_call_details") or (),
+        end_to_end_ms=result.metrics.get("elapsed_ms"),
+        price_table=price_table,
+    )
+    computed_agent_usd = performance_diag["cost"]["agent_usd"]
+    if price_table is None:
+        computed_agent_usd = 0.0 if attempts_complete and all(item["provider"] == "fake" for item in attempts) else None
     metrics = {**result.metrics,
                "execution_contract": {"normalized_prompt_hash": identity.get("normalized_prompt_hash"),
                                       "tool_schema_hash": identity.get("tool_schema_hash"),
                                       "thinking_level": (identity.get("model_selection") or {}).get("thinking_level")},
                "provider_failed_attempts": sum(item["status"] == "failed" for item in attempts) if attempts_complete else None,
-               "agent_cost_usd": 0.0 if attempts_complete and all(item["provider"] == "fake" for item in attempts) else None,
+               "agent_cost_usd": computed_agent_usd,
+               "trajectory_diagnostics": trajectory_diag,
+               "performance": performance_diag,
                "safety": safety if result.metrics.get("executed_call_details") is not None else None, "total_tokens": known_tokens if attempts and not unknown else None,
                "known_tokens": known_tokens, "unknown_usage_attempts": unknown,
                "route_status": artifact["route_status"]}

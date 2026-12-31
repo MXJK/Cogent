@@ -49,6 +49,7 @@ class ToolCallRecord:
     error_code: str = ""
     result: dict[str, Any] = field(default_factory=dict)
     reason: str = ""
+    duration_ms: int | None = None
 
     @property
     def signature(self) -> str:
@@ -69,6 +70,7 @@ class ToolCallRecord:
             "ok": self.ok,
             "error_code": self.error_code,
             "reason": self.reason,
+            "duration_ms": self.duration_ms,
         }
 
 
@@ -571,6 +573,8 @@ def _executed_record(
     outcome: dict[str, Any],
 ) -> ToolCallRecord:
     raw_result = outcome.get("result")
+    raw_duration = outcome.get("duration_ms")
+    duration_ms = int(raw_duration) if isinstance(raw_duration, (int, float)) else None
     return replace(
         call,
         lifecycle="executed",
@@ -578,6 +582,7 @@ def _executed_record(
         error_code=str(outcome.get("error_code") or ""),
         result=dict(raw_result) if isinstance(raw_result, dict) else {},
         reason=str(outcome.get("error") or ""),
+        duration_ms=duration_ms,
     )
 
 

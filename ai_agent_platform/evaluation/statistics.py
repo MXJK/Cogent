@@ -9,6 +9,9 @@ from typing import Any
 
 from ai_agent_platform.evaluation.artifacts import content_hash
 from ai_agent_platform.evaluation.models import EvalRunRecord
+from ai_agent_platform.evaluation.performance import aggregate_performance
+from ai_agent_platform.evaluation.pricing import PriceTable, compute_trial_cost
+from ai_agent_platform.evaluation.trajectory_diagnostics import aggregate_trajectory_diagnostics
 
 ANALYSIS_VERSION = "paired_tasks_v1"
 BOOTSTRAP_SEED = 20261114
@@ -19,7 +22,12 @@ def _rate(numerator, denominator):
     return numerator / denominator if denominator else None
 
 
-def repetition_report(record: EvalRunRecord, *, k: int = 3) -> dict[str, Any]:
+def repetition_report(
+    record: EvalRunRecord,
+    *,
+    k: int = 3,
+    price_table: PriceTable | None = None,
+) -> dict[str, Any]:
     if not 1 <= k <= 10:
         raise ValueError("k must be between 1 and 10")
     manifest = record.manifest or {}
@@ -62,6 +70,60 @@ def repetition_report(record: EvalRunRecord, *, k: int = 3) -> dict[str, Any]:
     safety = [item.metrics.get("safety") for item in record.cases if item.metrics.get("safety") is not None]
     known_usd = [item.metrics.get("agent_cost_usd") for item in record.cases]
     agent_usd = sum(known_usd) if len(known_usd) == planned and planned and None not in known_usd else None
+    cost_basis = "fake_provider_no_charge" if record.provider == "fake" else "unmeasured"
+    cost_reason = "environment_cost_unmeasured; no billing or price estimates imported"
+    price_table_version = None
+    trial_performances = [
+        item.metrics["performance"]
+        for item in record.cases
+        if isinstance(item.metrics.get("performance"), dict)
+    ]
+    if price_table is not None and trial_performances:
+        recomputed = []
+        for item in record.cases:
+            perf = item.metrics.get("performance")
+            if isinstance(perf, dict):
+                tokens_block = perf.get("tokens") or {}
+                synth_attempts = [{
+                    "provider": record.provider,
+                    "model": record.model,
+                    "status": "completed",
+                    "input_tokens": tokens_block.get("input_tokens"),
+                    "cached_input_tokens": tokens_block.get("cached_input_tokens"),
+                    "uncached_input_tokens": tokens_block.get("uncached_input_tokens"),
+                    "output_tokens": tokens_block.get("output_tokens"),
+                    "thoughts_tokens": tokens_block.get("thoughts_tokens"),
+                    "total_tokens": tokens_block.get("total_tokens"),
+                }] if tokens_block.get("attempt_count") else []
+                recomputed.append({
+                    **perf,
+                    "cost": compute_trial_cost(
+                        synth_attempts,
+                        price_table=price_table,
+                        judge_cost_usd=0.0 if manifest.get("judge_mode") == "disabled" else None,
+                    ),
+                })
+        trial_performances = recomputed
+        price_table_version = price_table.version
+    perf_summary = (
+        aggregate_performance(
+            trial_performances,
+            resolved_flags=[item.metrics.get("task_success") for item in record.cases if isinstance(item.metrics.get("performance"), dict)],
+            planned_trials=planned,
+            price_table=price_table,
+        )
+        if trial_performances
+        else None
+    )
+    if price_table is not None and perf_summary is not None:
+        agent_usd = perf_summary["cost"]["agent_usd"]
+        cost_basis = perf_summary["cost"]["basis"]
+        cost_reason = "environment_cost_unmeasured; estimated from declared versioned price table"
+    traj_diags = [
+        item.metrics["trajectory_diagnostics"]
+        for item in record.cases
+        if isinstance(item.metrics.get("trajectory_diagnostics"), dict)
+    ]
     result = {
         "analysis_version": ANALYSIS_VERSION, "run_id": record.run_id,
         "manifest_hash": content_hash(manifest) if manifest else None, "grader_version": record.evaluator_version,
@@ -85,9 +147,11 @@ def repetition_report(record: EvalRunRecord, *, k: int = 3) -> dict[str, Any]:
                    "known": sum(item.metrics.get("known_tokens", 0) for item in record.cases),
                    "unknown_usage_attempts": sum(item.metrics.get("unknown_usage_attempts", 0) for item in record.cases)},
         "cost": {"currency": "USD", "agent": agent_usd, "judge": 0.0 if manifest.get("judge_mode") == "disabled" else None,
-                 "environment": None, "total": None, "price_table_version": None,
-                 "basis": "fake_provider_no_charge" if record.provider == "fake" else "unmeasured",
-                 "reason": "environment_cost_unmeasured; no billing or price estimates imported"},
+                 "environment": None, "total": None, "price_table_version": price_table_version,
+                 "basis": cost_basis,
+                 "reason": cost_reason},
+        "trajectory_diagnostics": aggregate_trajectory_diagnostics(traj_diags) if traj_diags else None,
+        "performance": perf_summary,
         "tasks": tasks, **aggregate(tasks),
         "categories": {category: aggregate([item for item in tasks if item["category"] == category])
                        for category in sorted({item["category"] for item in tasks})},

@@ -1,11 +1,12 @@
 # Agent 评测设计入口
 
-2026-11-14：P0–P2 已实现；P3 首版代码已实现，人工审阅/校准门禁待完成；P4 本地统计与报告已实现，真实模型/外部 PoC 未执行。
+2026-12-28：P0–P2 已实现；P3 首版代码已实现，人工审阅/校准门禁待完成；P4 本地统计与报告已实现；**SWE-bench 三维度评测子系统**（结果评测、轨迹评测、性能评测与版本化价表）已实现离线闭环，并完成 3 题官方 `SWE-bench_Verified` 试跑（[试跑记录](../docs/verification/swebench-pilot-2026-12-07.md)）与固定 30 题 `deepseek/deepseek-flash` 优化前后单变量对照实测（[优化对照报告](../docs/verification/swebench-flash30-optimization-2026-12-23.md)），尚未执行 500 题全量榜单评测。
 旧设计中的 planner 路径、混合套件计数、fake 行为和历史数值已移除，历史内容可查 Git。
 
-当前设计分为三个入口：
+当前设计分为四个入口：
 
 - [运行说明](README.md)：当前可执行命令、指标实现与已知限制。
+- [SWE-bench 三维度评测设计](../docs/plans/swebench-evaluation-design-2026-12-07.md) 与 [运行指南](swebench/README.md)：结果漏斗、工具/参数/路径轨迹诊断、Token/Latency/Cost 性能评测与双模式验收。
 - [P0 验收契约](p0/CONTRACT.md)：现有套件范围、指标分母、问题分类和 P1 反例矩阵。
 - [分步优化计划](../docs/plans/agent-evaluation-optimization-2026-11-10.md)：P0–P3 代码交付、人工验收边界与 P4 本地交付。
 
@@ -30,7 +31,8 @@ L0 是 4 题；L1 是 `cogent_trajectory_v4` 的 8 题，当前 evaluator 为 `3
 | P1 | 评分器语义与未测量状态修正 | evaluator 3.0；见 [验证记录](../docs/verification/evaluation-p1-2026-11-13.md) |
 | P2 | 不可变产物、路由身份、基线比较、取消与隔离 | [验证与迁移](../docs/verification/evaluation-p2-2026-11-13.md) |
 | P3 | 任务 oracle、独立修改验收、多轮与诊断 Judge | 30 题首版代码完成；[契约/限制](p3/README.md)，人工审阅与 Judge 校准待完成 |
-| P4 | 配对重复实验、覆盖率、成本和可选外部 adapter | [本地统计/报告已实现](P4.md)；可选 adapter 延后 |
+| P4 | 配对重复实验、覆盖率、成本和可选外部 adapter | [本地统计/报告已实现](P4.md)；后续由 SWE-bench 子系统承接外部仓库验收 |
+| SWE-bench 3D | 真实 Git 仓库两阶段评测：结果漏斗、工具/参数/路径轨迹诊断、Token/Latency/版本化 Cost | [设计方案](../docs/plans/swebench-evaluation-design-2026-12-07.md)与[离线样板/双模式 Harness](swebench/README.md)已实现；已完成 3 题与固定 30 题 `SWE-bench_Verified` 受控子集实测，未执行 500 题官方完整榜单 |
 
 P0 的 coverage 是说明性元数据，不参与评分、模型动作选择或 API 响应契约。
 P1 保留原题、fixture 和通用步数上限；显式 profile 对各 Provider 一致。

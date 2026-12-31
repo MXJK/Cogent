@@ -10,6 +10,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from ai_agent_platform.core import Settings, require_local_capability
+from ai_agent_platform.evaluation.pricing import load_price_table
 from ai_agent_platform.evaluation.service import (
     EvalRunInProgressError,
     EvalRunNotFoundError,
@@ -158,10 +159,18 @@ def create_evals_router(
         except EvalRunNotFoundError as exc:
             raise HTTPException(status_code=404, detail="eval run not found") from exc
 
+    @router.get("/evals/pricing")
+    def pricing():
+        return load_price_table().as_dict()
+
     @router.get("/evals/runs/{run_id}/report")
-    def experiment_report(run_id: str, k: int = Query(default=3, ge=1, le=10)):
+    def experiment_report(
+        run_id: str,
+        k: int = Query(default=3, ge=1, le=10),
+        use_price_table: bool = Query(default=False),
+    ):
         try:
-            return _service().report(run_id, k=k)
+            return _service().report(run_id, k=k, use_price_table=use_price_table)
         except EvalRunNotFoundError as exc:
             raise HTTPException(status_code=404, detail="eval run not found") from exc
 

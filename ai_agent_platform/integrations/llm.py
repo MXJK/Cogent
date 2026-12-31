@@ -49,7 +49,12 @@ from ai_agent_platform.integrations.prompt_cache import (
 from ai_agent_platform.integrations.tools import ToolCall, ToolSpec
 from ai_agent_platform.model_registry.selection import current_model_selection
 from ai_agent_platform.token_counting import estimate_text_tokens
-from ai_agent_platform.evaluation.attempts import check_evaluation_stop, evaluation_active, evaluation_attempt
+from ai_agent_platform.evaluation.attempts import (
+    check_evaluation_stop,
+    evaluation_active,
+    evaluation_attempt,
+    populate_attempt_usage,
+)
 from ai_agent_platform.usage_ledger import (
     TokenBudgetExceededError,
     current_model_usage_context,
@@ -751,7 +756,12 @@ class LLMClient:
                             **({"on_delta": forward_delta} if on_delta is not None else {}),
                         )
                         if audit is not None:
-                            audit["total_tokens"] = decision.usage.total_tokens if decision.usage is not None else None
+                            populate_attempt_usage(audit, decision.usage)
+                            audit["ttft_ms"] = (
+                                round((first_delta_at - attempt_started) * 1000, 3)
+                                if first_delta_at is not None
+                                else None
+                            )
                             audit["reported_model"] = decision.model or None
                             audit["reported_provider"] = decision.provider or None
                     self._observe_success(

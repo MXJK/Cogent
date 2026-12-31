@@ -482,8 +482,12 @@ class EvalService:
             snapshot = _baseline_payload(baseline) if baseline else None
         return self._compare_snapshot(record, snapshot, variable=variable)
 
-    def report(self, run_id: str, *, k: int = 3):
-        return repetition_report(self.get_run(run_id), k=k)
+    def report(self, run_id: str, *, k: int = 3, use_price_table: bool = False):
+        price_table = None
+        if use_price_table:
+            from ai_agent_platform.evaluation.pricing import load_price_table
+            price_table = load_price_table()
+        return repetition_report(self.get_run(run_id), k=k, price_table=price_table)
 
     def _compare_snapshot(self, record, snapshot, *, variable="none"):
         reference = self._repository.get_run(snapshot["run_id"]) if snapshot else None

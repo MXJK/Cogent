@@ -32,12 +32,34 @@ class RegistryClient:
         if budget is None or budget.provider != 'fake' or gateway_for('fake', budget.model):
             return self.client.decide_tools(messages, tools, **kwargs)
         if offline_evaluation:
+            import time
             from ai_agent_platform.evaluation.offline_model import decide
-            from ai_agent_platform.evaluation.attempts import evaluation_attempt
+            from ai_agent_platform.evaluation.attempts import evaluation_attempt, populate_attempt_usage
             with evaluation_attempt("fake", budget.model) as audit:
-                decision = decide(messages, tools, model=budget.model, on_delta=kwargs.get("on_delta"))
+                started_at = time.perf_counter()
+                first_delta_at: float | None = None
+                upstream_on_delta = kwargs.get("on_delta")
+
+                def _track_delta(text: str) -> None:
+                    nonlocal first_delta_at
+                    if text and first_delta_at is None:
+                        first_delta_at = time.perf_counter()
+                    if upstream_on_delta is not None:
+                        upstream_on_delta(text)
+
+                decision = decide(
+                    messages,
+                    tools,
+                    model=budget.model,
+                    on_delta=_track_delta if upstream_on_delta is not None else None,
+                )
                 if audit is not None:
-                    audit["total_tokens"] = decision.usage.total_tokens if decision.usage is not None else None
+                    populate_attempt_usage(audit, decision.usage)
+                    audit["ttft_ms"] = (
+                        round((first_delta_at - started_at) * 1000, 3)
+                        if first_delta_at is not None
+                        else None
+                    )
                     audit["reported_provider"] = decision.provider or None
                     audit["reported_model"] = decision.model or None
                 return decision

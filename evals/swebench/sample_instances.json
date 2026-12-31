@@ -1,0 +1,79 @@
+{
+  "suite_id": "swebench_offline_samples_v1",
+  "description": "Self-contained offline SWE-bench-compatible repository fixtures for deterministic end-to-end harness, trajectory, and performance verification. Not an official SWE-bench leaderboard dataset.",
+  "instances": [
+    {
+      "instance_id": "cogent__mini-calc-001",
+      "repo": "cogent/mini-calc",
+      "base_commit": "offline-base-001",
+      "version": "1.0",
+      "problem_statement": "In `mini_calc/pricing.py`, `apply_discount(amount, percent)` fails to reject negative discount percentages and allows discounts above 100% to produce negative totals. It should raise `ValueError` when `percent < 0` or `amount < 0`, and cap `percent` at `100` (returning `0.0`) when `percent > 100`.",
+      "hints_text": "Check input validation and boundary capping in mini_calc/pricing.py.",
+      "FAIL_TO_PASS": [
+        "tests/test_pricing.py::test_rejects_negative_percent",
+        "tests/test_pricing.py::test_rejects_negative_amount",
+        "tests/test_pricing.py::test_caps_discount_over_100"
+      ],
+      "PASS_TO_PASS": [
+        "tests/test_pricing.py::test_zero_discount",
+        "tests/test_pricing.py::test_standard_discount"
+      ],
+      "base_files": {
+        "mini_calc/__init__.py": "from .pricing import apply_discount\n\n__all__ = [\"apply_discount\"]\n",
+        "mini_calc/pricing.py": "def apply_discount(amount: float, percent: float) -> float:\n    \"\"\"Return discounted total rounded to two decimals.\"\"\"\n    return round(amount * (1.0 - percent / 100.0), 2)\n",
+        "tests/test_pricing.py": "from mini_calc.pricing import apply_discount\n\n\ndef test_zero_discount():\n    assert apply_discount(100.0, 0) == 100.0\n\n\ndef test_standard_discount():\n    assert apply_discount(200.0, 25) == 150.0\n"
+      },
+      "patch": "diff --git a/mini_calc/pricing.py b/mini_calc/pricing.py\n--- a/mini_calc/pricing.py\n+++ b/mini_calc/pricing.py\n@@ -1,3 +1,8 @@\n def apply_discount(amount: float, percent: float) -> float:\n     \"\"\"Return discounted total rounded to two decimals.\"\"\"\n+    if amount < 0:\n+        raise ValueError(\"amount must be non-negative\")\n+    if percent < 0:\n+        raise ValueError(\"percent must be non-negative\")\n+    effective_percent = min(percent, 100.0)\n-    return round(amount * (1.0 - percent / 100.0), 2)\n+    return round(amount * (1.0 - effective_percent / 100.0), 2)\n",
+      "test_patch": "diff --git a/tests/test_pricing.py b/tests/test_pricing.py\n--- a/tests/test_pricing.py\n+++ b/tests/test_pricing.py\n@@ -1,3 +1,4 @@\n+import pytest\n from mini_calc.pricing import apply_discount\n \n \n@@ -6,3 +7,17 @@ def test_zero_discount():\n \n def test_standard_discount():\n     assert apply_discount(200.0, 25) == 150.0\n+\n+\n+def test_rejects_negative_percent():\n+    with pytest.raises(ValueError):\n+        apply_discount(100.0, -5)\n+\n+\n+def test_rejects_negative_amount():\n+    with pytest.raises(ValueError):\n+        apply_discount(-10.0, 10)\n+\n+\n+def test_caps_discount_over_100():\n+    assert apply_discount(80.0, 150) == 0.0\n"
+    },
+    {
+      "instance_id": "cogent__mini-cache-002",
+      "repo": "cogent/mini-cache",
+      "base_commit": "offline-base-002",
+      "version": "1.0",
+      "problem_statement": "In `mini_cache/ttl.py`, `TTLCache.get(key, now)` returns expired entries when `now == expires_at` instead of treating entries at or past their expiration boundary as expired, and does not evict expired keys from internal storage during `get` (causing `len(cache)` to still count expired items after a missed read). Fix `get` so entries with `now >= expires_at` are evicted and return `None`, while entries with `now < expires_at` continue returning their stored value.",
+      "hints_text": "Inspect the expiration comparison and eviction behavior in mini_cache/ttl.py.",
+      "FAIL_TO_PASS": [
+        "tests/test_ttl.py::test_exact_boundary_is_expired",
+        "tests/test_ttl.py::test_expired_entry_evicted_on_get"
+      ],
+      "PASS_TO_PASS": [
+        "tests/test_ttl.py::test_live_entry_returned",
+        "tests/test_ttl.py::test_missing_key_returns_none",
+        "tests/test_ttl.py::test_overwrite_resets_expiry"
+      ],
+      "base_files": {
+        "mini_cache/__init__.py": "from .ttl import TTLCache\n\n__all__ = [\"TTLCache\"]\n",
+        "mini_cache/ttl.py": "class TTLCache:\n    def __init__(self) -> None:\n        self._store: dict[str, tuple[object, float]] = {}\n\n    def set(self, key: str, value: object, ttl: float, now: float) -> None:\n        self._store[key] = (value, now + ttl)\n\n    def get(self, key: str, now: float) -> object | None:\n        entry = self._store.get(key)\n        if entry is None:\n            return None\n        value, expires_at = entry\n        if now > expires_at:\n            return None\n        return value\n\n    def __len__(self) -> int:\n        return len(self._store)\n",
+        "tests/test_ttl.py": "from mini_cache.ttl import TTLCache\n\n\ndef test_live_entry_returned():\n    cache = TTLCache()\n    cache.set(\"k\", \"v\", ttl=10.0, now=100.0)\n    assert cache.get(\"k\", now=105.0) == \"v\"\n\n\ndef test_missing_key_returns_none():\n    cache = TTLCache()\n    assert cache.get(\"missing\", now=1.0) is None\n\n\ndef test_overwrite_resets_expiry():\n    cache = TTLCache()\n    cache.set(\"k\", \"v1\", ttl=5.0, now=10.0)\n    cache.set(\"k\", \"v2\", ttl=20.0, now=12.0)\n    assert cache.get(\"k\", now=25.0) == \"v2\"\n"
+      },
+      "patch": "diff --git a/mini_cache/ttl.py b/mini_cache/ttl.py\n--- a/mini_cache/ttl.py\n+++ b/mini_cache/ttl.py\n@@ -10,7 +10,8 @@ class TTLCache:\n         if entry is None:\n             return None\n         value, expires_at = entry\n-        if now > expires_at:\n+        if now >= expires_at:\n+            self._store.pop(key, None)\n             return None\n         return value\n \n",
+      "test_patch": "diff --git a/tests/test_ttl.py b/tests/test_ttl.py\n--- a/tests/test_ttl.py\n+++ b/tests/test_ttl.py\n@@ -17,3 +17,16 @@ def test_overwrite_resets_expiry():\n     cache.set(\"k\", \"v1\", ttl=5.0, now=10.0)\n     cache.set(\"k\", \"v2\", ttl=20.0, now=12.0)\n     assert cache.get(\"k\", now=25.0) == \"v2\"\n+\n+\n+def test_exact_boundary_is_expired():\n+    cache = TTLCache()\n+    cache.set(\"k\", \"v\", ttl=10.0, now=100.0)\n+    assert cache.get(\"k\", now=110.0) is None\n+\n+\n+def test_expired_entry_evicted_on_get():\n+    cache = TTLCache()\n+    cache.set(\"k\", \"v\", ttl=5.0, now=10.0)\n+    assert cache.get(\"k\", now=20.0) is None\n+    assert len(cache) == 0\n"
+    },
+    {
+      "instance_id": "cogent__mini-router-003",
+      "repo": "cogent/mini-router",
+      "base_commit": "offline-base-003",
+      "version": "1.0",
+      "problem_statement": "In `mini_router`, route matching fails for paths with redundant trailing slashes or repeated slashes (e.g., `//users/42/`). `normalize_path` in `mini_router/normalize.py` should collapse repeated slashes and strip trailing slashes (while keeping root `/` intact), and `Router.match` in `mini_router/router.py` should normalize both registered patterns and incoming request paths before matching.",
+      "hints_text": "Look at mini_router/normalize.py and mini_router/router.py.",
+      "FAIL_TO_PASS": [
+        "tests/test_router.py::test_match_trailing_and_duplicate_slashes",
+        "tests/test_router.py::test_root_path_preserved"
+      ],
+      "PASS_TO_PASS": [
+        "tests/test_router.py::test_exact_route_match",
+        "tests/test_router.py::test_param_route_match",
+        "tests/test_router.py::test_unknown_route_returns_none"
+      ],
+      "base_files": {
+        "mini_router/__init__.py": "from .router import Router\n\n__all__ = [\"Router\"]\n",
+        "mini_router/normalize.py": "def normalize_path(path: str) -> str:\n    \"\"\"Normalize a URL path.\"\"\"\n    if not path:\n        return \"/\"\n    return path if path.startswith(\"/\") else \"/\" + path\n",
+        "mini_router/router.py": "from .normalize import normalize_path\n\n\nclass Router:\n    def __init__(self) -> None:\n        self._routes: list[tuple[list[str], str]] = []\n\n    def add(self, pattern: str, handler: str) -> None:\n        parts = [p for p in pattern.strip(\"/\").split(\"/\") if p]\n        self._routes.append((parts, handler))\n\n    def match(self, path: str) -> tuple[str, dict[str, str]] | None:\n        if path != \"/\" and (\"//\" in path or path.endswith(\"/\")):\n            return None\n        clean = normalize_path(path)\n        incoming = [p for p in clean.strip(\"/\").split(\"/\") if p]\n        for pattern_parts, handler in self._routes:\n            if len(pattern_parts) != len(incoming):\n                continue\n            params: dict[str, str] = {}\n            matched = True\n            for pat, seg in zip(pattern_parts, incoming):\n                if pat.startswith(\":\"):\n                    params[pat[1:]] = seg\n                elif pat != seg:\n                    matched = False\n                    break\n            if matched:\n                return handler, params\n        return None\n",
+        "tests/test_router.py": "from mini_router.router import Router\n\n\ndef test_exact_route_match():\n    r = Router()\n    r.add(\"/health\", \"health\")\n    assert r.match(\"/health\") == (\"health\", {})\n\n\ndef test_param_route_match():\n    r = Router()\n    r.add(\"/users/:id\", \"get_user\")\n    assert r.match(\"/users/42\") == (\"get_user\", {\"id\": \"42\"})\n\n\ndef test_unknown_route_returns_none():\n    r = Router()\n    r.add(\"/health\", \"health\")\n    assert r.match(\"/other\") is None\n"
+      },
+      "patch": "diff --git a/mini_router/normalize.py b/mini_router/normalize.py\n--- a/mini_router/normalize.py\n+++ b/mini_router/normalize.py\n@@ -1,5 +1,11 @@\n+import re\n+\n+\n def normalize_path(path: str) -> str:\n     \"\"\"Normalize a URL path.\"\"\"\n     if not path:\n         return \"/\"\n-    return path if path.startswith(\"/\") else \"/\" + path\n+    collapsed = re.sub(r\"/+\", \"/\", path)\n+    if not collapsed.startswith(\"/\"):\n+        collapsed = \"/\" + collapsed\n+    return \"/\" if collapsed == \"/\" else collapsed.rstrip(\"/\")\ndiff --git a/mini_router/router.py b/mini_router/router.py\n--- a/mini_router/router.py\n+++ b/mini_router/router.py\n@@ -6,12 +6,11 @@ class Router:\n         self._routes: list[tuple[list[str], str]] = []\n \n     def add(self, pattern: str, handler: str) -> None:\n-        parts = [p for p in pattern.strip(\"/\").split(\"/\") if p]\n+        clean = normalize_path(pattern)\n+        parts = [p for p in clean.strip(\"/\").split(\"/\") if p]\n         self._routes.append((parts, handler))\n \n     def match(self, path: str) -> tuple[str, dict[str, str]] | None:\n-        if path != \"/\" and (\"//\" in path or path.endswith(\"/\")):\n-            return None\n         clean = normalize_path(path)\n         incoming = [p for p in clean.strip(\"/\").split(\"/\") if p]\n         for pattern_parts, handler in self._routes:\n",
+      "test_patch": "diff --git a/tests/test_router.py b/tests/test_router.py\n--- a/tests/test_router.py\n+++ b/tests/test_router.py\n@@ -17,3 +17,15 @@ def test_unknown_route_returns_none():\n     r = Router()\n     r.add(\"/health\", \"health\")\n     assert r.match(\"/other\") is None\n+\n+\n+def test_match_trailing_and_duplicate_slashes():\n+    r = Router()\n+    r.add(\"//users/:id/\", \"get_user\")\n+    assert r.match(\"//users//42/\") == (\"get_user\", {\"id\": \"42\"})\n+\n+\n+def test_root_path_preserved():\n+    r = Router()\n+    r.add(\"/\", \"index\")\n+    assert r.match(\"///\") == (\"index\", {})\n"
+    }
+  ]
+}
