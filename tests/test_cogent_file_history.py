@@ -87,3 +87,54 @@ def test_managed_files_refuse_symlinked_parent_and_traversal(tmp_path):
     assert not list(outside.iterdir())
     with pytest.raises(ValueError):
         ManagedFiles(workspace).write('../escape', b'no')
+
+
+def test_record_diff_writes_blobs_only_for_changed_files_and_skips_noop(tmp_path):
+    history = FileHistory(str(tmp_path), 'incremental')
+    repo_files = {f'pkg/mod_{i:03d}.py': f'value = {i}\n'.encode() for i in range(120)}
+    repo_hashes = {path: hashlib.sha256(raw).hexdigest() for path, raw in repo_files.items()}
+
+    # Read-only operation with zero changes writes no blobs and no snapshot.
+    result = history.record_diff(
+        'run:noop',
+        run_id='run',
+        message_index=1,
+        before=repo_files,
+        after=repo_files,
+        before_hashes=repo_hashes,
+        after_hashes=repo_hashes,
+    )
+    assert result is None
+    assert not history.get_snapshots()
+    blobs_dir = history.files.root / 'blobs'
+    assert not blobs_dir.exists()
+
+    # Mutating 1 file out of 120 stores only 2 blobs (before + after), not 120.
+    after_files = dict(repo_files)
+    after_files['pkg/mod_042.py'] = b'value = 999\n'
+    after_hashes = dict(repo_hashes)
+    after_hashes['pkg/mod_042.py'] = hashlib.sha256(after_files['pkg/mod_042.py']).hexdigest()
+
+    recorded = history.record_diff(
+        'run:edit',
+        run_id='run',
+        message_index=2,
+        before=repo_files,
+        after=after_files,
+        before_hashes=repo_hashes,
+        after_hashes=after_hashes,
+    )
+    assert recorded == 'run:edit'
+    blobs = sorted(p.name for p in blobs_dir.iterdir())
+    assert len(blobs) == 2
+    assert set(blobs) == {repo_hashes['pkg/mod_042.py'], after_hashes['pkg/mod_042.py']}
+
+    # Rewind preview still restores the exact mutated file and detects conflicts.
+    preview = history.preview('run:edit', after_files)
+    assert list(preview['target_hashes']) == ['pkg/mod_042.py']
+    assert '+value = 42' in preview['patch']
+    assert '-value = 999' in preview['patch']
+    tampered = dict(after_files)
+    tampered['pkg/mod_042.py'] = b'user edit\n'
+    with pytest.raises(HistoryConflict, match='outside the Agent'):
+        history.preview('run:edit', tampered)

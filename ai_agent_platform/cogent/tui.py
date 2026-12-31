@@ -79,6 +79,7 @@ class CogentApp(App):
         self.tools: dict[tuple[str, str], ToolCallBlock] = {}
         self.answers: dict[str, Markdown] = {}
         self.answer_text: dict[str, str] = {}
+        self.verification_notes: dict[str, Static] = {}
         self.thinking: dict[str, Collapsible] = {}
         self.thinking_text: dict[str, str] = {}
         self.pending: dict = {}
@@ -271,7 +272,10 @@ class CogentApp(App):
             if self.active_run_id:
                 result = await self.application.result(self.active_run_id)
                 self.run_status = result.status
-                self.pending = dict(result.output_dict().get("pending") or {})
+                output = result.output_dict()
+                if result.status in QueryLifecycle.TERMINAL_STATUSES:
+                    await self.render_terminal_result(result.run_id, output)
+                self.pending = dict(output.get("pending") or {})
                 await self.show_pending()
                 if result.output_dict().get("error"):
                     self.show_activity(str(result.output_dict()["error"]))
@@ -283,6 +287,28 @@ class CogentApp(App):
             self.busy = False
             self._update_permission_mode_label()
             await self.refresh_capabilities()
+
+    async def render_terminal_result(self, run_id, output):
+        # A reconnect can miss a reset or some deltas. Replace the draft as a unit.
+        text = output.get("answer")
+        if isinstance(text, str) and text != self.answer_text.get(run_id, ""):
+            if run_id not in self.answers:
+                self.answers[run_id] = Markdown("", classes="message answer")
+                await self.query_one("#chat-area", VerticalScroll).mount(self.answers[run_id])
+            self.answer_text[run_id] = text
+            self.answers[run_id].update(text)
+        summary = (output.get("completion_contract") or {}).get("verification")
+        if summary:
+            await self.render_verification(run_id, summary)
+
+    async def render_verification(self, run_id, summary):
+        if summary.get("mode") != "enforce" or summary.get("schema") != 1:
+            return
+        if run_id not in self.verification_notes:
+            node = Static("", classes="system-message verification-note", markup=False)
+            self.verification_notes[run_id] = node
+            await self.query_one("#chat-area", VerticalScroll).mount(node)
+        self.verification_notes[run_id].update(str(summary.get("message") or ""))
 
     async def render_event(self, event: AgentEvent):
         key = (event.run_id, event.sequence)
@@ -306,6 +332,8 @@ class CogentApp(App):
             self.answer_text[event.run_id] = ""
             if event.run_id in self.answers:
                 self.answers[event.run_id].update("")
+        elif event.type == "verification_summary":
+            await self.render_verification(event.run_id, output)
         elif event.type in {"thinking_delta", "thinking_completed", "usage"}:
             text = str(output.get("text") or "") if event.type == "thinking_delta" else ""
             count = int(output.get("thoughts_tokens") or 0) if event.type == "usage" else 0

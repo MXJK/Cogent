@@ -1,4 +1,15 @@
 /* Conversation workbench */
+.verification-note {
+  border-inline-start: 3px solid var(--line);
+  color: var(--ink-soft);
+  font-size: .9rem;
+  line-height: 1.6;
+  padding-inline-start: .75rem;
+  overflow-wrap: anywhere;
+}
+.verification-note[data-verdict="passed"] { border-color: var(--success); }
+.verification-note[data-verdict="failed"] { border-color: var(--danger-text); }
+
 .cogent-thinking {
   margin-block: 12px;
   color: var(--ink-soft);

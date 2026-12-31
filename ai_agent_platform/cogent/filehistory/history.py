@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import time
+from typing import Mapping
 
 from ..managed_files import ManagedFiles
 
@@ -47,11 +48,20 @@ class FileHistory:
     def _save(self, state):
         self.files.write('history.json', json.dumps(state, ensure_ascii=False).encode())
 
-    def _store_bytes(self, files: dict[str, bytes]):
+    def _store_bytes(
+        self,
+        files: Mapping[str, bytes],
+        *,
+        precomputed_hashes: Mapping[str, str] | None = None,
+    ) -> dict[str, str]:
         result = {}
         for path, data in files.items():
             self._validate_path(path)
-            digest = hashlib.sha256(data).hexdigest()
+            digest = (
+                precomputed_hashes[path]
+                if precomputed_hashes is not None and path in precomputed_hashes
+                else hashlib.sha256(data).hexdigest()
+            )
             if not self.files.exists('blobs/' + digest):
                 self.files.write('blobs/' + digest, data)
             result[path] = digest
@@ -67,27 +77,116 @@ class FileHistory:
         if '.git' in relative.parts or relative.parts[:1] == ('.cogent',) and relative.parts[1:2] != ('plans',):
             raise ValueError('History cannot mutate protected Cogent or Git state')
 
-    def begin(self, operation: str, *, run_id: str, message_index: int, before: dict[str, bytes], checkpoint_id: str | None = None):
+    def begin(
+        self,
+        operation: str,
+        *,
+        run_id: str,
+        message_index: int,
+        before: Mapping[str, bytes],
+        checkpoint_id: str | None = None,
+        precomputed_hashes: Mapping[str, str] | None = None,
+    ):
         with self.files.lock('.lock'):
             state = self._load()
             if any(item['id'] == operation for item in state['snapshots']):
                 return
             if operation not in state['pending']:
-                state['pending'][operation] = dict(id=operation, run_id=run_id, message_index=message_index,
-                    before=self._store_bytes(before), timestamp=time.time(), checkpoint_id=checkpoint_id)
+                state['pending'][operation] = dict(
+                    id=operation,
+                    run_id=run_id,
+                    message_index=message_index,
+                    before=self._store_bytes(before, precomputed_hashes=precomputed_hashes),
+                    timestamp=time.time(),
+                    checkpoint_id=checkpoint_id,
+                )
                 self._save(state)
 
-    def finish(self, operation: str, *, after: dict[str, bytes]) -> str:
+    def finish(
+        self,
+        operation: str,
+        *,
+        after: Mapping[str, bytes],
+        precomputed_hashes: Mapping[str, str] | None = None,
+    ) -> str:
         with self.files.lock('.lock'):
             state = self._load()
             if any(item['id'] == operation for item in state['snapshots']):
                 return operation
             item = state['pending'].pop(operation)
             before = item.pop('before')
-            post = self._store_bytes(after)
-            item['backups'] = {path: {'before': before.get(path), 'after': post.get(path)}
-                for path in sorted(before.keys() | post.keys()) if before.get(path) != post.get(path)}
+            post = self._store_bytes(after, precomputed_hashes=precomputed_hashes)
+            item['backups'] = {
+                path: {'before': before.get(path), 'after': post.get(path)}
+                for path in sorted(before.keys() | post.keys())
+                if before.get(path) != post.get(path)
+            }
             state['snapshots'].append(item)
+            state['snapshots'] = state['snapshots'][-MAX_SNAPSHOTS:]
+            self._save(state)
+            return operation
+
+    def record_diff(
+        self,
+        operation: str,
+        *,
+        run_id: str,
+        message_index: int,
+        before: Mapping[str, bytes],
+        after: Mapping[str, bytes],
+        before_hashes: Mapping[str, str] | None = None,
+        after_hashes: Mapping[str, str] | None = None,
+        checkpoint_id: str | None = None,
+    ) -> str | None:
+        """Persist a snapshot by writing blobs only for paths that actually changed."""
+        before_map = (
+            {path: before_hashes[path] for path in before if path in before_hashes}
+            if before_hashes is not None
+            else {}
+        )
+        for path, raw in before.items():
+            if path not in before_map:
+                before_map[path] = hashlib.sha256(raw).hexdigest()
+        after_map = (
+            {path: after_hashes[path] for path in after if path in after_hashes}
+            if after_hashes is not None
+            else {}
+        )
+        for path, raw in after.items():
+            if path not in after_map:
+                after_map[path] = hashlib.sha256(raw).hexdigest()
+        changed_paths = [
+            path
+            for path in sorted(before_map.keys() | after_map.keys())
+            if before_map.get(path) != after_map.get(path)
+        ]
+        if not changed_paths:
+            return None
+        changed_before = {path: before[path] for path in changed_paths if path in before}
+        changed_after = {path: after[path] for path in changed_paths if path in after}
+        with self.files.lock('.lock'):
+            state = self._load()
+            if any(item['id'] == operation for item in state['snapshots']):
+                return operation
+            before_stored = self._store_bytes(changed_before, precomputed_hashes=before_map)
+            after_stored = self._store_bytes(changed_after, precomputed_hashes=after_map)
+            backups = {
+                path: {'before': before_stored.get(path), 'after': after_stored.get(path)}
+                for path in changed_paths
+                if before_stored.get(path) != after_stored.get(path)
+            }
+            if not backups:
+                return None
+            state['snapshots'].append(
+                dict(
+                    id=operation,
+                    run_id=run_id,
+                    message_index=message_index,
+                    backups=backups,
+                    timestamp=time.time(),
+                    checkpoint_id=checkpoint_id,
+                )
+            )
             state['snapshots'] = state['snapshots'][-MAX_SNAPSHOTS:]
             self._save(state)
             return operation

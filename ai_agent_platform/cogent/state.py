@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from copy import deepcopy
 from typing import Any, Mapping
 
+from .verification.models import VerificationState
+
 
 RUNTIME_ENGINE = "cogent-v1"
 RUNTIME_STATE_VERSION = 1
@@ -46,6 +48,7 @@ class CogentState:
     loaded_mcp_tools: list[str] = field(default_factory=list)
     tool_result_files: dict[str, dict[str, Any]] = field(default_factory=dict)
     collaboration: dict[str, Any] = field(default_factory=dict)
+    verification: VerificationState | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return deepcopy({
@@ -84,6 +87,7 @@ class CogentState:
             "loaded_mcp_tools": self.loaded_mcp_tools,
             "tool_result_files": self.tool_result_files,
             "collaboration": self.collaboration,
+            **({"verification": self.verification.to_dict()} if self.verification else {}),
         })
 
     @classmethod
@@ -125,4 +129,5 @@ class CogentState:
             loaded_mcp_tools=list(raw.get("loaded_mcp_tools") or []),
             tool_result_files=dict(raw.get("tool_result_files") or {}),
             collaboration=dict(raw.get("collaboration") or {}),
+            verification=VerificationState.restore(raw.get("verification")),
         )

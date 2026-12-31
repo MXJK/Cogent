@@ -117,14 +117,16 @@ class RewindCoordinator:
                 if canonical_arguments_hash(fresh) != call.arguments['preview_hash']:
                     raise PermissionError('Rewind files changed after approval')
             execution_context = context
+            rewind_paths = sorted(preview.get('target_hashes') or ())
             if actual:
                 approval = adapter._tools.issue_approval(actual, context, approved_by=approved_by)
                 execution_context = context.with_approvals((approval,))
                 decision = adapter._tools.resolve_permission(actual, execution_context, phase='execute')
                 if decision.effect != 'allow':
                     raise PermissionError(decision.reason)
+                before_subset = {path: current[path] for path in rewind_paths if path in current}
                 history.begin(record.run_id + ':' + call.call_id, run_id=record.run_id,
-                    message_index=max(1, len(state.messages) - 1), before=current, checkpoint_id=record.checkpoint_id)
+                    message_index=max(1, len(state.messages) - 1), before=before_subset, checkpoint_id=record.checkpoint_id)
             store.save_tool_execution(AgentToolExecution(record.run_id, call.call_id, call.name, digest, 'started'))
             if actual:
                 self.runtime._emit(record.run_id, 'tool_started', 'running', 'Applying approved rewind in the execution workspace.',
@@ -133,7 +135,10 @@ class RewindCoordinator:
                 if not result.ok:
                     store.save_tool_execution(AgentToolExecution(record.run_id, call.call_id, call.name, digest, 'failed', result.to_response()))
                     return self._complete(record, state, adapter, context, result.error or 'Rewind failed.', status='blocked')
-                history.finish(record.run_id + ':' + call.call_id, after=self.runtime._execution_workspace_runtime.history_files(context))
+                after_subset, after_hashes = self.runtime._execution_workspace_runtime.history_files_for_paths(
+                    context, rewind_paths
+                )
+                history.finish(record.run_id + ':' + call.call_id, after=after_subset, precomputed_hashes=after_hashes)
             store.save_tool_execution(AgentToolExecution(record.run_id, call.call_id, call.name, digest, 'completed', {'ok': True}))
         elif cached.status != 'completed':
             return self._complete(record, state, adapter, context, 'The previous rewind failed; no write was repeated.', status='blocked')

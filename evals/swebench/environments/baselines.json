@@ -1,0 +1,26 @@
+{
+  "django/django": {
+    "dev": [
+      "1f8382d34d54061eddc41df6994e20ee38c60907",
+      "c448e614c60cc97c6194c62052363f4f501e0953",
+      "0c42cdf0d2422f4c080e93594d5d15381d6e955e",
+      "30e123ed351317b7527f632b3b7dc4e81e850449",
+      "de32fe83a2e4a20887972c69a0693b94eb25a88b",
+      "d79be3ed39b76d3e34431873eec16f6dd354ab17"
+    ],
+    "holdout": [
+      "58c1acb1d6054dfec29d0f30b1033bae6ef62aec"
+    ]
+  },
+  "sympy/sympy": {
+    "dev": [
+      "360290c4c401e386db60723ddb0109ed499c9f6e",
+      "c935e1d106743efd5bf0705fbeedbd18fadff4dc",
+      "28d913d3cead6c5646307ffa6540b21d65059dfd",
+      "c50643a49811e9fe2f4851adff4313ad46f7325e"
+    ],
+    "holdout": [
+      "f5e965947af2410ded92cfad987aaf45262ea434"
+    ]
+  }
+}

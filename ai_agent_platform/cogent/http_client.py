@@ -453,6 +453,8 @@ class CogentHTTPClient:
         result = record.get("result") or {}
         output = {
             "answer": result.get("answer") or "",
+            **({"completion_contract": result["completion_contract"]}
+               if result.get("completion_contract") else {}),
             "error": record.get("error"),
             "checkpoint_id": record.get("checkpoint_id"),
             "pending": record.get("pending_approval"),

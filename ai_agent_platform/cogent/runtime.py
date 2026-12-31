@@ -2,12 +2,13 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager, nullcontext
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import datetime, timezone
 import json
 import hashlib
 from pathlib import Path
 from threading import RLock
+from time import time
 from typing import Any, Iterable
 from uuid import uuid4
 
@@ -45,6 +46,7 @@ from ai_agent_platform.cogent.state import (
     RUNTIME_STATE_VERSION,
     CogentState,
 )
+from ai_agent_platform.integrations.source_trace import SourceTrace
 from ai_agent_platform.integrations.maas_transport import GatewayRun, GatewayRunCancelled
 from ai_agent_platform.integrations.model_router import (
     MAX_MODEL_OUTPUT_RECOVERIES,
@@ -52,6 +54,9 @@ from ai_agent_platform.integrations.model_router import (
     MODEL_OUTPUT_TOKEN_CEILING,
 )
 from ai_agent_platform.cogent.tools import CogentToolAdapter, PreparedCall
+from ai_agent_platform.cogent.verification import policy as verification_policy, tracker
+from ai_agent_platform.cogent.verification.contract import build_summary, downgrade, export_digest
+from ai_agent_platform.cogent.verification.models import MAX_FILES, Policy, VerificationState
 from ai_agent_platform.cogent.commands.catalog import LOCAL_COMMANDS, command_capabilities
 from ai_agent_platform.domain import QueryLifecycle, QueryStateError, RunContextSnapshot
 from ai_agent_platform.integrations.permissions import (
@@ -75,6 +80,10 @@ class ToolExecutionUncertainError(RuntimeError):
     code = "tool_execution_uncertain"
 
 
+class _ControlChanged(Exception):
+    """Abort the conditional checkpoint when user control won admission."""
+
+
 class CogentRuntime:
     graph_engine = RUNTIME_ENGINE
 
@@ -93,6 +102,7 @@ class CogentRuntime:
         memory_service: Any = None,
         hooks: list[Hook] | None = None,
         collaboration_manager: Any = None,
+        post_edit_policy: Policy | None = None,
     ) -> None:
         self._tools = tool_registry
         self._run_store = run_store
@@ -110,6 +120,7 @@ class CogentRuntime:
         self._memory_service = memory_service
         self._hooks = HookEngine(hooks)
         self._collaboration_manager = collaboration_manager
+        self._post_edit_policy = post_edit_policy or Policy()
         if collaboration_manager is not None:
             collaboration_manager.bind_runtime(self)
         self._locks: dict[str, RLock] = {}
@@ -146,10 +157,17 @@ class CogentRuntime:
         run_id: str,
         context_snapshot: RunContextSnapshot | None = None,
     ) -> AgentRunRecord:
+        policy = self._post_edit_policy
+        metadata = context_snapshot.metadata.entrypoint_metadata if context_snapshot else {}
+        evaluation = metadata.get("evaluation") or {}
+        if evaluation.get("isolated"):
+            raw_policy = evaluation.get("post_edit_verification")
+            policy = Policy.restore(raw_policy) if raw_policy else Policy()
         state = CogentState(
             hook_state=self._hooks.initial_state(),
             permission_mode=self._permission_mode(context_snapshot),
             sandbox=self._sandbox_state(context_snapshot),
+            verification=VerificationState(policy) if policy.mode != "off" else None,
         )
         previous = self._run_store.get_latest_for_conversation(conversation_id)
         if (previous is not None and previous.runtime_engine == RUNTIME_ENGINE
@@ -295,6 +313,10 @@ class CogentRuntime:
                 actor_user_id=actor_user_id,
             )
             command = (run_context.metadata.entrypoint_metadata.get("cogent_command") if run_context else None)
+            if state.verification and (command or state.collaboration.get("internal")
+                                       or context.execution_workspace_mode != "patch_only"
+                                       or state.permission_mode == "plan"):
+                state.verification.stop("ineligible")
             if self._memory_service is not None and not command and not self._is_offline_eval(record):
                 try:
                     recall_with_versions = getattr(
@@ -427,6 +449,8 @@ class CogentRuntime:
                 return RewindCoordinator(self).resume(record, state, adapter, context,
                     approved=approved, approved_by=approved_by or self._actor(record))
             for instruction in record.steering_messages:
+                if state.verification:
+                    state.verification.stop("steered")
                 self._append_user_message(state, instruction)
             if record.status == "waiting_input" or pending.get("type") == "input_required":
                 self._resume_input(state, pending, input_response, feedback)
@@ -577,6 +601,11 @@ class CogentRuntime:
                 },
             ],
         )
+        if state.verification:
+            summary = self._interrupted_verification(record, state, "failed")
+            failed = replace(failed, result=self._result(
+                failed, state, answer="", terminal_reason="runtime_error", verification=summary,
+            ))
         persisted = self._persist(failed, state, boundary="failed")
         if self._collaboration_manager is not None and state.collaboration.get("internal"):
             try:
@@ -615,6 +644,9 @@ class CogentRuntime:
                                               terminal_reason=reason)
                     else:
                         result = replace(result, status="cancelled", terminal_reason=reason)
+                    if state.verification:
+                        summary = self._interrupted_verification(record, state, "cancelled")
+                        result = replace(result, completion_contract={"verification": summary})
                     self._persist(replace(terminal, result=result), state, boundary="terminal:cancelled")
                     return True
                 return False
@@ -750,6 +782,7 @@ class CogentRuntime:
         adapter: CogentToolAdapter,
         context: ToolUseContext,
     ) -> AgentRunResult:
+        self._flush_verification_feedback(record, state)
         self._run_hooks(record, state, "session_start", "run")
         command = record.context_snapshot.metadata.entrypoint_metadata.get("cogent_command") if record.context_snapshot else None
         if command:
@@ -764,6 +797,7 @@ class CogentRuntime:
             record = self.get_run(record.run_id)
             if not state.response_ready:
                 self._finish_tool_messages(state)
+                verification = state.verification
                 if self._collaboration_manager is not None:
                     notifications = self._collaboration_manager.drain_notifications(
                         record.run_id
@@ -814,9 +848,19 @@ class CogentRuntime:
                     plan_file_path=self._plan_file_path(record),
                 )
                 state.messages[0] = {"role": "system", "content": state.system_prompt}
+                self._maybe_inject_deadline_notice(record, state)
                 if self._needs_compaction(state, record):
                     self._compact(record, state, {"automatic": True})
                     record = self._persist(record, state, boundary="compact")
+                if verification and verification.active:
+                    if verification.extra_requests >= verification.policy.max_requests or time() >= verification.deadline:
+                        return self._verification_exhausted(record, state, adapter, context)
+                    if verification.pending_feedback and verification.pending_feedback not in state.messages:
+                        state.messages.append(verification.pending_feedback)
+                    if verification.extra_requests == verification.policy.max_requests - 1:
+                        if not state.messages[-1].get("verification_summary_only"):
+                            state.messages.append({"role": "user", "verification_summary_only": True,
+                                                   "content": "Verification budget ending. Summarize now without tools. Disclose incomplete checks."})
 
                 def on_delta(text: str) -> None:
                     self._emit(record.run_id, "answer_delta", "running", text, {"text": text})
@@ -833,6 +877,8 @@ class CogentRuntime:
                     state.system_prompt += "\n\nConfigured Hook instructions:\n" + "\n".join(active["messages"])
                     state.messages[0] = {"role": "system", "content": state.system_prompt}
                 state.retry_on_resume = True
+                if verification and verification.active:
+                    verification.extra_requests += 1
                 record = self._persist(record, state, boundary="model_request")
                 if record.control_action in {"pause", "cancel"} or record.steering_messages:
                     continue
@@ -846,7 +892,7 @@ class CogentRuntime:
                 from ai_agent_platform.integrations.llm import LLMProviderError
                 try:
                     decision = self._decide(
-                        list(state.messages), specs, alias_tools=specs, gateway_run=self._gateway_run(record.run_id),
+                        list(state.messages), specs, alias_tools=specs, gateway_run=self._gateway_run(record.run_id, record=record),
                         max_output_tokens=(
                             MODEL_OUTPUT_TOKEN_CEILING
                             if state.recovery_count > 0
@@ -940,6 +986,8 @@ class CogentRuntime:
                     record = self._persist(record, state, boundary='context_overflow_recovery')
                     continue
                 state.request_count += 1
+                if verification:
+                    verification.pending_feedback = None
                 self._record_usage(state, decision)
                 state.pending_calls = [self._call_dict(item) for item in decision.tool_calls]
                 tool_call_ids(state.pending_calls)
@@ -1034,6 +1082,13 @@ class CogentRuntime:
                     )
                     record = self._persist(record, state, boundary="output_recovery")
                     continue
+                if (state.verification and latest.control_action != "finish"
+                        and state.last_stop_reason.casefold() not in {"length", "max_tokens", "max_output_tokens"}
+                        and self._review_candidate(record, state, adapter, context)):
+                    record = self.get_run(record.run_id)
+                    state = CogentState.from_mapping(record.runtime_state)
+                    self._flush_verification_feedback(record, state)
+                    continue
                 # Close admission before session-end hooks and ChangeSet capture. A
                 # concurrent instruction either wins this transaction or receives 409.
                 def finish_if_idle(current):
@@ -1074,16 +1129,172 @@ class CogentRuntime:
                 return suspended
             record = self.get_run(record.run_id)
 
+    def _interrupted_verification(self, record, state, status):
+        # Failure and orphan cancellation bypass the normal capture path.
+        summary = downgrade(build_summary(state.verification, status), "incomplete_run")
+        self._verification_event(record, "summary", "terminal", summary)
+        return summary
+
+    def _verification_event(self, record, kind, key, payload):
+        self._run_store.append_event_once(
+            record.run_id, f"verification-{kind}:{key}",
+            AgentRunEvent(sequence=0, type=f"verification_{kind}", status=record.status,
+                          node="agent_loop", summary=f"Post-edit verification {kind}.", output=payload),
+        )
+
+    def _flush_verification_feedback(self, record, state):
+        verification = state.verification
+        if verification and verification.pending_event:
+            event = verification.pending_event
+            index = event["request_index"]
+            self._reset_answer_stream(record.run_id, reason="verification", request_index=index)
+            self._verification_event(record, "decision", index, event)
+            # Idempotent on recovery until the next checkpoint acknowledges both.
+            verification.pending_event = None
+
+    def _review_candidate(self, record, state, adapter, context):
+        verification = state.verification
+        self._reconcile_verification(verification, context)
+        now = time()
+        hard = self._eval_deadline(record)
+        metadata = record.context_snapshot.metadata.entrypoint_metadata if record.context_snapshot else {}
+        decision = verification_policy.decide(
+            verification, now=now, hard_deadline=hard,
+            timeout=(metadata.get("evaluation") or {}).get("timeout_seconds"),
+            eligible=(state.permission_mode != "plan" and not state.sandbox.get("readonly_review")
+                      and not state.collaboration.get("internal")
+                      and context.execution_workspace_mode == "patch_only"
+                      and any(spec.name == "Bash" for spec in adapter.list_specs())),
+        )
+        if not decision.intervene or verification.policy.mode != "enforce":
+            verification.last_decision = asdict(decision)
+            self._verification_event(record, "decision", state.request_count, {
+                **asdict(decision), "mode": verification.policy.mode, "revision": verification.revision,
+            })
+            return False
+        verification_policy.start_feedback(verification, decision, state.request_count, now, hard)
+        state.messages.append(verification.pending_feedback)
+        state.response_ready = False
+        try:
+            self._persist(record, state, boundary="verification_feedback")
+        except _ControlChanged:
+            pass  # Caller reloads the winning checkpoint before acting.
+        return True
+
+    def _reconcile_verification(self, verification, context):
+        try:
+            workspace = self._execution_workspace_runtime
+            view = workspace.verification_snapshot(context, limit=MAX_FILES) if workspace else None
+        except (OSError, ValueError):
+            view = None
+        tracker.reconcile(verification, view)
+
+    def _verification_exhausted(self, record, state, adapter, context):
+        state.retry_on_resume = False
+        state.verification.last_decision = {"action": "stop_with_limit", "reason": "budget"}
+        return self._complete(record, state, status="partial", terminal_reason="verification_budget_exhausted",
+                              answer="Verification budget exhausted. The final change was not fully verified.",
+                              tool_access=adapter._tools, context=context)
+
     @staticmethod
     def _is_offline_eval(record):
         metadata = record.context_snapshot.metadata.entrypoint_metadata if record.context_snapshot else {}
         return bool((metadata.get('evaluation') or {}).get('isolated'))
 
-    def _gateway_run(self, run_id: str) -> GatewayRun:
+    @staticmethod
+    def _eval_deadline(record: AgentRunRecord | None) -> float | None:
+        if record is None or record.context_snapshot is None:
+            return None
+        metadata = record.context_snapshot.metadata.entrypoint_metadata or {}
+        options = metadata.get("evaluation") or {}
+        raw = options.get("deadline")
+        if isinstance(raw, (int, float)) and raw > 0 and raw != float("inf"):
+            return float(raw)
+        return None
+
+    def _maybe_inject_deadline_notice(self, record: AgentRunRecord, state: CogentState) -> None:
+        if record.context_snapshot is None:
+            return
+        metadata = record.context_snapshot.metadata.entrypoint_metadata or {}
+        options = metadata.get("evaluation") or {}
+        deadline = self._eval_deadline(record)
+        timeout_seconds = options.get("timeout_seconds")
+        if deadline is None or not isinstance(timeout_seconds, (int, float)) or timeout_seconds < 120:
+            return
+        from time import time as now_epoch
+        remaining = deadline - now_epoch()
+        if remaining <= 0:
+            return
+        current_level = int(state.hook_state.get("deadline_wind_down_level") or 0)
+        if remaining <= 40 and current_level < 2:
+            state.hook_state["deadline_wind_down_level"] = 2
+            state.messages.append(
+                {
+                    "role": "user",
+                    "cogent_continuation": True,
+                    "content": (
+                        f"[Time Budget Notice: ~{int(remaining)}s remaining before hard timeout.] "
+                        "Do not start slow commands, dependency installs, or destructive comparison edits. "
+                        "Ensure your intended minimal fix is cleanly applied (restore immediately if you "
+                        "temporarily reverted anything for testing, and remove any untracked temporary "
+                        "reproduction scripts), then stop calling tools and provide your final summary now."
+                    ),
+                }
+            )
+            self._emit(
+                record.run_id,
+                "deadline_notice",
+                "running",
+                f"Injected final time-budget wind-down notice (~{int(remaining)}s remaining).",
+                {"level": 2, "remaining_seconds": round(remaining, 1)},
+            )
+        elif remaining <= 105 and current_level < 1:
+            state.hook_state["deadline_wind_down_level"] = 1
+            state.messages.append(
+                {
+                    "role": "user",
+                    "cogent_continuation": True,
+                    "content": (
+                        f"[Time Budget Notice: ~{int(remaining)}s remaining.] "
+                        "Begin wrapping up: avoid installing missing third-party packages or running broad "
+                        "exploratory checks. If the root cause is identified, apply the clean minimal fix, "
+                        "verify with `Diff` that no temporary debug edits or untracked scripts remain, run "
+                        "one targeted check if fast, and deliver your final response before the deadline."
+                    ),
+                }
+            )
+            self._emit(
+                record.run_id,
+                "deadline_notice",
+                "running",
+                f"Injected time-budget wind-down notice (~{int(remaining)}s remaining).",
+                {"level": 1, "remaining_seconds": round(remaining, 1)},
+            )
+
+    def _gateway_run(self, run_id: str, *, record: AgentRunRecord | None = None) -> GatewayRun:
+        deadline = self._effective_deadline(record)
+
+        def _cancelled() -> bool:
+            if self._run_store.get_control_action(run_id) in {"cancel", "pause"}:
+                return True
+            if deadline is not None:
+                from time import time as now_epoch
+                if now_epoch() >= deadline:
+                    return True
+            return False
+
         return GatewayRun(
-            run_id, lambda: self._run_store.get_control_action(run_id) in {"cancel", "pause"},
+            run_id,
+            _cancelled,
             lambda trace: self._emit(run_id, "maas_request", "running", "MaaS gateway request.", trace),
         )
+
+    def _effective_deadline(self, record):
+        hard = self._eval_deadline(record)
+        raw = (record.runtime_state.get("verification") or {}) if record else {}
+        if raw.get("schema") == 1 and raw.get("deadline") and raw.get("disabled_reason") != "steered":
+            return min(hard or float("inf"), raw["deadline"])
+        return hard
 
     def _decide(self, messages, specs, *, on_delta=None, on_thinking=None, **kwargs):
         import asyncio
@@ -1127,17 +1338,48 @@ class CogentRuntime:
         self._run_hooks(record, state, "post_receive", str(state.request_count),
                         message=str(state.messages[-1].get("content") or ""))
         calls = [ToolCall(**item) for item in state.pending_calls]
-        tool_call_ids(state.pending_calls)
+        ids = tool_call_ids(state.pending_calls)
+        verification = state.verification
+        reject_batch = False
+        if verification and verification.active:
+            new_ids = ids.difference(verification.reserved_calls)
+            reject_batch = (len(new_ids) + len(verification.reserved_calls) > verification.policy.max_tools
+                            or verification.extra_requests >= verification.policy.max_requests
+                            or time() >= verification.deadline)
+            if new_ids and not reject_batch:
+                verification.reserved_calls.extend(sorted(new_ids))
+                record = self._persist(record, state, boundary="verification_tool_reservation")
         prepared: list[PreparedCall] = []
         denied: list[tuple[ToolCall, str]] = []
         asks: list[tuple[PreparedCall, PermissionDecision | None, str]] = []
         visible_approvals = set(state.approvals[index].get("visible_key", "") for index in range(len(state.approvals)))
         for call in calls:
-            if call.call_id in state.completed_call_ids:
+            # A crash can leave a durable tool response ahead of the Run
+            # snapshot. Preparing EditFile again would look for stale text.
+            tracked = state.verification and call.name in {"EditFile", "WriteFile", "Bash"}
+            if call.call_id in state.completed_call_ids or tracked:
                 cached = self._run_store.get_tool_execution(record.run_id, call.call_id)
-                if cached is None or cached.name != call.name or cached.arguments_hash != canonical_arguments_hash(call.arguments):
+                if cached and (cached.name != call.name or cached.arguments_hash != canonical_arguments_hash(call.arguments)):
                     raise PermissionError("completed tool call binding changed")
-                self._post_tool_hooks(record, state, call, cached.response or {})
+                if call.call_id in state.completed_call_ids:
+                    if cached is None:
+                        raise PermissionError("completed tool call missing")
+                    public = {k: v for k, v in (cached.response or {}).items() if k != tracker.INTERNAL}
+                    self._post_tool_hooks(record, state, call, public)
+                    continue
+                if cached is not None:
+                    if cached.response is None:
+                        return self._complete(
+                            record, state, status="blocked", terminal_reason="tool_execution_uncertain",
+                            answer=f"The previous {call.name} has no durable result. No side effect was repeated.",
+                            tool_access=adapter._tools, context=context,
+                        )
+                    record = self._accept_tool_result(
+                        record, state, call, self._tool_result_from_response(cached.response)
+                    )
+                    continue
+            if reject_batch:
+                record = self._reject_verification_call(record, state, call)
                 continue
             rejection = self._run_hooks(record, state, "pre_tool_use", self._approval_key(call), call=call)
             if rejection is not None:
@@ -1189,13 +1431,13 @@ class CogentRuntime:
             if visible_key in visible_approvals:
                 continue
             if cogent.effect == "ask" or (central is not None and central.effect == "ask"):
-                asks.append(
-                    (
-                        item,
-                        central,
-                        cogent.reason if cogent.effect == "ask" else central.reason,
-                    )
-                )
+                if cogent.effect == "ask":
+                    ask_reason = cogent.reason
+                elif self._os_sandbox_requires_exact_approval(context, item):
+                    ask_reason = "OS sandbox unavailable; an exact user approval is required."
+                else:
+                    ask_reason = central.reason
+                asks.append((item, central, ask_reason))
 
         if asks:
             self._run_hooks(record, state, "permission_request", str(state.request_count),
@@ -1250,7 +1492,7 @@ class CogentRuntime:
         for call, _ in denied:
             record = self._accept_tool_result(record, state, call, results[call.call_id])
 
-        execution_context = self._execution_context(context, state)
+        execution_context = self._execution_context(record, context, state)
         pending_execution = [
             item
             for item in prepared
@@ -1261,6 +1503,10 @@ class CogentRuntime:
             controlled = self._control_boundary(record, state, adapter, context)
             if controlled is not None:
                 return controlled
+            if verification and verification.active and time() >= verification.deadline:
+                for item in group:
+                    record = self._reject_verification_call(record, state, item.visible_call)
+                continue
             if len(group) == 1:
                 item = group[0]
                 try:
@@ -1338,6 +1584,13 @@ class CogentRuntime:
         self._persist(record, state, boundary="tool_batch_completed")
         return None
 
+    def _reject_verification_call(self, record, state, call):
+        return self._accept_tool_result(record, state, call, ToolResult(
+            call_id=call.call_id, name=call.name, ok=False, provider="cogent",
+            error="Verification budget exhausted. Summarize without more tools.",
+            error_code="verification_budget_exhausted",
+        ))
+
     def _run_hooks(self, record, state, event, boundary, *, call=None, message="", error="", result=None):
         if self._is_offline_eval(record):
             return None
@@ -1389,14 +1642,25 @@ class CogentRuntime:
         response = result.to_response()
         if call.name == "LoadSkill" and result.ok and isinstance(result.result, dict):
             state.active_skill = str(result.result.get("instructions") or "")
-        self._run_store.save_tool_execution(AgentToolExecution(
-            run_id=record.run_id, call_id=call.call_id, name=call.name,
-            arguments_hash=canonical_arguments_hash(call.arguments),
-            status="completed" if result.ok else "failed", response=response,
-        ))
+        tracked = state.verification and call.name in {"EditFile", "WriteFile", "Bash"}
+        durable = self._run_store.get_tool_execution(record.run_id, call.call_id) if tracked else None
+        if durable is None:
+            self._run_store.save_tool_execution(AgentToolExecution(
+                run_id=record.run_id, call_id=call.call_id, name=call.name,
+                arguments_hash=canonical_arguments_hash(call.arguments),
+                status="completed" if result.ok else "failed", response=response,
+            ))
+        elif (durable.name != call.name or durable.arguments_hash != canonical_arguments_hash(call.arguments)
+              or durable.response is None):
+            raise PermissionError("verification result binding changed")
         if call.call_id not in state.completed_call_ids:
             state.completed_call_ids.append(call.call_id)
             state.all_tool_results.append(response)
+            if tracked:
+                effect = durable.response.get(tracker.INTERNAL) if durable else None
+                item = tracker.observe(state.verification, call, response, effect)
+                if item is not None:
+                    self._verification_event(record, "observed", call.call_id, item)
             if call.name in {'WriteFile', 'EditFile', 'Bash'} and self._execution_workspace_runtime is not None:
                 from .filehistory import FileHistory
                 if any(snapshot.id == f'{record.run_id}:{call.call_id}' for snapshot in FileHistory(record.workspace_root, record.conversation_id).get_snapshots()):
@@ -1461,11 +1725,29 @@ class CogentRuntime:
                                   ok=False, error=decision.reason, error_code="permission_denied")
         file_history = None
         history_operation = f'{run_id}:{item.visible_call.call_id}'
+        history_target_paths: list[str] | None = None
+        history_before_files: dict[str, bytes] | None = None
+        history_before_hashes: dict[str, str] | None = None
         if self._execution_workspace_runtime is not None and item.tool.category in {'write', 'command'} and item.execution_call is not None and item.execution_call.name.startswith('sandbox.'):
             from .filehistory import FileHistory
             file_history = FileHistory(current.workspace_root, current.conversation_id)
-            file_history.begin(history_operation, run_id=run_id, message_index=len(state.messages) - 1,
-                before=self._execution_workspace_runtime.history_files(context), checkpoint_id=current.checkpoint_id)
+            history_target_paths = self._history_target_paths(item)
+            if history_target_paths:
+                before_files, before_hashes = self._execution_workspace_runtime.history_files_for_paths(
+                    context, history_target_paths
+                )
+                file_history.begin(
+                    history_operation,
+                    run_id=run_id,
+                    message_index=len(state.messages) - 1,
+                    before=before_files,
+                    checkpoint_id=current.checkpoint_id,
+                    precomputed_hashes=before_hashes,
+                )
+            else:
+                history_before_files, history_before_hashes = (
+                    self._execution_workspace_runtime.history_snapshot(context)
+                )
         self._run_store.save_tool_execution(AgentToolExecution(
             run_id=run_id, call_id=item.visible_call.call_id, name=item.visible_call.name,
             arguments_hash=canonical_arguments_hash(item.visible_call.arguments), status="started",
@@ -1481,13 +1763,61 @@ class CogentRuntime:
                 "arguments": item.visible_call.arguments,
             },
         )
+        if state.verification and state.verification.active and item.visible_call.name == "Bash":
+            from time import monotonic
+            # Tighten the execution deadline without modifying approved arguments.
+            effective_context = replace(
+                effective_context, deadline_monotonic=min(
+                    effective_context.deadline_monotonic or float("inf"), monotonic() + 20
+                ),
+            )
+        trace = None
+        if state.verification and state.verification.policy.trace_image and item.visible_call.name == "Bash":
+            trace = SourceTrace(state.verification.policy.trace_image)
+            effective_context = replace(effective_context, source_trace=trace)
         result = adapter.execute(item, effective_context)
+        stored = result.to_response()
         if file_history is not None:
-            file_history.finish(history_operation, after=self._execution_workspace_runtime.history_files(context))
+            if history_target_paths:
+                after_files, after_hashes = self._execution_workspace_runtime.history_files_for_paths(
+                    context, history_target_paths
+                )
+                file_history.finish(
+                    history_operation,
+                    after=after_files,
+                    precomputed_hashes=after_hashes,
+                )
+            elif history_before_files is not None and history_before_hashes is not None:
+                after_files, after_hashes = self._execution_workspace_runtime.history_snapshot(context)
+                file_history.record_diff(
+                    history_operation,
+                    run_id=run_id,
+                    message_index=len(state.messages) - 1,
+                    before=history_before_files,
+                    after=after_files,
+                    before_hashes=history_before_hashes,
+                    after_hashes=after_hashes,
+                    checkpoint_id=current.checkpoint_id,
+                )
+            if state.verification:
+                before = before_hashes if history_target_paths else history_before_hashes
+                changes = tracker.delta(before, after_hashes)
+                effect = {"delta": changes} if len(changes) <= MAX_FILES else {"overflow": True}
+                if item.visible_call.name == "Bash":
+                    effect["before"] = self._execution_workspace_runtime.verification_snapshot(
+                        context, hashes=before, limit=MAX_FILES
+                    )
+                    if trace and trace.sources:
+                        effect["called_from"] = trace.sources
+                    effect["probe_hashes"] = {
+                        path: before[path] for probe in state.verification.policy.probes
+                        for path in (probe.test_path, probe.source_path) if path in before
+                    }
+                stored[tracker.INTERNAL] = effect
         self._run_store.save_tool_execution(AgentToolExecution(
             run_id=run_id, call_id=item.visible_call.call_id, name=item.visible_call.name,
             arguments_hash=canonical_arguments_hash(item.visible_call.arguments),
-            status="completed" if result.ok else "failed", response=result.to_response(),
+            status="completed" if result.ok else "failed", response=stored,
         ))
         return result
 
@@ -1682,6 +2012,8 @@ class CogentRuntime:
                                       tool_access=adapter._tools, context=context)
             return paused.result
         if current.steering_messages:
+            if state.verification:
+                state.verification.stop("steered")
             if state.response_ready and not state.pending_calls:
                 state.response_ready = False
             for item in current.steering_messages:
@@ -1723,11 +2055,18 @@ class CogentRuntime:
             "automatic": bool(request.get("automatic")), "changed": False,
         }
         if not state.pending_calls and start > 0 and transcript.strip():
+            verification = state.verification
+            if verification and verification.active:
+                if verification.extra_requests >= verification.policy.max_requests - 1 or time() >= verification.deadline:
+                    state.compact_boundaries.append(boundary)
+                    return
+                verification.extra_requests += 1
+                record = self._persist(record, state, boundary="verification_compact_request")
             try:
                 decision = self._decide(
                     [{"role": "system", "content": COMPACTION_PROMPT},
                      {"role": "user", "content": transcript + "\n\nSummary focus: " + boundary["instruction"]}],
-                    [], alias_tools=[], disable_tool_calls=True, gateway_run=self._gateway_run(record.run_id),
+                    [], alias_tools=[], disable_tool_calls=True, gateway_run=self._gateway_run(record.run_id, record=record),
                     model_output_tokens_cap=20_000, offline_evaluation=self._is_offline_eval(record),
                 )
                 state.request_count += 1
@@ -1771,6 +2110,14 @@ class CogentRuntime:
     ) -> AgentRunResult:
         self._run_hooks(record, state, "session_end", "run", message=answer,
                         error=terminal_reason if status != "completed" else "")
+        summary = None
+        if state.verification:
+            verification = state.verification
+            candidate = tracker.digest(verification) if verification.last_decision else None
+            self._reconcile_verification(verification, context)
+            summary = build_summary(verification, status, stale=bool(
+                candidate and candidate != tracker.digest(verification)
+            ))
         change_set_id = None
         changed_files: list[str] = []
         workspace_mode = context.execution_workspace_mode or "patch_only"
@@ -1784,10 +2131,16 @@ class CogentRuntime:
                     for item in state.all_tool_results
                     if item.get("name") == "Bash" and item.get("ok")
                 ]
-                passed = bool(validations) and all(
-                    int((item.get("result") or {}).get("exit_code", 1)) == 0
-                    for item in validations
-                )
+                if summary and export_digest(snapshot) != summary["digest"]:
+                    summary = downgrade(summary, "stale_at_capture")
+                enforce = summary and summary["mode"] == "enforce"
+                if enforce:
+                    passed = summary["verdict"] == "passed"
+                else:
+                    passed = bool(validations) and all(
+                        int((item.get("result") or {}).get("exit_code", 1)) == 0
+                        for item in validations
+                    )
                 change_set = self._change_set_service.capture(
                     run_id=record.run_id,
                     conversation_id=record.conversation_id,
@@ -1799,11 +2152,15 @@ class CogentRuntime:
                     validation_summary={
                         "passed": passed,
                         "command_count": len(validations),
+                        **({"verification": summary} if enforce else {}),
                     },
                 )
                 change_set_id = change_set.id if change_set is not None else None
-            except (KeyError, RuntimeError, ValueError):
-                pass
+            except (KeyError, RuntimeError, ValueError, OSError):
+                if summary:
+                    summary = downgrade(summary, "capture_failed")
+        if summary:
+            self._verification_event(record, "summary", "terminal", summary)
         result = self._result(
             replace(record, status=status),
             state,
@@ -1812,6 +2169,7 @@ class CogentRuntime:
             change_set_id=change_set_id,
             changed_files=changed_files,
             workspace_mode=workspace_mode,
+            verification=summary,
         )
         terminal = self._persist(
             replace(
@@ -1862,6 +2220,7 @@ class CogentRuntime:
         change_set_id: str | None = None,
         changed_files: list[str] | None = None,
         workspace_mode: str | None = None,
+        verification: dict | None = None,
     ) -> AgentRunResult:
         usage = state.usage
         trace = [{'step': event.sequence, 'node': event.type, 'type': event.type, 'status': event.status,
@@ -1912,6 +2271,7 @@ class CogentRuntime:
             intent="coding",
             answer=answer,
             graph_engine=RUNTIME_ENGINE,
+            completion_contract={"verification": verification} if verification else {},
             tool_calls=calls,
             tool_results=list(state.all_tool_results),
             trace=trace,
@@ -1955,6 +2315,11 @@ class CogentRuntime:
         )
 
         def merge_controls(current):
+            if boundary == "verification_feedback" and (
+                current.status != "running" or current.checkpoint_id != record.checkpoint_id
+                or current.control_action or current.steering_messages or current.pending_compaction
+            ):
+                raise _ControlChanged()
             action = current.control_action
             if (boundary == "paused" and action == "pause"
                     or boundary == "resume" and action == "resume"
@@ -2073,25 +2438,86 @@ class CogentRuntime:
         )
 
     @staticmethod
+    def _history_target_paths(item: PreparedCall) -> list[str] | None:
+        if item.execution_call is None:
+            return None
+        name = item.execution_call.name
+        args = item.execution_call.arguments or {}
+        if name == "sandbox.write_file":
+            raw_path = str(args.get("path") or "").strip()
+            return [raw_path] if raw_path else None
+        if name == "sandbox.apply_patch":
+            from ai_agent_platform.integrations.execution_workspace import _patch_paths
+
+            paths = sorted(_patch_paths(str(args.get("patch") or "")))
+            return paths if paths else None
+        return None
+
+    @staticmethod
+    def _os_sandbox_requires_exact_approval(
+        context: ToolUseContext,
+        item: PreparedCall,
+    ) -> bool:
+        if item.execution_call is None or item.execution_call.name != "sandbox.run_command":
+            return False
+        if item.spec.provider != "sandbox:local":
+            return False
+        if not context.os_sandbox_enabled:
+            return False
+        backend = create_sandbox()
+        return backend is None or not backend.available()
+
+    @classmethod
     def _planning_context(
+        cls,
         context: ToolUseContext,
         state: CogentState,
         item: PreparedCall,
         cogent_effect: str,
     ) -> ToolUseContext:
-        del state, item
+        del state
+        if cls._os_sandbox_requires_exact_approval(context, item):
+            if context.approval_policy == "auto_approve":
+                return replace(context, approval_policy="on_request")
+            return context
         if cogent_effect == "allow" and context.approval_policy == "on_request":
             return replace(context, approval_policy="auto_approve")
         return context
 
-    @staticmethod
-    def _execution_context(context: ToolUseContext, state: CogentState) -> ToolUseContext:
+    def _execution_context(
+        self,
+        record: AgentRunRecord,
+        context: ToolUseContext,
+        state: CogentState,
+    ) -> ToolUseContext:
+        from time import monotonic, time as now_epoch
+
         approvals = tuple(
             ToolApproval.from_mapping(item)
             for item in state.approvals
             if item.get("run_id")
         )
-        return replace(context, approvals=approvals)
+        deadline = self._effective_deadline(record)
+        deadline_monotonic = (
+            monotonic() + max(0.0, deadline - now_epoch())
+            if deadline is not None
+            else None
+        )
+        run_id = record.run_id
+
+        def _cancel_check() -> bool:
+            if self._run_store.get_control_action(run_id) == "cancel":
+                return True
+            if deadline is not None and now_epoch() >= deadline:
+                return True
+            return False
+
+        return replace(
+            context,
+            approvals=approvals,
+            cancel_check=_cancel_check,
+            deadline_monotonic=deadline_monotonic,
+        )
 
     @staticmethod
     def _effective_workspace_root(
@@ -2305,6 +2731,8 @@ class CogentRuntime:
     def _final_answer(messages: list[dict[str, Any]]) -> str:
         parts = []
         for message in reversed(messages):
+            if message.get("cogent_verification_feedback"):
+                break
             if message.get("cogent_continuation"):
                 continue
             if message.get("role") != "assistant":

@@ -1062,6 +1062,7 @@ class ApplicationFactory:
         from ai_agent_platform.cogent.client import RegistryClient
         from ai_agent_platform.cogent.memory.service import MemoryService
         from ai_agent_platform.cogent.hooks import load_hooks_file
+        from ai_agent_platform.cogent.verification.models import Policy
         del metrics
         cogent_client = RegistryClient(llm_client)
         return CogentRuntime(
@@ -1075,6 +1076,7 @@ class ApplicationFactory:
             max_parallel_reads=settings.agent_max_parallel_tools_per_step,
             tool_result_max_chars=50_000,
             hooks=load_hooks_file(settings.cogent_hooks_path),
+            post_edit_policy=Policy(mode=settings.cogent_post_edit_verification, allow_execution=True),
             memory_service=MemoryService(
                 client=cogent_client,
                 run_store=run_store,

@@ -20,6 +20,7 @@ x-app-environment: &app-environment
   AUTH_MODE: "${AUTH_MODE:-single_user}"
   SINGLE_USER_ID: "${SINGLE_USER_ID:-owner}"
   COGENT_ADMIN_TOKEN: "${COGENT_ADMIN_TOKEN:-}"
+  COGENT_POST_EDIT_VERIFICATION: "${COGENT_POST_EDIT_VERIFICATION:-off}"
   MAAS_GATEWAY_URL: "${MAAS_GATEWAY_URL:-}"
   MAAS_INTERNAL_SECRET: "${MAAS_INTERNAL_SECRET:-local-maas-internal-secret-change-me}"
   NATIVE_DIRECTORY_PICKER_MODE: "disabled"

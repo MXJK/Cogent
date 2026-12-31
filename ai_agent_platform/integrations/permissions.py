@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 import hashlib
 import json
 import os
-from typing import Any, Literal, Mapping
+from typing import Any, Callable, Literal, Mapping
+
+from .source_trace import SourceTrace
 
 
 PermissionEffect = Literal["allow", "ask", "deny"]
@@ -109,6 +111,9 @@ class ToolUseContext:
     arguments_hash: str | None = None
     os_sandbox_enabled: bool = False
     os_sandbox_network_enabled: bool = False
+    cancel_check: Callable[[], bool] | None = field(default=None, repr=False, compare=False)
+    source_trace: SourceTrace | None = field(default=None, repr=False, compare=False)
+    deadline_monotonic: float | None = field(default=None, repr=False, compare=False)
 
     def bind(self, *, call_id: str, tool_name: str, arguments: Mapping[str, Any]) -> "ToolUseContext":
         return replace(

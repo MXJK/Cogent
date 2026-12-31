@@ -412,7 +412,8 @@ export function agentProgressBodyFromEvents(events, runId = state.latestRunId) {
   const latestEvent = events.at(-1) || {};
   return {
     run_id: runId,
-    status: latestEvent.status || state.latestRunStatus || "running",
+    // turn_completed precedes session_end, capture and the durable terminal result.
+    status: latestEvent.type === "turn_completed" ? "running" : latestEvent.status || state.latestRunStatus || "running",
     latest_node: latestEvent.node || trace.at(-1)?.node || null,
     trace,
     stream_events: events,
@@ -525,11 +526,7 @@ export async function watchRunUntilTerminal(options = {}) {
       latestBody = {
         ...refreshed,
         stream_events: [...streamedEvents],
-        streamed_answer: streamedEvents.reduce((answer, event) => {
-          if (event.type === "answer_reset") return "";
-          if (event.type === "answer_delta") return answer + String(event.output?.text || "");
-          return answer;
-        }, ""),
+        streamed_answer: agentProgressBodyFromEvents(streamedEvents, runId).streamed_answer,
       };
       publishProgress(latestBody);
       await progressUpdates;

@@ -1,4 +1,4 @@
-import { t } from '../lib/locale';
+import { locale, t } from '../lib/locale';
 import { managedSetTimeout } from '../lib/resources';
 import { FINAL_RUN_STATUSES, MAX_TRACE_REPLAY_MS, TERMINAL_RUN_STATUSES, TRACE_STEP_REVEAL_DELAY_MS } from './config.js';
 import { state } from './state.js';
@@ -183,6 +183,30 @@ export async function submitComposerMessage() {
   await runAgentFromComposer();
 }
 
+export function verificationText(summary) {
+  if (summary?.schema !== 1 || summary.mode !== "enforce") return "";
+  if (locale === "en") return summary.message || "";
+  const label = {
+    passed: `${summary.strong_passes} 项针对性检查通过`,
+    failed: "目标测试失败，仍需复测",
+    limited: "验证范围有限",
+    unverified: "尚未验证",
+    not_applicable: "无需代码验证",
+  }[summary.verdict];
+  if (!label) return "";
+  const targets = summary.verdict === "passed" ? summary.verified_targets : summary.open_failures;
+  const reason = {
+    environment_error: "缺少运行依赖", insufficient_scope: "未证实覆盖本次改动",
+    missing_check: "缺少改后检查", stale_at_capture: "导出时内容已变更",
+    incomplete_run: "运行未正常完成", unsupported_scope: "超出支持范围",
+    capture_failed: "变更捕获失败", unknown_revision: "无法核对版本",
+    collection_error: "用例收集失败", no_tests: "没有执行有效用例", timeout: "检查超时",
+  }[summary.reason];
+  return [`改后验证 r${summary.revision}`, label, reason,
+    ...(targets || []).slice(0, 3).map(target => String(target).split("#")[0]),
+  ].filter(Boolean).join(" · ");
+}
+
 export function renderAgentChatResponse(
   contentNode,
   body,
@@ -215,7 +239,7 @@ export function renderAgentChatResponse(
   if (!holdAnswer && actualStatus === "cancelled") {
     contentNode.innerHTML = `<p><em>${t("Agent 运行已停止。")}</em></p>`;
   } else if (!holdAnswer && ["completed", "partial", "blocked"].includes(actualStatus)) {
-    const terminalAnswer = String(result.answer || streamedAnswer || "");
+    const terminalAnswer = String(result.answer ?? streamedAnswer);
     contentNode.innerHTML = terminalAnswer
       ? renderMarkdown(terminalAnswer)
       : `<p>${t("Agent 已完成，但没有返回文本内容。")}</p>`;
@@ -235,6 +259,19 @@ export function renderAgentChatResponse(
     contentNode.innerHTML = renderMarkdown(streamedAnswer);
   } else {
     contentNode.innerHTML = "";
+  }
+
+  if (!holdAnswer && FINAL_RUN_STATUSES.has(actualStatus)) {
+    const summary = result.completion_contract?.verification
+      ?? streamEvents.findLast(event => event.type === "verification_summary")?.output;
+    const text = verificationText(summary);
+    if (text) {
+      const note = document.createElement("p");
+      note.className = "verification-note";
+      note.dataset.verdict = summary.verdict;
+      note.textContent = text;
+      contentNode.append(note);
+    }
   }
 
   if (result.metrics) {

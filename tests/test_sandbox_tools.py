@@ -723,6 +723,103 @@ class SandboxToolTests(unittest.TestCase):
             ):
                 self.assertIn(expected, docker_command)
 
+    def test_patch_only_command_avoids_full_repo_journal_and_prunes_unchanged_direct_entries(self) -> None:
+        with TemporaryDirectory() as temp_dir, TemporaryDirectory() as runtime_dir:
+            root = Path(temp_dir)
+            for idx in range(25):
+                (root / f"mod_{idx:02d}.py").write_text(f"VAL = {idx}\n", encoding="utf-8")
+            runtime = ExecutionWorkspaceRuntime(runtime_parent=runtime_dir)
+            record = runtime.prepare(
+                run_id="run_patch_fast",
+                workspace_id="workspace_main",
+                source_root=str(root),
+                mode="patch_only",
+            )
+            context = _context(
+                root,
+                run_id="run_patch_fast",
+                mode="patch_only",
+                execution_root=record.execution_root,
+            )
+            # Read-only command in patch_only should not create a full-repo journal.
+            runtime.prepare_command(context)
+            runtime.complete_command(context)
+            self.assertFalse(record.journal_path.exists())
+
+            # Command mutating a single file journals only that file, not all 25 files.
+            runtime.prepare_command(context)
+            (record.execution_root / "mod_03.py").write_text("VAL = 999\n", encoding="utf-8")
+            runtime.complete_command(context)
+            self.assertTrue(record.journal_path.exists())
+            journal_data = __import__("json").loads(record.journal_path.read_text(encoding="utf-8"))
+            self.assertEqual(list(journal_data["mutations"].keys()), ["mod_03.py"])
+            self.assertEqual(runtime.changed_files(context), ["mod_03.py"])
+
+            # Restoring a patch_only run whose command crashed mid-flight still recovers baseline from source_root.
+            runtime.prepare_command(context)
+            (record.execution_root / "mod_07.py").write_text("VAL = 777\n", encoding="utf-8")
+            restored = ExecutionWorkspaceRuntime(runtime_parent=runtime_dir)
+            restored.restore(record.to_dict(), authorized_source_root=str(root))
+            self.assertEqual(restored.changed_files(context), ["mod_03.py", "mod_07.py"])
+            runtime.cleanup(context)
+
+        # Direct mode still writes crash-recovery journal before command, then prunes unchanged entries on completion.
+        with TemporaryDirectory() as temp_dir, TemporaryDirectory() as runtime_dir:
+            root = Path(temp_dir)
+            (root / "a.py").write_text("a = 1\n", encoding="utf-8")
+            (root / "b.py").write_text("b = 2\n", encoding="utf-8")
+            runtime = ExecutionWorkspaceRuntime(runtime_parent=runtime_dir)
+            record = runtime.prepare(
+                run_id="run_direct_prune",
+                workspace_id="workspace_main",
+                source_root=str(root),
+                mode="direct",
+            )
+            context = _context(root, run_id="run_direct_prune", mode="direct")
+            runtime.prepare_command(context)
+            (root / "a.py").write_text("a = 42\n", encoding="utf-8")
+            runtime.complete_command(context)
+            journal_data = __import__("json").loads(record.journal_path.read_text(encoding="utf-8"))
+            self.assertEqual(list(journal_data["mutations"].keys()), ["a.py"])
+            runtime.cleanup(context)
+
+    def test_run_command_aborts_promptly_when_cancelled(self) -> None:
+        with TemporaryDirectory() as temp_dir, TemporaryDirectory() as runtime_dir:
+            root = Path(temp_dir)
+            (root / "app.py").write_text("print('hi')\n", encoding="utf-8")
+            execution = ExecutionWorkspaceRuntime(runtime_parent=runtime_dir)
+            record = execution.prepare(
+                run_id="run_cancel_cmd",
+                workspace_id="workspace_main",
+                source_root=str(root),
+                mode="patch_only",
+            )
+            sandbox = SandboxRuntime(
+                mode="local",
+                command_timeout_seconds=20.0,
+                workspace_parent=runtime_dir,
+                execution_workspace_runtime=execution,
+            )
+            started = time.monotonic()
+            context = ToolExecutionContext(
+                conversation_id="sess_1",
+                workspace_id="workspace_main",
+                workspace_root=str(root),
+                run_id="run_cancel_cmd",
+                execution_workspace_mode="patch_only",
+                execution_root=str(record.execution_root),
+                cancel_check=lambda: (time.monotonic() - started) >= 0.25,
+            )
+            result = sandbox.run_command(
+                command=_python_command("import time; time.sleep(15)"),
+                context=context,
+            )
+            elapsed = time.monotonic() - started
+            self.assertTrue(result["timed_out"])
+            self.assertEqual(result["exit_code"], 124)
+            self.assertLess(elapsed, 2.5)
+            execution.cleanup(context)
+
     def _registry(self, **kwargs):
         registry = create_coding_tool_registry(**kwargs)
         self.addCleanup(registry.close)

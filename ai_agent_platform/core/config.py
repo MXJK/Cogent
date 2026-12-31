@@ -160,6 +160,7 @@ class Settings:
     qdrant_collection_name: str = "knowledge_chunks"
     workspace_access_store: str = "memory"
     cogent_hooks_path: str = ""
+    cogent_post_edit_verification: str = "off"
     cogent_user_memory_root: str = "~/.cogent/memory"
     embedding_provider: str = "local"
     embedding_model: str = "gemini-embedding-001"
@@ -446,6 +447,8 @@ class Settings:
         )
         if not self.single_user_id.strip() or len(self.single_user_id) > 256:
             raise ValueError("single_user_id must contain 1-256 non-blank characters")
+        _require_choice("cogent_post_edit_verification", self.cogent_post_edit_verification,
+                        {"off", "observe", "enforce"})
         if self.cogent_hooks_path and not Path(self.cogent_hooks_path).expanduser().is_absolute():
             raise ValueError("cogent_hooks_path must be absolute")
         if not self.cogent_user_memory_root.strip():
@@ -1047,6 +1050,9 @@ class Settings:
                 "WORKSPACE_ACCESS_STORE", cls.workspace_access_store, dotenv
             ),
             cogent_hooks_path=_env("COGENT_HOOKS_PATH", cls.cogent_hooks_path, dotenv),
+            cogent_post_edit_verification=_env(
+                "COGENT_POST_EDIT_VERIFICATION", cls.cogent_post_edit_verification, dotenv
+            ),
             cogent_user_memory_root=_env(
                 "COGENT_USER_MEMORY_ROOT", cls.cogent_user_memory_root, dotenv
             ),

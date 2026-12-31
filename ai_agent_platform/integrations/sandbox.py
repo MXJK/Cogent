@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 import difflib
 import hashlib
@@ -241,6 +241,46 @@ class SandboxRuntime:
         if timeout <= 0:
             raise ValueError("timeout_seconds must be positive")
         timeout = min(timeout, self._command_timeout_seconds)
+        cancel_check = getattr(context, "cancel_check", None) if context is not None else None
+        deadline_monotonic = (
+            getattr(context, "deadline_monotonic", None) if context is not None else None
+        )
+        if callable(cancel_check) and cancel_check():
+            return {
+                "mode": self._mode,
+                "command": args,
+                "cwd": _relative_to(working_dir, workspace.path),
+                "exit_code": 124,
+                "timed_out": True,
+                "output_truncated": False,
+                "workspace": str(workspace.path),
+                "workspace_mode": workspace.mode,
+                "os_sandbox": "cancelled",
+                "stdout": "",
+                "stderr": "Command cancelled before launch.",
+            }
+        if isinstance(deadline_monotonic, (int, float)):
+            remaining_budget = float(deadline_monotonic) - time.monotonic()
+            if remaining_budget <= 0:
+                return {
+                    "mode": self._mode,
+                    "command": args,
+                    "cwd": _relative_to(working_dir, workspace.path),
+                    "exit_code": 124,
+                    "timed_out": True,
+                    "output_truncated": False,
+                    "workspace": str(workspace.path),
+                    "workspace_mode": workspace.mode,
+                    "os_sandbox": "deadline_exceeded",
+                    "stdout": "",
+                    "stderr": "Run deadline exceeded before command launch.",
+                }
+            timeout = min(timeout, max(0.05, remaining_budget))
+        trace = getattr(context, "source_trace", None)
+        if trace and (self._mode != "docker" or workspace.mode != "patch_only"
+                      or not re.fullmatch(r"sha256:[a-f0-9]{64}", trace.image)
+                      or self._docker_image != trace.image):
+            raise PermissionError("verification requires the pinned patch_only Docker environment")
         self._execution_workspaces.prepare_command(context)
         os_sandbox_status = "disabled"
         try:
@@ -250,6 +290,8 @@ class SandboxRuntime:
                     working_dir=working_dir,
                     workspace=workspace,
                     timeout=timeout,
+                    cancel_check=cancel_check,
+                    trace=trace,
                 )
             else:
                 scratch = self._execution_workspaces.command_scratch(context)
@@ -284,6 +326,7 @@ class SandboxRuntime:
                     timeout=timeout,
                     output_max_chars=self._command_output_max_chars,
                     env=environment,
+                    cancel_check=cancel_check if callable(cancel_check) else None,
                 )
         finally:
             self._execution_workspaces.complete_command(context)
@@ -384,16 +427,17 @@ class SandboxRuntime:
         working_dir: Path,
         workspace: ExecutionWorkspaceRecord,
         timeout: float,
+        cancel_check=None,
+        trace=None,
     ) -> BoundedProcessResult:
         relative_cwd = _relative_to(working_dir, workspace.path)
         container_cwd = "/workspace" if relative_cwd == "." else f"/workspace/{relative_cwd}"
-        container_name = (
-            f"{workspace.path.name[:45]}-cmd-{uuid4().hex[:8]}"
-        )
+        container_name = f"cogent-cmd-{uuid4().hex}"
         docker_command = [
             "docker",
             "run",
             "--rm",
+            *(["--pull=never"] if trace else []),
             "--name",
             container_name,
             "--network",
@@ -419,6 +463,7 @@ class SandboxRuntime:
             "TMPDIR=/tmp",
             "--env",
             "PYTHONDONTWRITEBYTECODE=1",
+            *(trace.flags(args, workspace) if trace else []),
             "-v",
             f"{workspace.path}:/workspace:rw",
             "-w",
@@ -426,16 +471,23 @@ class SandboxRuntime:
             self._docker_image,
             *args,
         ]
-        result = _run_bounded_process(
-            docker_command,
-            cwd=workspace.path,
-            timeout=timeout,
-            output_max_chars=self._command_output_max_chars,
-            env=_docker_client_environment(),
-        )
-        if result.timed_out:
-            _remove_timed_out_container(container_name)
-        return result
+        result = None
+        try:
+            result = _run_bounded_process(
+                docker_command,
+                cwd=workspace.path,
+                timeout=timeout,
+                output_max_chars=self._command_output_max_chars,
+                env=_docker_client_environment(),
+                cancel_check=cancel_check,
+            )
+            if trace:
+                result = replace(result, stderr=trace.consume(result, workspace))
+            return result
+        finally:
+            # Killing the Docker client alone can leave the container running.
+            if result is None or result.timed_out or result.returncode < 0:
+                _remove_timed_out_container(container_name)
 
 
 def _workspace_key(context: ToolExecutionContext | None) -> str:
@@ -720,6 +772,7 @@ def _run_bounded_process(
     timeout: float,
     output_max_chars: int,
     env: dict[str, str],
+    cancel_check: Any = None,
 ) -> BoundedProcessResult:
     process = subprocess.Popen(
         args,
@@ -746,7 +799,8 @@ def _run_bounded_process(
     try:
         while selector.get_map():
             remaining = deadline - time.monotonic()
-            if remaining <= 0 and not timed_out:
+            cancelled = bool(cancel_check()) if callable(cancel_check) else False
+            if (remaining <= 0 or cancelled) and not timed_out:
                 timed_out = True
                 _terminate_process_group(process)
             select_timeout = (
@@ -755,9 +809,12 @@ def _run_bounded_process(
             events = selector.select(timeout=select_timeout)
             if not events:
                 if process.poll() is not None:
+                    if timed_out:
+                        break
                     continue
                 if timed_out:
                     _terminate_process_group(process)
+                    break
                 continue
             for key, _ in events:
                 try:
@@ -779,6 +836,9 @@ def _run_bounded_process(
             _terminate_process_group(process)
         returncode = process.wait(timeout=1)
     finally:
+        if process.poll() is None:
+            _terminate_process_group(process)
+            process.wait(timeout=1)
         selector.close()
         for stream in (process.stdout, process.stderr):
             if not stream.closed:

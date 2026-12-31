@@ -79,6 +79,14 @@ def test_tui_shared_commands_streaming_and_collapsed_displayable_thinking(tmp_pa
                 assert app.answer_text[run] == ''
                 await app.render_event(AgentEvent(999, run, 'running', 'answer_delta', '', {'text': 'final reply'}))
                 assert app.answer_text[run] == 'final reply'
+                note = {"schema": 1, "mode": "enforce", "message": "Verification r2 · Limited evidence"}
+                await app.render_event(AgentEvent(996, run, "running", "verification_summary", "", note))
+                await app.render_terminal_result(run, {
+                    "answer": "Confirmed answer", "completion_contract": {"verification": note},
+                })
+                assert app.answer_text[run] == "Confirmed answer"
+                assert len(app.query(".verification-note")) == 1
+                assert str(app.verification_notes[run].content) == note["message"]
                 await app.render_event(AgentEvent(1000, run, 'running', 'thinking_delta', '', {'text': 'Visible summary'}))
                 await app.render_event(AgentEvent(1001, run, 'running', 'thinking_completed', '', {'text': 'Visible summary', 'signature': 'never show'}))
                 panel = app.thinking[run]

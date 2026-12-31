@@ -820,3 +820,221 @@ def test_system_prompt_and_path_sandbox_align_on_execution_root_and_normalize_in
     assert set(by_id["c_diff_exec"]["result"]["changed_files"]) >= {"src/app.py", "notes.txt"}
     assert "return 'old'" in (source_root / "src" / "app.py").read_text(encoding="utf-8")
     assert not (source_root / "notes.txt").exists()
+
+
+def test_unavailable_os_sandbox_requires_and_honors_exact_approval_for_safe_commands(tmp_path, monkeypatch):
+    from ai_agent_platform.cogent.filehistory import FileHistory
+    from ai_agent_platform.domain.run_context import (
+        ExecutionWorkspaceContext,
+        GitContext,
+        GitDirtySummary,
+        IdentityContext,
+        InstructionContext,
+        ModelSelectionSnapshot,
+        ProjectContext,
+        RunContextSnapshot,
+        RunMetadata,
+        SessionContext,
+        ToolSelectionContext,
+    )
+    from ai_agent_platform.integrations.execution_workspace import ExecutionWorkspaceRuntime
+    from ai_agent_platform.integrations.permissions import ToolUseContext
+    from ai_agent_platform.tools.repository import register_repository_tools
+    from ai_agent_platform.tools.sandbox import register_sandbox_tools
+
+    source_root = tmp_path / "repo"
+    source_root.mkdir()
+    for idx in range(25):
+        (source_root / f"mod_{idx:02d}.py").write_text(f"VAL = {idx}\n", encoding="utf-8")
+
+    # Simulate Linux container without bwrap (OS sandbox backend unavailable).
+    monkeypatch.setattr("ai_agent_platform.cogent.runtime.create_sandbox", lambda: None)
+    monkeypatch.setattr("ai_agent_platform.cogent.sandbox.create_sandbox", lambda: None)
+
+    sandbox_parent = tmp_path / "sandboxes"
+    exec_runtime = ExecutionWorkspaceRuntime(runtime_parent=sandbox_parent)
+    registry = ToolRegistry(PermissionResolver())
+    register_repository_tools(registry)
+    register_sandbox_tools(
+        registry,
+        mode="local",
+        workspace_parent=str(sandbox_parent),
+        allowed_commands=("python", "python3"),
+        execution_workspace_runtime=exec_runtime,
+    )
+
+    store = InMemoryAgentRunStore()
+    client = ScriptedClient(
+        response(
+            "",
+            ToolCall("Bash", {"command": "python3 --version"}, "c_safe_py"),
+            ToolCall("Bash", {"command": "python3 -c \"print('hello-sandbox')\""}, "c_py_expr"),
+        ),
+        response(
+            "",
+            ToolCall("ReadFile", {"file_path": "mod_00.py"}, "c_read_one"),
+        ),
+        response(
+            "",
+            ToolCall(
+                "WriteFile",
+                {"file_path": "mod_00.py", "content": "VAL = 999\n"},
+                "c_write_one",
+            ),
+        ),
+        response("All done."),
+    )
+    runtime = CogentRuntime(
+        llm_client=client,
+        run_store=store,
+        tool_registry=registry,
+        tool_pool_builder=ToolPoolBuilder(registry),
+        approval_policy="on_request",
+        execution_workspace_runtime=exec_runtime,
+    )
+
+    record = runtime.create_queued_run(
+        conversation_id="conv-os-sandbox",
+        workspace_id="ws-os-sandbox",
+        workspace_root=str(source_root),
+    )
+    exec_ws = exec_runtime.prepare(
+        run_id=record.run_id,
+        workspace_id=record.workspace_id,
+        source_root=source_root,
+        mode="patch_only",
+    )
+    exec_ctx = ToolUseContext(
+        run_id=record.run_id,
+        conversation_id=record.conversation_id,
+        workspace_id=record.workspace_id,
+        workspace_root=str(source_root),
+        authorized_workspace_root=str(source_root),
+        execution_root=str(exec_ws.execution_root),
+        approval_policy="on_request",
+    )
+    exec_dict = exec_ws.to_dict()
+    pool = ToolPoolBuilder(registry).build(tool_use_context=exec_ctx)
+    snapshot = RunContextSnapshot(
+        identity=IdentityContext(actor_user_id="owner", auth_mode="single_user", workspace_role="admin"),
+        session=SessionContext(
+            conversation_id=record.conversation_id,
+            user_message="Check python and update mod_00.py",
+            controlled_history=(),
+            summary=None,
+            model_selection=ModelSelectionSnapshot(
+                mode="auto",
+                routing_policy="smart",
+                preferred_model_id=None,
+                preferred_provider=None,
+                preferred_model=None,
+                thinking_level=None,
+                fallback_enabled=True,
+            ),
+        ),
+        project=ProjectContext(
+            workspace_id=record.workspace_id,
+            workspace_root=str(source_root),
+            workspace_revision=1,
+            cwd=str(exec_ws.execution_root),
+            git=GitContext(
+                available=False,
+                is_repository=False,
+                head=None,
+                branch=None,
+                dirty=GitDirtySummary(False, 0, 0, 0, 0, (), False),
+                diagnostics=(),
+            ),
+            _project_config_json="{}",
+        ),
+        instructions=InstructionContext(sources=(), focus_files=(), max_chars=4000),
+        additional_directories=(),
+        tools=ToolSelectionContext(
+            enabled_tools=pool.allowed_names,
+            source="test",
+            version=pool.pool_version,
+            catalog_version=pool.catalog_version,
+            catalog_hash=pool.catalog_hash,
+            catalog_summary=pool.catalog_summary,
+            pool_hash=pool.pool_hash,
+            normalized_summary=pool.normalized_summary,
+            selection_provenance=pool.selection_provenance,
+            exclusions=tuple((item.name, item.reason) for item in pool.exclusions),
+            diagnostics=pool.diagnostics,
+        ),
+        metadata=RunMetadata(
+            run_id=record.run_id,
+            created_at=str(exec_dict["created_at"]),
+            entrypoint_type="test",
+            config_version="sha256:44136fa355b3678a",
+        ),
+        execution_workspace=ExecutionWorkspaceContext(
+            run_id=str(exec_dict["run_id"]),
+            workspace_id=str(exec_dict["workspace_id"]),
+            source_root=str(exec_dict["source_root"]),
+            execution_root=str(exec_dict["execution_root"]),
+            mode=str(exec_dict["mode"]),
+            baseline=str(exec_dict["baseline"]),
+            base_git_head=None,
+            branch_name=None,
+            worktree_path=None,
+            cleanup_policy=str(exec_dict["cleanup_policy"]),
+            created_at=str(exec_dict["created_at"]),
+            status=str(exec_dict["status"]),
+        ),
+    )
+    state = CogentState.from_mapping(record.runtime_state)
+    state.permission_mode = "default"
+    state.sandbox = {"enabled": True, "available": False, "status": "unavailable", "network_enabled": False}
+    record = replace(record, context_snapshot=snapshot, runtime_state=state.to_dict())
+    store.save(record)
+
+    # First pause: BOTH the safe read-only `python3 --version` AND `python3 -c` must enter approval_required_tools.
+    waiting = runtime.run(
+        run_id=record.run_id,
+        conversation_id=record.conversation_id,
+        workspace_id=record.workspace_id,
+        workspace_root=str(source_root),
+        user_input="Check python and update mod_00.py",
+        history=[],
+        focus_files=[],
+        actor_user_id="owner",
+        run_context=snapshot,
+    )
+    assert waiting.status == "waiting_approval"
+    paused_record = runtime.get_run(record.run_id)
+    required = paused_record.pending_approval["approval_required_tools"]
+    required_by_id = {item["call_id"]: item for item in required}
+    assert set(required_by_id) == {"c_safe_py", "c_py_expr"}
+    assert "OS sandbox unavailable" in required_by_id["c_safe_py"]["reason"]
+
+    # Approving executes both Bash calls cleanly (no PermissionError), reads mod_00.py, and pauses for WriteFile.
+    waiting2 = runtime.resume(
+        run_id=record.run_id,
+        approved=True,
+        approved_by="owner",
+    )
+    assert waiting2.status == "waiting_approval"
+    by_id = {item["call_id"]: item for item in waiting2.tool_results}
+    assert by_id["c_safe_py"]["ok"] is True
+    assert by_id["c_safe_py"]["result"]["os_sandbox"] == "unavailable_explicitly_approved"
+    assert by_id["c_py_expr"]["ok"] is True
+    assert "hello-sandbox" in by_id["c_py_expr"]["result"]["stdout"]
+
+    # Read-only Bash commands wrote zero FileHistory blobs.
+    history = FileHistory(str(source_root), record.conversation_id)
+    blobs_dir = history.files.root / "blobs"
+    assert not blobs_dir.exists()
+
+    # Approving WriteFile completes and writes blobs ONLY for mod_00.py (2 blobs, not 25).
+    final = runtime.resume(
+        run_id=record.run_id,
+        approved=True,
+        approved_by="owner",
+    )
+    assert final.status == "completed"
+    blobs = list(blobs_dir.iterdir())
+    assert len(blobs) == 2
+    snapshots = history.get_snapshots()
+    assert len(snapshots) == 1
+    assert list(snapshots[0].backups) == ["mod_00.py"]

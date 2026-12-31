@@ -192,6 +192,7 @@ _ROOT_SECTIONS = frozenset({"process_security", "runtime", "project_session"})
 PROCESS_SECURITY_FIELDS = frozenset(
     {
         "cogent_hooks_path",
+        "cogent_post_edit_verification",
         "app_name",
         "api_prefix",
         "log_level",

@@ -370,6 +370,9 @@ class QueryService:
             )
         run_id = str(eval_options.get("agent_run_id") or f"run_{uuid4().hex[:12]}")
         snapshot_entrypoint_metadata = dict(entrypoint_metadata or {})
+        # Only the isolated evaluation path may provide a per-Run policy.
+        if not evaluation:
+            snapshot_entrypoint_metadata.pop("evaluation", None)
         snapshot_entrypoint_metadata.update(
             permission_mode=permission_mode,
             sandbox_enabled=sandbox_enabled,
@@ -739,6 +742,8 @@ class QueryService:
         result = record.result
         output = {
             "answer": result.answer if result is not None else "",
+            **({"completion_contract": result.completion_contract}
+               if result is not None and result.completion_contract else {}),
             "error": record.error,
             "checkpoint_id": record.checkpoint_id,
             "pending": record.pending_approval,
@@ -1568,7 +1573,17 @@ class QueryService:
                     explicit_tenant_id=getattr(resume_ident, "tenant_id", None),
                     auth_mode=getattr(resume_ident, "auth_mode", ""),
                 )
-                with model_selection_scope(
+                from contextlib import nullcontext
+                from ai_agent_platform.evaluation.attempts import EvaluationStopped, evaluation_model_scope
+
+                eval_scope = (
+                    evaluation_model_scope(
+                        lambda kind, payload: self._runtime.evaluation_model_event(run_id, kind, payload),
+                        lambda: self._runtime.evaluation_model_check(run_id),
+                    )
+                    if _is_evaluation_record(record) else nullcontext()
+                )
+                with eval_scope, model_selection_scope(
                     ModelSelection(**snapshot_selection)
                     if snapshot_selection
                     else None
@@ -1591,6 +1606,11 @@ class QueryService:
                                 input_response=input_response,
                                 approved_by=actor_user_id,
                             )
+            except EvaluationStopped as exc:
+                self._runtime.evaluation_run_stopped(
+                    run_id, stop=True, orphaned=True, terminal_reason=str(exc),
+                )
+                return
             except ToolPoolRestoreError:
                 self._record_execution_metrics(
                     status="failed",

@@ -18,8 +18,11 @@ import stat
 import subprocess
 import tempfile
 from threading import RLock
-from typing import Any, Mapping
+import time
+from typing import Any, Iterable, Mapping
 from uuid import uuid4
+
+from ai_agent_platform.cogent.verification.targets import rank_tests
 
 
 EXECUTION_WORKSPACE_MODES = frozenset({"patch_only", "direct", "worktree"})
@@ -107,6 +110,13 @@ class ExecutionWorkspaceRecord:
     command_scratch: Path | None = None
     direct_lock_fd: int | None = None
     command_before: dict[str, bytes] | None = field(default=None, repr=False)
+    command_before_hashes: dict[str, str] | None = field(default=None, repr=False)
+    command_journaled_paths: set[str] = field(default_factory=set, repr=False)
+    baseline_hashes: dict[str, str] = field(default_factory=dict, repr=False)
+    file_cache: dict[str, tuple[int, int, int, int, bytes, str]] = field(
+        default_factory=dict, repr=False
+    )
+    cache_scan_ns: int = 0
     mutation_lock: RLock = field(default_factory=RLock, repr=False)
 
     @property
@@ -252,7 +262,9 @@ class ExecutionWorkspaceRuntime:
                 warnings = ()
                 cleanup_policy = "retain_worktree"
 
-            baseline = _snapshot_files(execution)
+            baseline, baseline_hashes, file_cache, scan_ns = _scan_files_incremental(
+                execution, {}, 0
+            )
             base_git_head = _git_head(source)
             record = ExecutionWorkspaceRecord(
                 run_id=run_id,
@@ -261,14 +273,17 @@ class ExecutionWorkspaceRuntime:
                 execution_root=execution,
                 mode=mode,
                 baseline=baseline,
-                baseline_digest=_baseline_digest(baseline),
+                baseline_digest=_baseline_digest_from_hashes(baseline_hashes),
                 base_git_head=base_git_head,
                 branch_name=branch,
                 worktree_path=worktree,
                 cleanup_policy=cleanup_policy,
                 created_at=datetime.now(timezone.utc).isoformat(),
                 copy_warnings=warnings,
-                known_hashes={path: _sha256(value) for path, value in baseline.items()},
+                known_hashes=dict(baseline_hashes),
+                baseline_hashes=baseline_hashes,
+                file_cache=file_cache,
+                cache_scan_ns=scan_ns,
                 journal_path=self._journal_path(run_id),
                 command_scratch=self._scratch_parent / _safe_key(run_id),
             )
@@ -323,7 +338,9 @@ class ExecutionWorkspaceRuntime:
             if not execution.exists() or not execution.is_dir():
                 raise ExecutionWorkspaceError("frozen execution workspace is unavailable")
 
-            current = _snapshot_files(execution)
+            current, current_hashes, file_cache, scan_ns = _scan_files_incremental(
+                execution, {}, 0
+            )
             journal_path = self._journal_path(run_id)
             baseline, known, post, mutation_count = self._restore_journal(
                 journal_path,
@@ -332,7 +349,19 @@ class ExecutionWorkspaceRuntime:
             )
             expected_baseline = str(snapshot.get("baseline") or "")
             if expected_baseline and _baseline_digest(baseline) != expected_baseline:
-                raise ExecutionWorkspaceError("execution workspace baseline cannot be restored")
+                if mode == "patch_only":
+                    source_baseline = _snapshot_files(source)
+                    if _baseline_digest(source_baseline) == expected_baseline:
+                        baseline = source_baseline
+                        known = dict(current_hashes)
+                        for path in set(baseline) - set(current_hashes):
+                            known[path] = None
+                        for path in set(baseline) | set(current_hashes):
+                            if baseline.get(path) != current.get(path):
+                                post[path] = current_hashes.get(path)
+                if _baseline_digest(baseline) != expected_baseline:
+                    raise ExecutionWorkspaceError("execution workspace baseline cannot be restored")
+            baseline_hashes = {path: _sha256(raw) for path, raw in baseline.items()}
             record = ExecutionWorkspaceRecord(
                 run_id=run_id,
                 workspace_id=workspace_id,
@@ -340,7 +369,7 @@ class ExecutionWorkspaceRuntime:
                 execution_root=execution,
                 mode=mode,
                 baseline=baseline,
-                baseline_digest=_baseline_digest(baseline),
+                baseline_digest=_baseline_digest_from_hashes(baseline_hashes),
                 base_git_head=_optional_string(snapshot.get("base_git_head")),
                 branch_name=_optional_string(snapshot.get("branch_name")),
                 worktree_path=(
@@ -354,6 +383,9 @@ class ExecutionWorkspaceRuntime:
                 known_hashes=known,
                 post_write_hashes=post,
                 mutation_count=mutation_count,
+                baseline_hashes=baseline_hashes,
+                file_cache=file_cache,
+                cache_scan_ns=scan_ns,
                 journal_path=journal_path,
                 command_scratch=self._scratch_parent / _safe_key(run_id),
             )
@@ -533,6 +565,7 @@ class ExecutionWorkspaceRuntime:
             self._journal_before(record, {relative: current})
             _atomic_write(target, encoded)
             post_hash = _sha256(encoded)
+            self._update_cache_entry(record, relative, target, encoded, post_hash)
             record.known_hashes[relative] = post_hash
             record.post_write_hashes[relative] = post_hash
             record.mutation_count += 1
@@ -598,11 +631,16 @@ class ExecutionWorkspaceRuntime:
                             raise ExecutionWorkspaceError(
                                 f"binary file cannot be changed: {relative}"
                             )
-                        post_hashes[relative] = _sha256(raw)
+                        post_hash = _sha256(raw)
+                        post_hashes[relative] = post_hash
+                        self._update_cache_entry(record, relative, target, raw, post_hash)
                     else:
                         post_hashes[relative] = None
+                        record.file_cache.pop(relative, None)
             except Exception:
                 _restore_files(record.execution_root, originals)
+                record.file_cache.clear()
+                record.cache_scan_ns = 0
                 raise
             record.known_hashes.update(post_hashes)
             record.post_write_hashes.update(post_hashes)
@@ -617,57 +655,176 @@ class ExecutionWorkspaceRuntime:
                 "stderr": "",
             }
 
+    def _scan_record(
+        self, record: ExecutionWorkspaceRecord
+    ) -> tuple[dict[str, bytes], dict[str, str]]:
+        current, current_hashes, new_cache, scan_ns = _scan_files_incremental(
+            record.execution_root,
+            record.file_cache,
+            record.cache_scan_ns,
+        )
+        record.file_cache = new_cache
+        record.cache_scan_ns = scan_ns
+        return current, current_hashes
+
+    @staticmethod
+    def _update_cache_entry(
+        record: ExecutionWorkspaceRecord,
+        relative: str,
+        target: Path,
+        raw: bytes,
+        digest: str,
+    ) -> None:
+        try:
+            st = target.stat(follow_symlinks=False)
+        except OSError:
+            record.file_cache.pop(relative, None)
+            return
+        record.file_cache[relative] = (st.st_mtime_ns, st.st_size, st.st_ino, st.st_ctime_ns, raw, digest)
+
+    def _baseline_hashes(self, record: ExecutionWorkspaceRecord) -> dict[str, str]:
+        if not record.baseline_hashes and record.baseline:
+            record.baseline_hashes = {
+                path: _sha256(raw) for path, raw in record.baseline.items()
+            }
+        return record.baseline_hashes
+
+    def verification_snapshot(self, context: Any, *, limit: int,
+                              hashes: Mapping[str, str] | None = None) -> dict[str, Any]:
+        """Net changes without materializing a patch. Reuse pre-command hashes when available."""
+        record = self.for_context(context)
+        with self._records_lock:
+            shared = sum(item is record for item in self._records.values()) > 1
+        with record.mutation_lock:
+            select_tests = hashes is None
+            if select_tests:
+                _, hashes = self._scan_record(record)
+            base = self._baseline_hashes(record)
+            changed = {}
+            for path in base.keys() | hashes.keys():
+                if path.startswith(".cogent/") and not path.startswith(".cogent/plans/"):
+                    continue
+                if base.get(path) != hashes.get(path):
+                    if len(changed) >= limit:
+                        return {"overflow": True}
+                    changed[path] = [base.get(path), hashes.get(path)]
+            view = {"baseline": record.baseline_digest, "changed": changed, "shared": shared}
+            if select_tests and changed:
+                view["candidates"] = rank_tests(changed, hashes)
+                view["django_runner"] = all(
+                    path in hashes and path not in changed
+                    for path in ("tests/runtests.py", "django/__init__.py")
+                )
+            return view
+
     def changed_files(self, context: Any) -> list[str]:
         record = self.for_context(context)
-        current = _snapshot_files(record.execution_root)
-        return [
-            path
-            for path in sorted(set(record.baseline) | set(current))
-            if record.baseline.get(path) != current.get(path)
-        ]
+        with record.mutation_lock:
+            _, current_hashes = self._scan_record(record)
+            base_hashes = self._baseline_hashes(record)
+            return [
+                path
+                for path in sorted(set(base_hashes) | set(current_hashes))
+                if base_hashes.get(path) != current_hashes.get(path)
+            ]
 
     def history_files(self, context: Any) -> dict[str, bytes]:
+        files, _ = self.history_snapshot(context)
+        return files
+
+    def history_snapshot(
+        self, context: Any
+    ) -> tuple[dict[str, bytes], dict[str, str]]:
         record = self.for_context(context)
         with record.mutation_lock:
-            return {path: raw for path, raw in _snapshot_files(record.execution_root).items()
-                    if not path.startswith('.cogent/') or path.startswith('.cogent/plans/')}
+            current, current_hashes = self._scan_record(record)
+            files = {
+                path: raw
+                for path, raw in current.items()
+                if not path.startswith(".cogent/") or path.startswith(".cogent/plans/")
+            }
+            hashes = {path: current_hashes[path] for path in files}
+            return files, hashes
+
+    def history_files_for_paths(
+        self,
+        context: Any,
+        paths: Iterable[str],
+    ) -> tuple[dict[str, bytes], dict[str, str]]:
+        record = self.for_context(context)
+        with record.mutation_lock:
+            files: dict[str, bytes] = {}
+            hashes: dict[str, str] = {}
+            for raw_path in paths:
+                try:
+                    relative = _validate_relative_path(str(raw_path))
+                except ExecutionWorkspaceError:
+                    continue
+                if any(_is_ignored_name(part) for part in PurePosixPath(relative).parts):
+                    continue
+                if relative.startswith(".cogent/") and not relative.startswith(".cogent/plans/"):
+                    continue
+                if _is_sensitive_relative(relative):
+                    continue
+                try:
+                    _reject_symlink_components(record.execution_root, relative)
+                    target = _safe_target(record.execution_root, relative)
+                except ExecutionWorkspaceError:
+                    continue
+                if not target.exists() or target.is_symlink() or not target.is_file():
+                    continue
+                try:
+                    raw = target.read_bytes()
+                except OSError:
+                    continue
+                files[relative] = raw
+                hashes[relative] = _sha256(raw)
+            return files, hashes
 
     def diff(self, context: Any, *, max_chars: int = 20000) -> dict[str, Any]:
         record = self.for_context(context)
-        text = _workspace_diff(record.baseline, _snapshot_files(record.execution_root))
+        with record.mutation_lock:
+            current, current_hashes = self._scan_record(record)
+            base_hashes = self._baseline_hashes(record)
+            changed = [
+                path
+                for path in sorted(set(base_hashes) | set(current_hashes))
+                if base_hashes.get(path) != current_hashes.get(path)
+            ]
+            text = _workspace_diff_paths(record.baseline, current, changed)
         return {
             "workspace": str(record.execution_root),
             "execution_root": str(record.execution_root),
             "mode": record.mode,
-            "changed_files": self.changed_files(context),
+            "changed_files": changed,
             "diff": text[:max_chars],
             "truncated": len(text) > max_chars,
         }
 
     def export_change_set(self, context: Any) -> dict[str, Any]:
         record = self.for_context(context)
-        current = _snapshot_files(record.execution_root)
-        changed = [
-            path
-            for path in sorted(set(record.baseline) | set(current))
-            if record.baseline.get(path) != current.get(path)
-        ]
+        with record.mutation_lock:
+            current, current_hashes = self._scan_record(record)
+            base_hashes = self._baseline_hashes(record)
+            changed = [
+                path
+                for path in sorted(set(base_hashes) | set(current_hashes))
+                if base_hashes.get(path) != current_hashes.get(path)
+            ]
+            patch_text = _workspace_diff_paths(record.baseline, current, changed)
         return {
+            "baseline_digest": record.baseline_digest,
             "mode": record.mode,
             "source_root": str(record.source_root),
             "execution_root": str(record.execution_root),
             "changed_files": changed,
-            "patch": _workspace_diff(record.baseline, current),
+            "patch": patch_text,
             "baseline_file_hashes": {
-                path: (
-                    _sha256(record.baseline[path])
-                    if path in record.baseline
-                    else None
-                )
+                path: base_hashes.get(path)
                 for path in changed
             },
             "post_write_file_hashes": {
-                path: (_sha256(current[path]) if path in current else None)
+                path: current_hashes.get(path)
                 for path in changed
             },
             "binary_files": [
@@ -699,15 +856,18 @@ class ExecutionWorkspaceRuntime:
         record = self.for_context(context)
         with record.mutation_lock:
             self._acquire_direct_writer(record)
-            current = _snapshot_files(record.execution_root)
-            current_hashes = {path: _sha256(raw) for path, raw in current.items()}
+            current, current_hashes = self._scan_record(record)
             for path in set(record.known_hashes) | set(current_hashes):
                 if current_hashes.get(path) != record.known_hashes.get(path):
                     raise ExecutionWorkspaceConflictError(
                         f"workspace changed before command execution: {path}"
                     )
-            self._journal_before(record, current)
+            if record.mode != "patch_only":
+                record.command_journaled_paths = self._journal_before(record, current)
+            else:
+                record.command_journaled_paths = set()
             record.command_before = current
+            record.command_before_hashes = current_hashes
         return record
 
     def complete_command(self, context: Any) -> None:
@@ -716,24 +876,42 @@ class ExecutionWorkspaceRuntime:
         record = self.for_context(context)
         with record.mutation_lock:
             before = record.command_before
-            if before is None:
+            before_hashes = record.command_before_hashes
+            if before is None or before_hashes is None:
                 return
-            current = _snapshot_files(record.execution_root)
-            paths = set(before) | set(current)
-            post_hashes = {
-                path: (_sha256(current[path]) if path in current else None)
-                for path in paths
-            }
-            if any(before.get(path) != current.get(path) for path in paths):
-                record.mutation_count += 1
-            record.known_hashes = {
-                path: _sha256(raw) for path, raw in current.items()
-            }
-            for path in paths - set(current):
-                record.known_hashes[path] = None
-            record.post_write_hashes.update(post_hashes)
+            current, current_hashes = self._scan_record(record)
+            all_paths = set(before_hashes) | set(current_hashes)
+            changed_paths = sorted(
+                path for path in all_paths if before_hashes.get(path) != current_hashes.get(path)
+            )
+            journaled_paths = set(record.command_journaled_paths)
             record.command_before = None
-            self._journal_after(record, post_hashes)
+            record.command_before_hashes = None
+            record.command_journaled_paths = set()
+            if changed_paths:
+                record.mutation_count += 1
+                changed_originals: dict[str, bytes | None] = {}
+                changed_post_hashes: dict[str, str | None] = {}
+                for path in changed_paths:
+                    post_hash = current_hashes.get(path)
+                    record.known_hashes[path] = post_hash
+                    record.post_write_hashes[path] = post_hash
+                    changed_originals[path] = record.baseline.get(path)
+                    changed_post_hashes[path] = post_hash
+                prune_paths = journaled_paths - set(changed_paths)
+                self._journal_commit_command(
+                    record,
+                    changed_originals,
+                    changed_post_hashes,
+                    prune_paths=prune_paths,
+                )
+            elif journaled_paths:
+                self._journal_commit_command(
+                    record,
+                    {},
+                    {},
+                    prune_paths=journaled_paths,
+                )
 
     def cleanup(self, context: Any) -> bool:
         if context is None or not context.run_id or not context.workspace_id:
@@ -861,9 +1039,10 @@ class ExecutionWorkspaceRuntime:
         self,
         record: ExecutionWorkspaceRecord,
         originals: Mapping[str, bytes | None],
-    ) -> None:
+    ) -> set[str]:
         payload = self._journal_payload(record)
         mutations = dict(payload.get("mutations") or {})
+        added: set[str] = set()
         for path, raw in originals.items():
             existing = mutations.get(path)
             if isinstance(existing, dict):
@@ -876,8 +1055,44 @@ class ExecutionWorkspaceRuntime:
                 "post_write_sha256": None,
                 "state": "pending",
             }
+            added.add(path)
         payload["mutations"] = mutations
         payload["status"] = "mutation_pending"
+        self._write_journal(record, payload)
+        return added
+
+    def _journal_commit_command(
+        self,
+        record: ExecutionWorkspaceRecord,
+        changed_originals: Mapping[str, bytes | None],
+        changed_post_hashes: Mapping[str, str | None],
+        *,
+        prune_paths: set[str] = set(),
+    ) -> None:
+        payload = self._journal_payload(record)
+        mutations = dict(payload.get("mutations") or {})
+        for path in prune_paths:
+            entry = mutations.get(path)
+            if isinstance(entry, dict) and entry.get("state") == "pending":
+                mutations.pop(path, None)
+        for path, post_hash in changed_post_hashes.items():
+            existing = mutations.get(path)
+            if isinstance(existing, dict):
+                item = dict(existing)
+            else:
+                raw = changed_originals.get(path)
+                item = {
+                    "original_base64": (
+                        base64.b64encode(raw).decode("ascii") if raw is not None else None
+                    ),
+                    "original_sha256": _sha256(raw) if raw is not None else None,
+                }
+            item["post_write_sha256"] = post_hash
+            item["state"] = "written"
+            mutations[path] = item
+        payload["mutations"] = mutations
+        payload["status"] = "mutated" if mutations else "ready"
+        payload["mutation_count"] = record.mutation_count
         self._write_journal(record, payload)
 
     def _journal_after(
@@ -1001,22 +1216,93 @@ class ExecutionWorkspaceRuntime:
         return baseline, known, post, int(payload.get("mutation_count") or 0)
 
 
-def _snapshot_files(root: Path) -> dict[str, bytes]:
+_RACY_CLEAN_WINDOW_NS = 50_000_000
+_IGNORED_COGENT_DIRS = frozenset({
+    ".cogent/sessions",
+    ".cogent/memory",
+    ".cogent/file-history",
+})
+
+
+def _scan_files_incremental(
+    root: Path,
+    prev_cache: Mapping[str, tuple[int, int, int, int, bytes, str]],
+    prev_scan_ns: int,
+) -> tuple[
+    dict[str, bytes],
+    dict[str, str],
+    dict[str, tuple[int, int, int, int, bytes, str]],
+    int,
+]:
+    scan_start_ns = time.time_ns()
+    safe_cutoff_ns = prev_scan_ns - _RACY_CLEAN_WINDOW_NS if prev_scan_ns else 0
     snapshot: dict[str, bytes] = {}
-    for path in sorted(root.rglob("*")):
-        if not path.is_file() or path.is_symlink():
-            continue
+    hashes: dict[str, str] = {}
+    new_cache: dict[str, tuple[int, int, int, int, bytes, str]] = {}
+
+    def _walk(directory: Path, prefix: str) -> None:
         try:
-            relative = path.relative_to(root).as_posix()
-        except ValueError:
-            continue
-        if any(_is_ignored_name(part) for part in PurePosixPath(relative).parts):
-            continue
-        if relative.startswith((".cogent/sessions/", ".cogent/memory/", ".cogent/file-history/")):
-            continue
-        if _is_sensitive_relative(relative):
-            continue
-        snapshot[relative] = path.read_bytes()
+            with os.scandir(directory) as iterator:
+                entries = sorted(iterator, key=lambda entry: entry.name)
+        except OSError:
+            return
+        for entry in entries:
+            name = entry.name
+            if _is_ignored_name(name):
+                continue
+            try:
+                if entry.is_symlink():
+                    continue
+                is_dir = entry.is_dir(follow_symlinks=False)
+            except OSError:
+                continue
+            relative = f"{prefix}/{name}" if prefix else name
+            if is_dir:
+                if name.lower() in _SENSITIVE_DIRNAMES or relative in _IGNORED_COGENT_DIRS:
+                    continue
+                _walk(Path(entry.path), relative)
+                continue
+            try:
+                if not entry.is_file(follow_symlinks=False):
+                    continue
+            except OSError:
+                continue
+            if _is_sensitive_name(name):
+                continue
+            try:
+                st = entry.stat(follow_symlinks=False)
+            except OSError:
+                continue
+            # An in-place command can preserve size, inode and mtime. Check
+            # ctime too before reusing a digest for verification or export.
+            cached = prev_cache.get(relative)
+            if (
+                cached is not None
+                and cached[0] == st.st_mtime_ns
+                and cached[1] == st.st_size
+                and cached[2] == st.st_ino
+                and cached[3] == st.st_ctime_ns
+                and st.st_mtime_ns < safe_cutoff_ns
+            ):
+                raw = cached[4]
+                digest = cached[5]
+                new_cache[relative] = cached
+            else:
+                try:
+                    raw = Path(entry.path).read_bytes()
+                except OSError:
+                    continue
+                digest = _sha256(raw)
+                new_cache[relative] = (st.st_mtime_ns, st.st_size, st.st_ino, st.st_ctime_ns, raw, digest)
+            snapshot[relative] = raw
+            hashes[relative] = digest
+
+    _walk(root, "")
+    return snapshot, hashes, new_cache, scan_start_ns
+
+
+def _snapshot_files(root: Path) -> dict[str, bytes]:
+    snapshot, _, _, _ = _scan_files_incremental(root, {}, 0)
     return snapshot
 
 
@@ -1179,8 +1465,16 @@ def _patch_path(raw: str) -> str | None:
 
 
 def _workspace_diff(before: dict[str, bytes], after: dict[str, bytes]) -> str:
+    return _workspace_diff_paths(before, after, sorted(set(before) | set(after)))
+
+
+def _workspace_diff_paths(
+    before: Mapping[str, bytes],
+    after: Mapping[str, bytes],
+    paths: list[str] | tuple[str, ...],
+) -> str:
     output: list[str] = []
-    for relative in sorted(set(before) | set(after)):
+    for relative in paths:
         old = before.get(relative)
         new = after.get(relative)
         if old == new:
@@ -1400,11 +1694,17 @@ def _git_dirty(root: Path) -> bool | None:
 
 
 def _baseline_digest(snapshot: Mapping[str, bytes]) -> str:
+    return _baseline_digest_from_hashes(
+        {path: _sha256(raw) for path, raw in snapshot.items()}
+    )
+
+
+def _baseline_digest_from_hashes(hashes: Mapping[str, str]) -> str:
     digest = hashlib.sha256()
-    for path in sorted(snapshot):
+    for path in sorted(hashes):
         digest.update(path.encode("utf-8"))
         digest.update(b"\0")
-        digest.update(_sha256(snapshot[path]).encode("ascii"))
+        digest.update(hashes[path].encode("ascii"))
         digest.update(b"\n")
     return "sha256:" + digest.hexdigest()
 
