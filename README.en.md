@@ -182,6 +182,10 @@ See [workbench and execution details](docs/workbench.md) for additional semantic
 
 ## Development and verification
 
+Post-edit verification defaults to `off`. Use the server setting `COGENT_POST_EDIT_VERIFICATION` or the independent SWE-bench flag `--post-edit-verification`. With `observe`, the runtime records evidence without changing the answer or ChangeSet evaluation. With `enforce`, eligible isolated runs can request bounded follow-up work using existing approvals and sandbox checks. The Web and TUI display the terminal `result.completion_contract.verification` summary. A passing ChangeSet requires host-pinned test provenance, matching coverage and an unchanged export. The [evaluation guide](evals/swebench/README.md) and [PR4 record](docs/verification/post-edit-verification-pr4-2026-12-30.md) separate independent patch scores from timely delivery.
+
+For the listed Django and SymPy baselines, the SWE-bench runner accepts a local `--verification-images` inventory. Add `--preflight-only` to check isolation, dependencies, workspace imports and public smoke tests without model calls. [PR5 results](docs/verification/post-edit-verification-pr5-2026-12-31.md) distinguish observed calls into edited modules, independent grading, and held-out cases. `verification-v2` adds snapshot-based public test ranking, bounded single-failure locators, conservative stop conditions, and post-intervention source-change/repair attribution; see [PR6 results](docs/verification/post-edit-verification-pr6-2026-12-31.md) (default remains `off`).
+
 Python 3.10+ is required for the backend; Node 22.18+ is required for frontend builds.
 
 ```bash
@@ -221,6 +225,8 @@ See [verification results](docs/verification/readme-2026-11-07.md) for the curre
 | [Lifecycle Hooks](docs/hooks.md) | Conditions, actions, execution ledger, and recovery |
 | [Recommended MCP profile](docs/reference.en.md#optional-recommended-mcp-profile) | Optional integrations, setup, and permission boundaries |
 | [Agent evaluations](evals/README.md) | Evaluation runs and metric interpretation |
+| [SWE-bench 3D evaluation design](docs/plans/swebench-evaluation-design-2026-12-07.md) / [guide](evals/swebench/README.md) | Two-stage SWE-bench evaluation across Outcome, Trajectory (tool/parameter/path), and Performance (token/latency/versioned cost) |
+| [SWE-bench 30-case optimization report](docs/verification/swebench-flash30-optimization-2026-12-23.md) | Controlled 30-case `deepseek-flash` before/after comparison (480s delivered 16/30→21/30, tokens -69.6%, plus post-edit verification trade-off) |
 | [Query flow](docs/architecture/query-full-chain.html) / [RAG architecture](docs/architecture/rag-architecture.html) | Architecture diagrams to open in a browser |
 | [Frontend acceptance record](docs/verification/frontend-redesign-2026-11-06.md) | Automated checks, browser coverage, and known limitations |
 | [MaaS gateway benchmark & fault report](docs/verification/maas-gateway-2026-12-02.md) | Local-fixture RR vs P2C comparison, ejection/half-open recovery, stream drop/cancel, and raw data |

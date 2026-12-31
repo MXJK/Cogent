@@ -179,7 +179,19 @@ PostgreSQL 保存结构化状态、Qdrant 保存知识库向量，后台任务�
 
 ## 开发与验证
 
-后端需要 Python 3.10+；前端构建需要 Node 22.18+。
+### 改后验证与自主纠错
+
+服务器用 `COGENT_POST_EDIT_VERIFICATION` 设置新 Run 的策略。SWE-bench 单独用 `run --post-edit-verification off|observe|enforce`。两者默认 `off`。观察模式保留原回答和 ChangeSet 判定。启用 `enforce` 后，独立 `patch_only` 主任务可在结束前获得有限次测试或修复建议，所有实际调用仍走原审批与沙箱。
+
+状态接口的 `result.completion_contract.verification` 保存当前版本、检查结果、未覆盖范围和干预次数。Web 和 TUI 在纠错模式展示终态摘要。此模式下只有当前改动被可信测试覆盖且导出内容一致，ChangeSet 才能标为 `passed`。其他有改动的结果为 `changes_ready`，仍可审核。独立评分单列补丁是否正确、是否按时交付。
+
+SWE-bench 的 `--verification-images` 可选用本机预置的 Django、SymPy 测试镜像，范围限于[清单中的基线](evals/swebench/environments/baselines.json)。`--preflight-only` 在调用模型前单独检查导入位置、依赖锁、禁网和公开测试。正式评测在原有审批通过后，核对实际执行的源码与公开测试哈希。未取得来源证据时，命令成功也只能说明有限范围内的检查结果。`verification-v2` 在工作区快照中排序未改动公开测试候选、为单条失败提取受限定位与止损条件，并在评测报告中区分干预后源码变更与同目标修复；普通产品仍沿用宿主固定测试入口的机制。
+
+[设计](docs/plans/post-edit-verification-and-repair-2026-12-30.md) · [确定性复跑](docs/verification/post-edit-verification-2026-12-30.md) · [PR4 对照与边界](docs/verification/post-edit-verification-pr4-2026-12-30.md) · [PR5 环境与留出集](docs/verification/post-edit-verification-pr5-2026-12-31.md) · [PR6 引导与归因](docs/verification/post-edit-verification-pr6-2026-12-31.md) · [评测命令](evals/swebench/README.md)
+
+### 本地开发与回归检查
+
+后端需要 Python 3.10+，前端构建需要 Node 22.18+。
 
 ```bash
 uv sync
@@ -222,7 +234,9 @@ git diff --check
 | [Agent 评测](evals/README.md) | 评测运行与指标解释 |
 | [P0 评测契约](evals/p0/CONTRACT.md) | L0 4 题/L1 8 题的行为与证据回归定位、逐题覆盖、指标边界及 P1 反例；不代表任务成功率 |
 | [GitHub 评测方案调研](docs/research/agent-evaluation-github-2026-11-10.md) | 9 个仓库的评测实践、固定版本源码与适用边界 |
-| [评测分步优化方案](docs/plans/agent-evaluation-optimization-2026-11-10.md) | P0–P2 已实现；P3 首版代码完成、人工审阅待完成；P4 本地配对统计/报告已实现；真实模型试验和外部 PoC 未执行 |
+| [评测分步优化方案](docs/plans/agent-evaluation-optimization-2026-11-10.md) | P0–P2 已实现；P3 首版代码完成、人工审阅待完成；P4 本地配对统计/报告已实现 |
+| [SWE-bench 三维度评测设计](docs/plans/swebench-evaluation-design-2026-12-07.md) / [运行指南](evals/swebench/README.md) | 真实仓库两阶段 SWE-bench 评测：结果漏斗、工具/参数/路径轨迹诊断、Token/Latency/版本化 Cost 与双模式验收 |
+| [SWE-bench 30 题优化对照报告](docs/verification/swebench-flash30-optimization-2026-12-23.md) | 固定 30 题 `deepseek-flash` 优化前后同条件对比（限时交付 16/30→21/30、Token -69.6%、含 5 题验证深度权衡分析） |
 | [查询完整链路](docs/architecture/query-full-chain.html) / [RAG 架构](docs/architecture/rag-architecture.html) | 可在浏览器打开的架构图 |
 | [前端改版验收](docs/verification/frontend-redesign-2026-11-06.md) | 自动化结果、浏览器验证与已知限制 |
 | [MaaS 网关调度与故障验收](docs/verification/maas-gateway-2026-12-02.md) | 本机协议夹具条件下的 RR vs P2C 压测、实例摘除恢复、断流/取消与原始数据 |
@@ -245,4 +259,7 @@ P4 已增加[重复实验与报告](evals/P4.md)：任务均值、pass^k/pass@k�
 API `GET /api/v1/evals/runs/{id}/report?k=3` 读取报告，`POST .../{id}/compare` 可声明唯一变化变量。
 全部失败 attempt 仍计用量；未知 USD 不填零，较少 Token 不等于综合改善。
 本地两组 20 dev × 3 次 fake 流程试验已运行，评分覆盖不足时拒绝质量比较；
-见 [P4 验证](docs/verification/evaluation-p4-2026-11-14.md)。未调用付费模型，P3 人工审阅与可选外部 adapter 仍待后续。
+见 [P4 验证](docs/verification/evaluation-p4-2026-11-14.md)。
+
+SWE-bench 三维度评测子系统已补齐（[设计方案](docs/plans/swebench-evaluation-design-2026-12-07.md) / [运行指南](evals/swebench/README.md) / [3 题实测试跑记录](docs/verification/swebench-pilot-2026-12-07.md) / [30 题优化对照报告](docs/verification/swebench-flash30-optimization-2026-12-23.md)）：
+复用 `QueryService`/`CogentRuntime` 与不可变产物链，支持**结果评测**（7 级补丁与测试漏斗、防测试篡改、双模式 `local_pytest` 隔离验收及官方 `swebench` Docker harness 导出/报告导入）、**轨迹评测**（工具选择角色与反模式、参数合法性与文件定位 Recall/Precision、SWE 阶段执行路径）及**性能评测**（attempt 级分项 Token / Cache 命中率 / 分段 Latency 与 TTFT / 版本化价表 `GET /api/v1/evals/pricing` 与外部账单覆盖）。基于 30 题 `SWE-bench_Verified` 实测暴露的瓶颈，已完成 4 项通用平台优化：大仓库 `ExecutionWorkspaceRuntime` 剪枝与增量 stat 缓存/增量 Journal、并发批处理审批仅审 `approval_required_tools`、流式 LLM 与 `Bash` 进程组取消/截止传播、以及不改写 `system_prompt` 的软截止收口提醒。在同 30 题 `deepseek/deepseek-flash`（480s、官方 Docker 验收）单变量对照中，正常完成率由 19/30 升至 30/30、限时交付率由 16/30 升至 21/30、总 Token 下降 69.6%、均值 E2E 下降 58.4%、同价表费用下降 48.9%；同时如实记录不限时官方通过数由 24/30 变为 21/30（新增 2 题、回退 5 题，旧分类器曾漏识别部分验证尝试，回退原因未由单变量实验确认）。2026-12-28 进一步修复 30 题日志暴露的 4 项缺陷：无 OS 沙箱环境下只读白名单 `Bash` 未走精确审批的误报错、`FileHistory` 全仓落盘开销、轨迹诊断漏检 `python tests/runtests.py`/内联断言验证与单测 `$HOME` 隔离。以上受控子集结果不代表 500 题全量榜单成绩，P3 人工审阅与 Judge 校准仍待完成。

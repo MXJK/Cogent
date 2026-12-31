@@ -237,7 +237,7 @@ The API base is `/api/v1/evals`.
 
 | Endpoint | Behavior |
 | --- | --- |
-| `GET /catalogue`, `GET /runs`, `GET /runs/{id}` | Enabled model pairs, history, manifest and run-time comparison |
+| `GET /catalogue`, `GET /pricing`, `GET /runs`, `GET /runs/{id}` | Enabled model pairs, versioned token price table, history, manifest and run-time comparison |
 | `POST /runs` | Submit provider/model plus optional `suite_id`, `profile`, ordered `case_ids`, `repetitions` (1–10), `case_timeout_seconds`, `suite_timeout_seconds` |
 | `POST /runs/{id}/cancel` | Persist a cancellation request and poll run detail for the observed outcome |
 | `GET /runs/{id}/trials/{trial_id}/artifact` | Retrieve the content-addressed trial, final answer, full tool results, read evidence, events, model attempts and available patch |
@@ -305,3 +305,52 @@ selection, structured task-quality reports, and trial artifacts are served via
 `/api/v1/evals`. `run_repeated_pilot.py --output /tmp/new-p4-pilot` runs two isolated fake
 20-task dev suites at three repeats through the existing EvalService. It does not
 read reference solutions or invoke paid models. Evidence is saved per trial.
+
+
+## SWE-bench 3D evaluation
+
+See [the SWE-bench 3D design](../docs/plans/swebench-evaluation-design-2026-12-07.md)
+and [SWE-bench usage guide](swebench/README.md). This subsystem evaluates real
+repository patch generation and verification across three dimensions while
+reusing `QueryService` / `CogentRuntime`, immutable trial artifacts, and
+append-only regrading:
+
+- **Outcome**: 7-stage resolution funnel (`execution_completed` → `patch_non_empty` →
+  `patch_applied` → `test_patch_applied` / anti-tamper guard → `tests_collected` →
+  `FAIL_TO_PASS` → `PASS_TO_PASS` → `resolved`), failure buckets, planned delivery
+  rate, scoring coverage, `pass@k`/`pass^k`, and Gold Patch file localization alignment.
+  Supports dual verification modes: exporting `predictions.jsonl` and importing official
+  `swebench.harness.run_evaluation` reports (`official_swebench`), or running the built-in
+  isolated Git + pytest + JUnit XML verifier (`local_pytest`).
+- **Trajectory**: deterministic `trajectory_diagnostics` covering **Tool Selection**
+  (semantic roles `locate`/`read`/`edit`/`verify`, execution success rate, shell file
+  bypass & blind-edit anti-patterns), **Parameter Evaluation** (schema/path validity,
+  `EditFile` match rate, target localization recall/precision), and **Execution Path**
+  (`LOCATE → READ → REPRODUCE → EDIT → VERIFY` phases, read-before-edit rate,
+  inferred verification attempts after editing, oscillation/loop detection, non-gating adherence score).
+- **Performance**: granular per-attempt **Tokens** (input, cached input, output,
+  thoughts, cache hit rate, failed-attempt token waste, `tokens_per_resolved_task`),
+  segmented **Latency** (E2E, LLM calls, streaming TTFT, per-role tool time, orchestration
+  overhead, separate verifier time, quantiles with sample count), and **Cost** via the
+  versioned price table ([price_table.json](../ai_agent_platform/evaluation/price_table.json),
+  `GET /api/v1/evals/pricing`) with optional billing overrides (`billing_actual`); unpriced
+  models or missing token splits stay `null` rather than zero.
+
+Use `--post-edit-verification off|observe|enforce` (default `off`) for new runs.
+The [paired experiment guide](swebench/README.md) explains how to freeze B/C
+inputs and compare the reports under `regrades/<report_hash>/`.
+`verification_v1` separates final-revision evidence, independent patch scores
+and timely delivery. It includes all-trial costs alongside the existing
+efficiency comparison for pairs solved by both arms.
+
+```bash
+.venv/bin/python evals/run_swebench_evals.py verify-oracles
+.venv/bin/python evals/run_swebench_evals.py run \
+  --dataset evals/swebench/sample_instances.json \
+  --output /tmp/cogent-swebench-smoke \
+  --verifier local_pytest
+```
+
+The bundled 3-instance `evals/swebench/sample_instances.json` suite validates
+plumbing, isolation, anti-cheat test checking, and 3D reporting offline; it is
+not an official SWE-bench Lite / Verified leaderboard score.
